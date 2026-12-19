@@ -1,5 +1,7 @@
 # Phase 2A — memory diagnostics and browser baseline
 
+See the [Phase 2A.1 validation and upstream review](phase-2a-1-diagnostics-validation.md) for the refreshed baseline, recording lifecycle, and distinction between lightweight operation events and full snapshots. The measurements below describe the original Phase 2A implementation.
+
 The [Phase 1 audit](phase-1-memory-audit.md) motivates these probes. This change measures existing behavior. It leaves CAD operations, storage schema, history representation, archive format and runtime dependencies unchanged.
 
 **Baseline summary.** In five pairs of fresh Chromium sessions, the median within-pair increase was 78.2 ms across roughly 9.7 seconds of timed work. Autosave and cold import warrant a closer look. Node retained mesh deltas matched Phase 1. First-export peak RSS varied substantially even with diagnostics off. Use the tables below for comparisons on the same machine.

@@ -110,3 +110,90 @@ npm run test:e2e -- --maxWorkers=2 tests/e2e/{releasedDesigns,audit-gp16-04-soli
 ```
 
 Before refinement, 245 unit tests in 26 files and 40 E2E tests in six files passed. This cleared the synchronization prerequisite. No application optimization is part of this review.
+
+## Phase 2A.1 — validation and refinement
+
+**Measured candidate** `7fc916e986e8cad4393dc2c7614c5f869fc26629` on the same fork base above. The synchronization review was committed first as `22e23bc97bdf4810bca78a386bc5aeab9a5ec3e0`. The changes are confined to instrumentation and tests. The application algorithms, kernels, persistence and project encoding are unchanged.
+
+### Why sampling changed
+
+On the incoming branch, each worker request could trigger a full history and scene read on dispatch, queueing and settlement. The panel requested a React update from that same reader. Very short operations could spend more time scanning for measurements than doing work. A worker crash or project change could also invalidate the meaning of a later sample.
+
+The collector now distinguishes two sample kinds:
+
+- **Snapshot** — startup, reset, timer or an explicit benchmark checkpoint. Includes scene and history measurements and exposed page kernel values. The default timer is one second. User-selected intervals are clamped to 250–60,000 ms. The fixed cadence makes traces comparable. No automatic frequency change was justified by this fixture.
+- **Event** — operation start/completion or worker dispatch. Includes JS heap where readable, inexpensive counters, last measured package size and applicable worker telemetry. It omits the scene and history estimates. The report's `current` object combines latest observations from different instants. Use sample timestamps for provenance. Maxima of snapshot-only fields can miss peaks between snapshots.
+
+Both kinds share the last 240 records. `costMs` measures the synchronous collector work through record construction, excluding deferred React work, the surrounding application operation and message transport. Browser clock resolution may round it to zero. `durationMs` measures the operation. The two measures have different scopes. The error counter tracks failed captures. A failed read leaves previous samples intact, and subsequent ticks retry. Unavailable heap or kernel fields are null. No memory categories should be added together.
+
+### Path-by-path review
+
+| Path | Validation or decision |
+|---|---|
+| Disabled editor | One client-side URL check gates the panel. No panel mounts on an ordinary visit and no diagnostic viewport WeakRef is created. No polling, document scan or WASM query is initiated by the collector. The singleton and conditional branches still exist. |
+| Local save and LYL | Off branches return the existing implementation's promise directly. The callback, timing and extra await exist only for active recording. No new serialization or revision reads. |
+| Geometry worker | Off requests and replies omit diagnostic properties. There is no transfer-size reduction or kernel probe in that path. Active requests count explicit transfer buffers before detachment. The worker reports numeric kernel readings on successful instrumented replies. The page accepts metrics only for matching pending requests in the same session. A cancelled reply can still consume resources, so received bytes exclude ignored late replies. |
+| History, scene and buffers | Snapshot scratch sets deduplicate shapes, geometry, attributes and backing objects. They are scoped to a single scan. Each event avoids these sets, temporary attribute lists and packed-history traversal. The reader uses the existing editor refs and a weak viewport link. No persistent geometry cache was added. No allocation profiler was used to infer byte savings. |
+| UI | The panel is memoized. Snapshot ticks refresh it only when expanded. A React Profiler regression test checks 100 operations, collapsed timer ticks, an expanded tick and a subsequent event. This tests commits, not physical display latency. |
+| Session lifecycle | Stop clears the interval and both readers, preserving bounded numeric output for export. Reset invalidates older completions and clears the trace and counters, immediately sampling if still active. Restart replaces the timer. Leaving the editor or changing project key stops and clears the old session. A test reproduced old metrics on a new project's first render. A layout refresh after cleanup fixes that transition. |
+
+### Collector cost experiment
+
+Run from repository root:
+
+```bash
+MEM_SAMPLING=1 npm run perf -- tests/perf/memorySampling.perf.ts
+```
+
+The opt-in test uses 1,000 independent one-triangle geometries and 1,000 single-shape history entries, a synthetic renderer count, ten warm-ups and 100 timed calls per probe on Node. For the incoming control the same fixture was run before refinement without the new zero-scan assertion. Each row is a separate measurement. Scene-only includes the backing-store pass, and JIT warm-up and GC differ, so rows are not additive. Values are median / p95 microseconds rounded to whole microseconds.
+
+| Operation | Incoming | Refined |
+|---|---:|---:|
+| History scan | 444 / 777 | 374 / 476 |
+| Scene with empty history | 307 / 1680 | 230 / 463 |
+| Backing deduplication | 35 / 49 | 32 / 56 |
+| Unloaded kernel lookup | 0 / 0 | 0 / 0 |
+| Full sample | 363 / 615 | 341 / 568 |
+| Start and completion pair | 719 / 1436 | 3 / 4 |
+
+The strongest result is structural. The 110 start/end pairs triggered **220 full scans before and zero after**. The test asserts this invariant instead of a machine-dependent time limit. An unloaded lookup below measurement resolution cannot predict loaded WASM costs.
+
+### Refined candidate versus synchronized main
+
+Reused the same commands, lockfile and 200k fixture. All ten refined browser sessions used the same checksum and produced the same 34,314,157-byte package as main. Five sessions per arm, medians in milliseconds:
+
+| Step | Main | Refined off | Refined on |
+|---|---:|---:|---:|
+| Import | 858.7 | 952.5 | 785.1 |
+| First frame submission | 105.5 | 85.4 | 107.5 |
+| Moves | 1.4 | 1.4 | 1.1 |
+| Replacements | 333.8 | 360.3 | 370.6 |
+| Packing | 236.6 | 203.5 | 229.9 |
+| Undo and redo | 1.2 | 1.0 | 1.1 |
+| Cold export | 2832.1 | 2804.6 | 2951.3 |
+| Warm exports | 17.1 / 19.7 | 17.2 / 16.7 | 20.2 / 20.5 |
+| Autosaves | 152.7 / 250.2 | 148.7 / 199.9 | 154.6 / 277.0 |
+| Reopens | 1773 / 1456.8 / 1444.3 | 1504.3 / 1660.1 / 1756.1 | 1546.9 / 1461.1 / 1563.8 |
+| Burst | 100.6 | 98.4 | 107.3 |
+| Total | 9508.4 | 9706.3 | 9927.5 |
+
+Off was 197.9 ms above main by group medians. Within the refined branch, paired on-minus-off totals were −2037.2, −1170.0, +488.3, +221.2 and +180.1 ms (median +180.1). This spread cannot establish an end-to-end improvement or zero overhead. Recheck import, cold export and autosave during longer production sessions before attributing their variance to instrumentation.
+
+The five enabled sessions had **zero failed captures**. Pooled individual costs in ms (nearest-rank p95):
+
+| Kind | Count | Median | p95 | Maximum |
+|---|---:|---:|---:|---:|
+| Event | 215 | 0.0 | 0.2 | 2.7 |
+| Snapshot | 126 | 0.2 | 0.6 | 8.0 |
+
+The zero median reflects timer resolution. Explicit full samples at benchmark checkpoints remain intentional, including after undo, packing and render. Continuous application sampling has no such harness checkpoints. The 8 ms maximum is a reason to retain configurable intervals and revisit larger projects. No adaptive policy or representation change was introduced.
+
+The refined Node arm completed the same 18 runs with collection disabled. Retained transfer, movement, replacement and forced-packing deltas stayed at 27.5, 0.1, 137.2 and 105.3 MiB respectively. Preparation and first-save median peak RSS were 428.9 and 639.4 MiB versus 430.6 and 659.1 on main. First and warm save times were 2843.0, 17.9 and 19.1 ms versus 2761.9, 15.2 and 22.3 on main. These medians are observations, not limits.
+
+### Reliability checks and remaining limits
+
+Repeat the unit and E2E selections above on the candidate and run `npm run typecheck` and `npm run test:e2e -- tests/e2e/memoryKernel.e2e.ts`. The extra real-kernel check verifies the reported OCCT capacity against the module buffer, the live shape count before and after release, and unchanged box volume. It checks that disabled and event-only paths skip the kernel probe. This does not measure allocator usage. Manifold capacity remains unavailable in the browser fixture.
+
+Tests cover inactive startup, session restart, timer replacement, reset with late completions, the bounded trace, throwing probes, unavailable heap APIs, continued application error propagation, JSON Blob contents and URL revocation, project switching, unmount, worker cancellation, failure and restart. No production build, full-suite run, physical GPU measurement or cross-browser stability study was performed. The measurements validate the probe paths covered here. They do not establish a safe maximum project size.
+
+Final validation passed the application typecheck, **251 unit tests in 26 files** and **41 E2E tests in seven files** including the separate OCCT check. The browser and Node measurements above precede the documentation and standalone OCCT test commit. That commit does not change the measured application or benchmark code.
