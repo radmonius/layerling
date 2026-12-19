@@ -10,7 +10,7 @@ export const MemoryPanel = memo(function MemoryPanel({ entries, index, view }: {
 }) {
   const [requested] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("memoryDiagnostics") === "1");
   const panel = useRef<HTMLDetailsElement>(null);
-  const [interval, setIntervalMs] = useState(1000);
+  const [interval, setIntervalMs] = useState("1000");
   const [, refresh] = useState(0);
   const redraw = () => refresh(n => n + 1);
   useLayoutEffect(() => {
@@ -36,14 +36,14 @@ export const MemoryPanel = memo(function MemoryPanel({ entries, index, view }: {
     <details ref={panel} onToggle={() => { if (panel.current?.open) redraw(); }} style={{ position: "fixed", right: 16, bottom: 40, zIndex: 10000, padding: 10,
       background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 8, maxHeight: "70vh", overflow: "auto", fontSize: 12 }}>
       <summary>Memory diagnostics · {diagnostics.active ? "recording" : "stopped"}</summary>
-      <label>Interval (ms) <input type="number" min={250} max={60000} step={250} value={interval} disabled={diagnostics.active}
-        onChange={e => setIntervalMs(Number(e.target.value))} style={{ width: 80 }} /></label>
+      <label>Interval (ms) <input type="text" inputMode="numeric" value={interval} disabled={diagnostics.active}
+        onChange={e => { if (/^\d*$/.test(e.target.value)) setIntervalMs(e.target.value); }} style={{ width: 80 }} /></label>
       <button type="button" disabled={diagnostics.active} onClick={() => {
         diagnostics.start(() => {
           if (panel.current?.open) redraw();
           return memorySnapshot(entries.current, index.current, view.current?.deref(), sharedShapeGeometryCache.size);
-        }, interval, geometryWorkerMetrics);
-        setIntervalMs(diagnostics.intervalMs);
+        }, Number(interval || "1000"), geometryWorkerMetrics);
+        setIntervalMs(String(diagnostics.intervalMs));
         redraw();
       }}>Start</button>
       <button type="button" onClick={() => { diagnostics.stop(); redraw(); }}>Stop</button>

@@ -29,7 +29,14 @@ it("requires the editor flag, supports stop and reset, and tears down on unmount
     history.replaceState(null, "", "/?editor=1&memoryDiagnostics=1");
     render("on");
     expect(diagnostics.active).toBe(false);
+    const interval = host.querySelector("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(interval, "100");
+      interval.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     click("Start");
+    expect(diagnostics.intervalMs).toBe(250);
+    expect(interval.value).toBe("250");
     expect(host.textContent).toContain("workerPending");
     click("Stop");
     expect(diagnostics.active).toBe(false);
