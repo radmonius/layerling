@@ -1,3 +1,4 @@
+import { diagnostics } from "@/lib/memoryDiagnostics";
 import type { StretchOptions } from "@/lib/stretchPattern";
 import { splitBoltForShape, type BoltSplitOptions, type BoltSplitShapeResult } from "@/lib/boltSplit";
 import { buildsDiffer, BUILD_ID, isBuildMessage, reportWorkerBuild } from "@/lib/buildStamp";
@@ -47,6 +48,7 @@ export const GEOMETRY_WORKER_TIMEOUT_MS = 180_000;
 const GEOMETRY_WORKER_MAX_CRASHES = 2;
 
 type Pending = {
+  trace?: { session: number; finish: () => void };
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   fallback: () => Promise<unknown>;
@@ -74,6 +76,13 @@ const busyListeners = new Set<(busy: boolean) => void>();
 /** Clicks waiting for a read begun without "Calculating"; while one waits, it is shown. */
 let busyWaits = 0;
 
+export function geometryWorkerMetrics() {
+  return {
+    workerPending: pending.size, workerReady: worker ? 1 : 0,
+    workerOcctCapacityBytes: null, workerManifoldCapacityBytes: null, workerOcctShapeHandles: null,
+  };
+}
+
 function notifyBusy() {
   const busy = busyWaits > 0 || Array.from(pending.values()).some((entry) => !entry.quiet);
   busyListeners.forEach((listener) => listener(busy));
@@ -93,13 +102,16 @@ function settle(requestId: number) {
   clearTimeout(entry.timer);
   entry.stopListening?.();
   pending.delete(requestId);
+  entry.trace?.finish();
   notifyBusy();
   return entry;
 }
 
 /** The worker is gone: what it still had to do runs on the page. */
 function dropWorker(crashed: boolean) {
+  if (worker) diagnostics.count("workerTerminated");
   worker?.terminate();
+  if (diagnostics.active) diagnostics.update({ workerOcctCapacityBytes: null, workerManifoldCapacityBytes: null, workerOcctShapeHandles: null });
   worker = null;
   simplifySourceInWorker = null;
   moldMasterInWorker = null;
@@ -121,6 +133,7 @@ function startWorker(): Promise<Worker | null> {
     let created: Worker;
     try {
       created = new Worker(new URL("../workers/geometry.worker.ts", import.meta.url), { type: "module" });
+      diagnostics.count("workerCreated");
     } catch {
       disabled = true;
       workerReady = null;
@@ -132,6 +145,7 @@ function startWorker(): Promise<Worker | null> {
       if (started) return;
       started = true;
       created.terminate();
+      diagnostics.count("workerTerminated");
       disabled = true;
       workerReady = null;
       resolve(null);
@@ -157,6 +171,12 @@ function startWorker(): Promise<Worker | null> {
       if ("progress" in response) {
         pending.get(response.requestId)?.progress?.(response.progress);
         return;
+      }
+      if (response.ok && response.metrics && diagnostics.active && pending.get(response.requestId)?.trace?.session === diagnostics.session) {
+        const m = response.metrics;
+        diagnostics.count("transferredInBytes", m.replyBytes ?? 0);
+        diagnostics.update({ workerOcctCapacityBytes: m.occtCapacityBytes,
+          workerManifoldCapacityBytes: m.manifoldCapacityBytes, workerOcctShapeHandles: m.occtShapeHandles });
       }
       const entry = settle(response.requestId);
       if (!entry) return;
@@ -236,16 +256,34 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
       }
     }, GEOMETRY_WORKER_TIMEOUT_MS);
     const onAbort = () => {
-      if (!settle(requestId)) return;
+      const cancelled = settle(requestId);
+      if (!cancelled) return;
+      if (cancelled.trace?.session === diagnostics.session) diagnostics.count("workerCancelled");
       // Nothing else waits on it: stop the work instead of letting it run on. A task that keeps something in the
       // worker for the next one (`finishCalledOff`: the mesh the simplify panel reads once) runs to its end instead.
       if (pending.size === 0 && !finishCalledOff) dropWorker(false);
     };
-    pending.set(requestId, { resolve: resolve as (value: unknown) => void, reject, fallback, timer, sharedLists: packed.lists, quiet, task, ...(progress ? { progress } : {}), ...(signal ? { stopListening: () => signal.removeEventListener("abort", onAbort) } : {}) });
+    const entry: Pending = {
+      resolve: resolve as (value: unknown) => void, reject, fallback, timer, sharedLists: packed.lists, quiet, task,
+      ...(progress ? { progress } : {}),
+      ...(signal ? { stopListening: () => signal.removeEventListener("abort", onAbort) } : {}),
+    };
+    if (diagnostics.active) {
+      request.diagnostics = true;
+      const finish = diagnostics.begin("worker " + task);
+      if (finish) entry.trace = { session: diagnostics.session, finish };
+    }
+    pending.set(requestId, entry);
     notifyBusy();
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
-      ready.postMessage(request, packedTransfer(packed));
+      const transfer = packedTransfer(packed);
+      const bytes = diagnostics.active ? transfer.reduce((sum, item) => sum + item.byteLength, 0) : 0;
+      ready.postMessage(request, transfer);
+      if (diagnostics.active) {
+        diagnostics.count("transferredOutBytes", bytes);
+        diagnostics.event("queued " + task);
+      }
     } catch {
       // The arguments cannot cross (should not happen with editor shapes): the page does it.
       const entry = settle(requestId);

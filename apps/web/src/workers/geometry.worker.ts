@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { kernelMetrics } from "@/lib/memorySnapshot";
 import type { StretchOptions } from "@/lib/stretchPattern";
 import { splitBoltForShape, type BoltSplitOptions } from "@/lib/boltSplit";
 import { buildMessage } from "@/lib/buildStamp";
@@ -187,7 +188,16 @@ async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
     // A file's bytes or a face read's positions are handed over, not copied: made for this answer and kept nowhere here,
     // unlike what other tasks give back (a simplified mesh stays kept under its key for the next count).
     if (request.task === "meshExport" || request.task === "face") transfer.push(...viewTransfer(result, transfer));
-    post({ requestId: request.requestId, ok: true, payload: packed.value, buffers: packed.buffers, displays }, transfer);
+    const response: GeometryWorkerResponse = {
+      requestId: request.requestId, ok: true, payload: packed.value, buffers: packed.buffers, displays,
+    };
+    if (request.diagnostics) {
+      response.metrics = {
+        ...kernelMetrics(),
+        replyBytes: transfer.reduce<number>((sum, item) => sum + (item instanceof ArrayBuffer ? item.byteLength : 0), 0),
+      };
+    }
+    post(response, transfer);
   } catch (error) {
     post({
       requestId: request.requestId,

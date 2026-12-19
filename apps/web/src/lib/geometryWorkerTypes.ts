@@ -6,6 +6,7 @@ import type { WorkplaneShape } from "@/types/layerling";
 export type GeometryTask = "group" | "split" | "splitConnectors" | "stl" | "obj" | "step" | "stepExport" | "meshExport" | "estimate" | "simplify" | "simplifyForget" | "meshOffset" | "openWall" | "face" | "flexi" | "lid" | "lidTop" | "lidRooms" | "boltSplit" | "colorSplit" | "heightBands" | "mold" | "moldCheck" | "moldCheckForget" | "clearance" | "printCheck" | "layerCheck" | "overhangFigures" | "warm";
 
 export interface GeometryWorkerRequest {
+  diagnostics?: boolean;
   requestId: number;
   task: GeometryTask;
   /** Messages in the result (failure notices, split errors) come in the page's language. */
@@ -21,6 +22,7 @@ export type GeometryWorkerResponse =
   | {
     requestId: number;
     ok: true;
+    metrics?: Record<string, number | null>;
     payload: unknown;
     buffers: Float64Array[];
     /** The view's geometry for each of resultMeshes(task, result), in that order (lib/importedMeshDisplay.ts). */

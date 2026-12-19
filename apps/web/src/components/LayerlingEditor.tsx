@@ -1,4 +1,6 @@
 "use client";
+import { MemoryPanel } from "./MemoryPanel";
+import type { ThreeState as DiagnosticView } from "./workplane/ViewportOverlays";
 import { isLetterPressed, pressedKey } from "@/lib/keyPressed";
 import { NoticeHelpLink } from "@/components/NoticeHelpLink";
 import { UnsavedDesignBanner } from "@/components/UnsavedDesignBanner";
@@ -4340,6 +4342,10 @@ export function LayerlingEditor({
     onSendToEmbedHost,
   };
   const historyIndexRef = useRef(historyIndex);
+  // The editor is client-only. An ordinary visit never mounts the diagnostics UI.
+  const [diagnosticView] = useState(() =>
+    typeof location !== "undefined" && new URLSearchParams(location.search).get("memoryDiagnostics") === "1"
+      ? { current: null as WeakRef<DiagnosticView> | null } : undefined);
   const historyRef = useRef(history);
   // What undo and redo would take back or bring again, named on their buttons (#1023). Worked out when the
   // pointer comes onto them, not at every step: reading a step compares the two states.
@@ -29187,6 +29193,9 @@ export function LayerlingEditor({
 
   return (
     <div className={`layerling-editor ${historyViewState ? "history-view-active" : ""} ${focusMode.active ? "focus-mode" : ""}`}>
+      {editorOpen && diagnosticView && (
+        <MemoryPanel key={projectId} entries={historyRef} index={historyIndexRef} view={diagnosticView} />
+      )}
       <SecondaryToolbar
         interactionActiveRef={projectInteractionActiveRef}
         toolbarMode={toolbarMode}
@@ -29690,6 +29699,7 @@ export function LayerlingEditor({
           />
         ) : (
           <WorkplaneViewport
+            diagnosticView={diagnosticView}
           threadInsertPreview={threadInsertFaceCurrent && threadInsertTool?.face && threadInsertSizeSpec ? {
             origin:threadInsertTool.face.workplane.origin,
             normal:threadInsertTool.face.workplane.normal,

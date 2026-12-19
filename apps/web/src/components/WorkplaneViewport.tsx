@@ -194,6 +194,7 @@ const ROTATION_PROTRACTOR_OUTER_RADIUS = 94;
 const MODIFIER_EDGE_PICK_RADIUS_PX = 14;
 
 type WorkplaneViewportProps = {
+  diagnosticView?: { current: WeakRef<ThreeState> | null };
   shapes: WorkplaneShape[];
   selectedIds: string[];
   alignMode: boolean;
@@ -2464,6 +2465,7 @@ function mateFacePickKey(pick: LayFlatPick) {
 }
 
 export function WorkplaneViewport({
+  diagnosticView,
   shapes,
   selectedIds,
   alignMode,
@@ -4891,6 +4893,9 @@ export function WorkplaneViewport({
     threeRef.current = state;
     rebuildWorkplane(state, workspaceAtDetail(workspaceRef.current, detailRef.current), resolvedThemeRef.current, drawnWorkplane(), projectNameRef.current, (index) => plateLabel(workspaceRef.current, index));
     showWorkplanePlates(state.workplaneLayer, !workplaneLayerHiddenRef.current);
+    if (diagnosticView && typeof WeakRef !== "undefined") {
+      diagnosticView.current = new WeakRef(state);
+    }
     window.layerlingCaptureCanvas = () => {
       state.camera.updateMatrixWorld();
       renderFrame(state);
@@ -5273,6 +5278,7 @@ export function WorkplaneViewport({
       turntableRef.current = null;
       delete window.layerlingPanView;
       threeRef.current = null;
+      if (diagnosticView) diagnosticView.current = null;
     };
   }, []);
 
