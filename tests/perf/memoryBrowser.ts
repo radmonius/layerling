@@ -8,7 +8,7 @@ import { importedShapeFromStlOffThread, checkClearanceOffThread, geometryWorkerM
 import { editorHistoryEntry, appendEditorHistorySnapshot, jumpEditorHistoryState, historyStateAt, type EditorHistoryState } from "@/lib/editorHistory";
 import { packRelievedHistoryMeshesNow } from "@/lib/historyMeshRelief";
 import { exportLylProject, importLylProject } from "@/lib/lylProject";
-import { DEFAULT_WORKPLANE_WORKSPACE } from "@/lib/workplaneSettings";
+import { DEFAULT_SNAP_GRID, DEFAULT_WORKPLANE_WORKSPACE } from "@/lib/workplaneSettings";
 import { openProjectShapesDatabase, findNewerRevision, PROJECT_SHAPES_STORE_NAME } from "@/lib/projectShapesDb";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -120,7 +120,7 @@ async function run() {
   const save = () => exportLylProject({
     projectName: "ball", createdAt: 1, modifiedAt: 2, shapes: state.entries[state.index].shapes,
     history: state.entries, historyIndex: state.index, assets: [], workspace: DEFAULT_WORKPLANE_WORKSPACE,
-    snapGrid: 1, placementElevation: 0, compressionLevel: 1,
+    snapGrid: DEFAULT_SNAP_GRID, placementElevation: 0, compressionLevel: 1,
   });
   const bytes = (await time("coldExport", save)).byteLength;
   for (let i = 1; i <= 2; i++) assert((await time("warmExport" + i, save)).byteLength === bytes, "size changed");

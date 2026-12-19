@@ -5,7 +5,7 @@ import { diagnostics, heapBytes, SAMPLE_LIMIT, uniqueBufferBytes } from "@/lib/m
 import { memorySnapshot } from "@/lib/memorySnapshot";
 import { editorHistoryEntry } from "@/lib/editorHistory";
 import { exportLylProject, importLylProject } from "@/lib/lylProject";
-import { DEFAULT_WORKPLANE_WORKSPACE } from "@/lib/workplaneSettings";
+import { DEFAULT_SNAP_GRID, DEFAULT_WORKPLANE_WORKSPACE } from "@/lib/workplaneSettings";
 import { importedShapeFromStl } from "@/lib/stlImport";
 import { ballStl } from "../perf/ballFixture";
 
@@ -76,7 +76,7 @@ it("preserves coordinates and every serialized archive member", async () => {
   const history = [editorHistoryEntry([shape], [])];
   const save = () => exportLylProject({ projectId: "test", projectName: "test", createdAt: 1, modifiedAt: 2,
     shapes: [shape], history, historyIndex: 0, assets: [], workspace: DEFAULT_WORKPLANE_WORKSPACE,
-    snapGrid: 1, placementElevation: 0 });
+    snapGrid: DEFAULT_SNAP_GRID, placementElevation: 0 });
   const before = await save();
   diagnostics.start(() => memorySnapshot(history, 0));
   const after = await save();
