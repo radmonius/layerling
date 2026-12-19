@@ -4891,11 +4891,11 @@ export function WorkplaneViewport({
     state.palette = themePaletteRef.current;
     state.rotationArrowsOnPlate = workspaceRef.current.rotationArrowsOnPlate;
     threeRef.current = state;
+    rebuildWorkplane(state, workspaceAtDetail(workspaceRef.current, detailRef.current), resolvedThemeRef.current, drawnWorkplane(), projectNameRef.current, (index) => plateLabel(workspaceRef.current, index));
+    showWorkplanePlates(state.workplaneLayer, !workplaneLayerHiddenRef.current);
     if (diagnosticView && typeof WeakRef !== "undefined") {
       diagnosticView.current = new WeakRef(state);
     }
-    rebuildWorkplane(state, workspaceAtDetail(workspaceRef.current, detailRef.current), resolvedThemeRef.current, drawnWorkplane(), projectNameRef.current, (index) => plateLabel(workspaceRef.current, index));
-    showWorkplanePlates(state.workplaneLayer, !workplaneLayerHiddenRef.current);
     window.layerlingCaptureCanvas = () => {
       state.camera.updateMatrixWorld();
       renderFrame(state);
