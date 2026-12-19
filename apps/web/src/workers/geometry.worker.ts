@@ -188,11 +188,16 @@ async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
     // A file's bytes or a face read's positions are handed over, not copied: made for this answer and kept nowhere here,
     // unlike what other tasks give back (a simplified mesh stays kept under its key for the next count).
     if (request.task === "meshExport" || request.task === "face") transfer.push(...viewTransfer(result, transfer));
-    const metrics = request.diagnostics ? {
-      ...kernelMetrics(),
-      replyBytes: transfer.reduce<number>((sum, item) => sum + (item instanceof ArrayBuffer ? item.byteLength : 0), 0),
-    } : undefined;
-    post({ requestId: request.requestId, ok: true, ...(metrics ? { metrics } : {}), payload: packed.value, buffers: packed.buffers, displays }, transfer);
+    const response: GeometryWorkerResponse = {
+      requestId: request.requestId, ok: true, payload: packed.value, buffers: packed.buffers, displays,
+    };
+    if (request.diagnostics) {
+      response.metrics = {
+        ...kernelMetrics(),
+        replyBytes: transfer.reduce<number>((sum, item) => sum + (item instanceof ArrayBuffer ? item.byteLength : 0), 0),
+      };
+    }
+    post(response, transfer);
   } catch (error) {
     post({
       requestId: request.requestId,

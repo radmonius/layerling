@@ -85,3 +85,49 @@ it("preserves coordinates and every serialized archive member", async () => {
   expect(shape.importedMesh!.positions).toEqual(positions);
   expect(diagnostics.report().highWater.packageBytes).toBe(after.length);
 });
+
+it("does not traverse on boundaries or after stop, even during a burst", () => {
+  vi.useFakeTimers();
+  const scan = vi.fn(() => ({ triangles: 123 }));
+  diagnostics.start(scan, 500, () => ({ workerPending: 4 }));
+  for (let i = 0; i < 300; i++) diagnostics.begin("worker")?.();
+  expect(scan).toHaveBeenCalledTimes(1);
+  const report = diagnostics.report();
+  expect(report.samples).toHaveLength(SAMPLE_LIMIT);
+  expect(report.samples.at(-1)?.metrics).not.toHaveProperty("triangles");
+  expect(report.current).toMatchObject({ triangles: 123, workerPending: 4 });
+  expect(report.samples.every(s => s.kind === "event" && s.costMs >= 0)).toBe(true);
+  vi.advanceTimersByTime(500);
+  diagnostics.stop();
+  diagnostics.sample();
+  diagnostics.event("late");
+  vi.advanceTimersByTime(10000);
+  expect(scan).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("recovers from missing or throwing probes without swallowing application errors", async () => {
+  expect(heapBytes({ get memory() { throw new Error("blocked"); } })).toBeNull();
+  const read = vi.fn(() => ({ shapes: 2 })).mockImplementationOnce(() => { throw new Error("probe"); });
+  diagnostics.start(read);
+  expect(diagnostics.report().failures).toBe(1);
+  diagnostics.sample();
+  expect(diagnostics.report().current.shapes).toBe(2);
+  const error = new Error("operation");
+  await expect(diagnostics.measure("test", async () => { throw error; })).rejects.toBe(error);
+  diagnostics.reset();
+  expect(diagnostics.report().failures).toBe(0);
+});
+
+it("replaces the previous timer and ignores completions from earlier sessions", () => {
+  vi.useFakeTimers();
+  const first = vi.fn(() => ({}));
+  diagnostics.start(first);
+  const finish = diagnostics.begin("first");
+  diagnostics.start(() => ({ shapes: 7 }), 1);
+  expect(vi.getTimerCount()).toBe(1);
+  vi.advanceTimersByTime(250);
+  finish?.(999);
+  expect(diagnostics.report().current).toMatchObject({ shapes: 7, packageBytes: null });
+  expect(first).toHaveBeenCalledTimes(1);
+});

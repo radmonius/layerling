@@ -1,13 +1,17 @@
 // Only numbers and fixed operation names survive a sample. Never store a document or message.
 export type Metrics = Record<string, number | null>;
-type Sample = { atMs: number; operation: string; durationMs: number | null; metrics: Metrics };
+type Sample = { kind: "snapshot" | "event"; costMs: number; atMs: number; operation: string; durationMs: number | null; metrics: Metrics };
 export const SAMPLE_LIMIT = 240;
 const emptyCounters = () => ({
   workerCreated: 0, workerTerminated: 0, workerCancelled: 0,
   transferredOutBytes: 0, transferredInBytes: 0,
 });
 export function heapBytes(clock: object = performance) {
-  return (clock as { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize ?? null;
+  try {
+    return (clock as { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function uniqueBufferBytes(views: Iterable<ArrayBufferView>) {
@@ -23,6 +27,9 @@ export function uniqueBufferBytes(views: Iterable<ArrayBufferView>) {
 class MemoryDiagnostics {
   private timer?: ReturnType<typeof setInterval>;
   private read?: () => Metrics;
+  private quick?: () => Metrics;
+  private failures = 0;
+  private current: Metrics = {};
   private samples: Sample[] = [];
   private peaks: Metrics = {};
   private counters = emptyCounters();
@@ -30,14 +37,17 @@ class MemoryDiagnostics {
   private generation = 0;
   intervalMs = 1000;
 
+  get session() { return this.generation; }
   get active() { return !!this.read; }
 
-  start(read: () => Metrics, interval = 1000) {
+  start(read: () => Metrics, interval = 1000, quick?: () => Metrics) {
     this.stop();
     // A worker could have exited while recording was paused.
     this.latest = { packageBytes: null };
     this.read = read;
-    this.intervalMs = Number.isFinite(interval) ? Math.max(250, Math.round(interval)) : 1000;
+    this.quick = quick;
+    this.current = {};
+    this.intervalMs = Number.isFinite(interval) ? Math.min(60_000, Math.max(250, Math.round(interval))) : 1000;
     this.timer = setInterval(() => this.sample(), this.intervalMs);
     this.sample("start");
   }
@@ -46,12 +56,15 @@ class MemoryDiagnostics {
     clearInterval(this.timer);
     this.timer = undefined;
     this.read = undefined;
+    this.quick = undefined;
     this.generation++;
   }
 
   reset() {
     this.generation++;
     this.samples = [];
+    this.current = {};
+    this.failures = 0;
     this.peaks = {};
     this.counters = emptyCounters();
     this.latest = { packageBytes: null };
@@ -74,27 +87,43 @@ class MemoryDiagnostics {
     }
   }
 
+  // Operation bursts must not walk the scene or force a React render. Event records
+  // omit snapshot-only metrics rather than presenting old estimates as new readings.
+  event(operation: string, durationMs: number | null = null) {
+    this.capture("event", operation, durationMs);
+  }
+
   sample(operation = "interval", durationMs: number | null = null) {
+    this.capture("snapshot", operation, durationMs);
+  }
+
+  private capture(kind: Sample["kind"], operation: string, durationMs: number | null) {
     if (!this.read) return;
+    const atMs = performance.now();
     try {
-      const metrics = { jsHeapBytes: heapBytes(), ...this.read(), ...this.latest, ...this.counters };
+      const metrics: Metrics = { jsHeapBytes: heapBytes(), ...this.quick?.() };
+      if (kind === "snapshot") Object.assign(metrics, this.read());
+      Object.assign(metrics, this.latest, this.counters);
       this.highWater(metrics);
-      this.samples.push({ atMs: performance.now(), operation, durationMs, metrics });
-      if (this.samples.length > SAMPLE_LIMIT) this.samples.shift();
+      if (kind === "snapshot") this.current = { ...metrics };
+      else Object.assign(this.current, metrics);
+      if (this.samples.length >= SAMPLE_LIMIT) this.samples.shift();
+      this.samples.push({ kind, atMs, operation, durationMs, metrics, costMs: performance.now() - atMs });
     } catch {
-      // An unavailable probe must never break an edit, save or worker reply.
+      // Keep the next sample and the application operation independent of probe failures.
+      this.failures++;
     }
   }
 
   begin(operation: string) {
     if (!this.active) return;
     const generation = this.generation;
-    this.sample(operation + " start");
+    this.event(operation + " start");
     const start = performance.now();
     return (bytes?: number) => {
       if (generation !== this.generation) return;
       if (bytes !== undefined) this.update({ packageBytes: bytes });
-      this.sample(operation, performance.now() - start);
+      this.event(operation, performance.now() - start);
     };
   }
 
@@ -111,7 +140,7 @@ class MemoryDiagnostics {
   }
 
   report() {
-    return { intervalMs: this.intervalMs, highWater: { ...this.peaks }, samples: this.samples.slice() };
+    return { intervalMs: this.intervalMs, failures: this.failures, current: { ...this.current }, highWater: { ...this.peaks }, samples: this.samples.slice() };
   }
 }
 

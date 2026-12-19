@@ -48,7 +48,7 @@ export const GEOMETRY_WORKER_TIMEOUT_MS = 180_000;
 const GEOMETRY_WORKER_MAX_CRASHES = 2;
 
 type Pending = {
-  finish?: () => void;
+  trace?: { session: number; finish: () => void };
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   fallback: () => Promise<unknown>;
@@ -102,7 +102,7 @@ function settle(requestId: number) {
   clearTimeout(entry.timer);
   entry.stopListening?.();
   pending.delete(requestId);
-  entry.finish?.();
+  entry.trace?.finish();
   notifyBusy();
   return entry;
 }
@@ -172,7 +172,7 @@ function startWorker(): Promise<Worker | null> {
         pending.get(response.requestId)?.progress?.(response.progress);
         return;
       }
-      if (response.ok && response.metrics && diagnostics.active) {
+      if (response.ok && response.metrics && diagnostics.active && pending.get(response.requestId)?.trace?.session === diagnostics.session) {
         const m = response.metrics;
         diagnostics.count("transferredInBytes", m.replyBytes ?? 0);
         diagnostics.update({ workerOcctCapacityBytes: m.occtCapacityBytes,
@@ -238,7 +238,6 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
   const request: GeometryWorkerRequest = {
     requestId,
     task,
-    ...(diagnostics.active ? { diagnostics: true } : {}),
     language: getLanguage(),
     assetBase: new URL(".", window.location.href).href,
     payload: packed.value,
@@ -257,13 +256,24 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
       }
     }, GEOMETRY_WORKER_TIMEOUT_MS);
     const onAbort = () => {
-      if (!settle(requestId)) return;
-      diagnostics.count("workerCancelled");
+      const cancelled = settle(requestId);
+      if (!cancelled) return;
+      if (cancelled.trace?.session === diagnostics.session) diagnostics.count("workerCancelled");
       // Nothing else waits on it: stop the work instead of letting it run on. A task that keeps something in the
       // worker for the next one (`finishCalledOff`: the mesh the simplify panel reads once) runs to its end instead.
       if (pending.size === 0 && !finishCalledOff) dropWorker(false);
     };
-    pending.set(requestId, { finish: diagnostics.active ? diagnostics.begin("worker " + task) : undefined, resolve: resolve as (value: unknown) => void, reject, fallback, timer, sharedLists: packed.lists, quiet, task, ...(progress ? { progress } : {}), ...(signal ? { stopListening: () => signal.removeEventListener("abort", onAbort) } : {}) });
+    const entry: Pending = {
+      resolve: resolve as (value: unknown) => void, reject, fallback, timer, sharedLists: packed.lists, quiet, task,
+      ...(progress ? { progress } : {}),
+      ...(signal ? { stopListening: () => signal.removeEventListener("abort", onAbort) } : {}),
+    };
+    if (diagnostics.active) {
+      request.diagnostics = true;
+      const finish = diagnostics.begin("worker " + task);
+      if (finish) entry.trace = { session: diagnostics.session, finish };
+    }
+    pending.set(requestId, entry);
     notifyBusy();
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
@@ -272,7 +282,7 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
       ready.postMessage(request, transfer);
       if (diagnostics.active) {
         diagnostics.count("transferredOutBytes", bytes);
-        diagnostics.sample("queued " + task);
+        diagnostics.event("queued " + task);
       }
     } catch {
       // The arguments cannot cross (should not happen with editor shapes): the page does it.

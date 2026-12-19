@@ -60,7 +60,7 @@ async function run() {
   let state: EditorHistoryState = { entries: [], index: 0 };
   let view: { scene: Scene; renderer: WebGLRenderer } | undefined;
   const read = () => ({ ...memorySnapshot(state.entries, state.index, view), ...geometryWorkerMetrics() });
-  if (enabled) diagnostics.start(read);
+  if (enabled) diagnostics.start(() => memorySnapshot(state.entries, state.index, view), 1000, geometryWorkerMetrics);
   const durations: Record<string, number> = {};
   async function time<T>(name: string, task: () => T | Promise<T>) {
     const start = performance.now();

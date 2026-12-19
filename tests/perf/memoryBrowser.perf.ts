@@ -60,6 +60,9 @@ it.runIf(process.env.MEM_BROWSER === "1")("browser memory workloads", async () =
         expect(Object.keys(result.durations)).toHaveLength(result.webgl ? 15 : 14);
         if (enabled) {
           const { highWater, samples } = result.diagnostics;
+          expect(result.diagnostics.failures).toBe(0);
+          expect(samples.some((sample: { kind: string }) => sample.kind === "event")).toBe(true);
+          expect(samples.every((sample: { costMs: number }) => Number.isFinite(sample.costMs) && sample.costMs >= 0)).toBe(true);
           expect(highWater.redoEntries).toBe(10);
           expect(highWater.workerPending).toBe(8);
           expect(highWater.workerCancelled).toBe(4);

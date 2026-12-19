@@ -6,9 +6,9 @@ import { occtKernel } from "./brepKernel";
 import { loadedManifoldRuntime } from "./manifoldHandle";
 
 export function kernelMetrics() {
-  const occt = occtKernel();
-  const manifold = loadedManifoldRuntime() as { HEAPU8?: Uint8Array } | null;
   try {
+    const occt = occtKernel();
+    const manifold = loadedManifoldRuntime() as { HEAPU8?: Uint8Array } | null;
     return {
       occtCapacityBytes: occt?.getRawModule().HEAPU32?.buffer.byteLength ?? null,
       occtShapeHandles: occt?.shapeCount ?? null,

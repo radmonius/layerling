@@ -4891,7 +4891,7 @@ export function WorkplaneViewport({
     state.palette = themePaletteRef.current;
     state.rotationArrowsOnPlate = workspaceRef.current.rotationArrowsOnPlate;
     threeRef.current = state;
-    if (diagnosticView && typeof WeakRef !== "undefined" && new URLSearchParams(location.search).get("memoryDiagnostics") === "1") {
+    if (diagnosticView && typeof WeakRef !== "undefined") {
       diagnosticView.current = new WeakRef(state);
     }
     rebuildWorkplane(state, workspaceAtDetail(workspaceRef.current, detailRef.current), resolvedThemeRef.current, drawnWorkplane(), projectNameRef.current, (index) => plateLabel(workspaceRef.current, index));

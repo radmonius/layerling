@@ -804,3 +804,34 @@ it("clears pending diagnostics and counts termination on cancellation", async ()
     diagnostics.reset();
   }
 });
+
+it("does not request diagnostics by default and restarts cleanly after a worker crash", async () => {
+  const { buildGroupedShapeOffThread, geometryWorkerMetrics } = await load();
+  const { diagnostics } = await import("@/lib/memoryDiagnostics");
+  const first = buildGroupedShapeOffThread(solidAndHole, 1000);
+  const worker = FakeWorker.instances[0];
+  worker.hello();
+  await flush();
+  expect(worker.posted[0]).not.toHaveProperty("diagnostics");
+  diagnostics.start(() => ({}), 1000, geometryWorkerMetrics);
+  try {
+    worker.crash();
+    expect((await first).group?.id).toBe("made-on-the-page");
+    const second = buildGroupedShapeOffThread(solidAndHole, 1000);
+    const replacement = FakeWorker.instances[1];
+    replacement.hello();
+    await flush();
+    expect(replacement.posted[0]).toHaveProperty("diagnostics", true);
+    diagnostics.sample();
+    expect(diagnostics.report().current).toMatchObject({ workerCreated: 1, workerTerminated: 1, workerPending: 1 });
+    diagnostics.reset();
+    replacement.onmessage?.({ data: { requestId: replacement.posted[0].requestId, ok: true,
+      payload: { group: { id: "second" } }, buffers: [], metrics: { replyBytes: 512 } } });
+    expect((await second).group?.id).toBe("second");
+    diagnostics.sample();
+    expect(diagnostics.report().current).toMatchObject({ workerPending: 0, transferredInBytes: 0 });
+  } finally {
+    diagnostics.stop();
+    diagnostics.reset();
+  }
+});

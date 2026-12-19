@@ -4342,7 +4342,10 @@ export function LayerlingEditor({
     onSendToEmbedHost,
   };
   const historyIndexRef = useRef(historyIndex);
-  const diagnosticView = useRef<WeakRef<DiagnosticView> | null>(null);
+  // The editor is client-only. An ordinary visit never mounts the diagnostics UI.
+  const [diagnosticView] = useState(() =>
+    typeof location !== "undefined" && new URLSearchParams(location.search).get("memoryDiagnostics") === "1"
+      ? { current: null as WeakRef<DiagnosticView> | null } : undefined);
   const historyRef = useRef(history);
   // What undo and redo would take back or bring again, named on their buttons (#1023). Worked out when the
   // pointer comes onto them, not at every step: reading a step compares the two states.
@@ -29190,7 +29193,9 @@ export function LayerlingEditor({
 
   return (
     <div className={`layerling-editor ${historyViewState ? "history-view-active" : ""} ${focusMode.active ? "focus-mode" : ""}`}>
-      <MemoryPanel entries={historyRef} index={historyIndexRef} view={diagnosticView} />
+      {editorOpen && diagnosticView && (
+        <MemoryPanel key={projectId} entries={historyRef} index={historyIndexRef} view={diagnosticView} />
+      )}
       <SecondaryToolbar
         interactionActiveRef={projectInteractionActiveRef}
         toolbarMode={toolbarMode}
