@@ -783,3 +783,24 @@ describe("geometry worker on the page's side", () => {
     expect(page.faceReads).toBe(0);
   });
 });
+
+it("clears pending diagnostics and counts termination on cancellation", async () => {
+  const { checkPrintOffThread, geometryWorkerMetrics } = await load();
+  const { diagnostics } = await import("@/lib/memoryDiagnostics");
+  diagnostics.start(geometryWorkerMetrics);
+  try {
+    const controller = new AbortController();
+    void checkPrintOffThread([], {}, controller.signal);
+    FakeWorker.instances[0].hello();
+    await flush();
+    expect(geometryWorkerMetrics().workerPending).toBe(1);
+    controller.abort();
+    diagnostics.sample();
+    expect(diagnostics.report().samples.at(-1)?.metrics).toMatchObject({
+      workerPending: 0, workerReady: 0, workerCreated: 1, workerTerminated: 1, workerCancelled: 1,
+    });
+  } finally {
+    diagnostics.stop();
+    diagnostics.reset();
+  }
+});

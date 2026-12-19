@@ -367,3 +367,38 @@ export function plainHistoryShapes(shapes: WorkplaneShape[], adoptMesh: (from: M
   const plain = shapes.map((shape) => withPlainMeshes(shape, adoptMesh, adoptResource));
   return plain.some((shape, index) => shape !== shapes[index]) ? plain : shapes;
 }
+
+/** Inspect storage without invoking the lazy position getters on cold undo entries. */
+export function historyMemory(entries: readonly { shapes: WorkplaneShape[] }[], index: number, buffers: ArrayBufferView[]) {
+  const seen = new Set<object>();
+  let historyMeshBytesEstimate = 0;
+  function add(list: number[] | ArrayBufferView | null | undefined) {
+    if (!list || seen.has(list)) return;
+    seen.add(list);
+    if (Array.isArray(list)) historyMeshBytesEstimate += list.length * 8;
+    else {
+      buffers.push(list);
+      historyMeshBytesEstimate += list.byteLength;
+    }
+  }
+  function visit(shape: WorkplaneShape) {
+    if (seen.has(shape)) return;
+    seen.add(shape);
+    const mesh = shape.importedMesh;
+    if (mesh) {
+      const state = states.get(mesh);
+      const source = state ?? mesh;
+      add(source.positions);
+      add(source.normals);
+      add(state?.packedPositions?.vertices);
+      add(state?.packedPositions?.indices);
+      add(state?.packedNormals);
+    }
+    shape.groupedShapes?.forEach(visit);
+  }
+  for (const entry of entries) entry.shapes.forEach(visit);
+  const pendingPackingBytesEstimate = waiting.reduce((sum, item) =>
+    sum + 8 * ((item.positions?.length ?? 0) + (item.normals?.length ?? 0)), 0);
+  return { historyMeshBytesEstimate, pendingPackingBytesEstimate,
+    undoEntries: Math.max(0, index), redoEntries: Math.max(0, entries.length - index - 1) };
+}

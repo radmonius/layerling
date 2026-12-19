@@ -1,3 +1,4 @@
+import { diagnostics } from "@/lib/memoryDiagnostics";
 import { CAGED_LADDER_KEYS } from "@/lib/cagedLadder";
 import { ENTRY_STAIRS_KEYS, ENTRY_STAIRS_RAILINGS, ENTRY_STAIRS_STYLES } from "@/lib/entryStairs";
 import { GRATING_PLATFORM_BARS_ALONG, GRATING_PLATFORM_GRATINGS, GRATING_PLATFORM_KEYS, GRATING_PLATFORM_OPENINGS, GRATING_PLATFORM_SWITCHES } from "@/lib/gratingPlatform";
@@ -1466,7 +1467,13 @@ export async function readLylCardText(input: ArrayBuffer | Uint8Array): Promise<
   return { projectName: metadata.projectName, description: normalizeDesignDescription(metadata.description) };
 }
 
-export async function exportLylProject(input: LylProjectExportInput) {
+export function exportLylProject(input: LylProjectExportInput) {
+  return diagnostics.active
+    ? diagnostics.measure("export LYL", () => exportLylProjectImpl(input), result => result.byteLength)
+    : exportLylProjectImpl(input);
+}
+
+async function exportLylProjectImpl(input: LylProjectExportInput) {
   const placementElevation = Number.isFinite(input.placementElevation) ? input.placementElevation : 0;
   const placementWorkplane = normalizePlacementWorkplane(input.placementWorkplane, placementElevation);
   const hydrated = hydrateEditorHistoryState(input.shapes, input.history, input.historyIndex, "unlimited", normalizeNotes(input.notes), placementWorkplane);
@@ -3798,7 +3805,13 @@ export async function withLylThumbnail(input: ArrayBuffer | Uint8Array, png: Uin
   return zipAsync(Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))), 1, stored);
 }
 
-export async function importLylProject(input: ArrayBuffer | Uint8Array, options: ImportLylOptions = {}): Promise<LylRestoredProject> {
+export function importLylProject(input: ArrayBuffer | Uint8Array, options: ImportLylOptions = {}): Promise<LylRestoredProject> {
+  return diagnostics.active
+    ? diagnostics.measure("import LYL", () => importLylProjectImpl(input, options))
+    : importLylProjectImpl(input, options);
+}
+
+async function importLylProjectImpl(input: ArrayBuffer | Uint8Array, options: ImportLylOptions = {}): Promise<LylRestoredProject> {
   const bytes = projectInputBytes(input);
   const prefix = strFromU8(bytes.subarray(0, Math.min(bytes.length, 64))).trimStart();
   if (prefix.startsWith("{")) {

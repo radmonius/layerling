@@ -1,5 +1,6 @@
 "use client";
 
+import { diagnostics } from "@/lib/memoryDiagnostics";
 import { requestPersistentStorage } from "@/lib/persistentStorage";
 import { NoticeHelpLink } from "@/components/NoticeHelpLink";
 import { clearDesignOpening, forgetDesignOpening, markDesignOpening, takeUnfinishedOpening } from "@/lib/openingDesignGuard";
@@ -919,7 +920,13 @@ async function loadProjectPackage(projectId: string): Promise<Uint8Array | null>
 /** `skipped`: not written, because a newer state of the same design was already waiting to be saved. */
 type ProjectShapesSaveResult = { historyTrimmed?: { kept: number; total: number }; skipped?: true };
 
-async function saveProjectShapes(projectId: string, entry: ProjectShapeCacheEntry, context: ProjectShapeSaveContext): Promise<ProjectShapesSaveResult> {
+function saveProjectShapes(projectId: string, entry: ProjectShapeCacheEntry, context: ProjectShapeSaveContext): Promise<ProjectShapesSaveResult> {
+  return diagnostics.active
+    ? diagnostics.measure("autosave", () => saveProjectShapesImpl(projectId, entry, context))
+    : saveProjectShapesImpl(projectId, entry, context);
+}
+
+async function saveProjectShapesImpl(projectId: string, entry: ProjectShapeCacheEntry, context: ProjectShapeSaveContext): Promise<ProjectShapesSaveResult> {
   // Too big with the whole history, out of memory packing it (#1652), or refused by the browser (#1728): the newest
   // steps that fit are kept, so the design is saved all the same.
   return saveWithLessHistoryIfNeeded(
