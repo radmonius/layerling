@@ -26,3 +26,17 @@ describe("project asset hashing", () => {
     await expect(sha256Hex(bytes)).resolves.toBe(expected);
   });
 });
+
+it("hashes exactly the requested bytes and leaves the caller's buffer intact", async () => {
+  const bytes = Uint8Array.of(8, 1, 2, 3, 9);
+  const digest = vi.spyOn(crypto.subtle, "digest");
+  try {
+    for (const input of [bytes, bytes.subarray(1, 4)]) {
+      expect(await sha256Hex(input)).toBe(createHash("sha256").update(input).digest("hex"));
+    }
+    expect(digest.mock.calls[0][1]).toBe(bytes.buffer);
+    expect(bytes.byteLength).toBe(5);
+  } finally {
+    digest.mockRestore();
+  }
+});

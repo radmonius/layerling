@@ -84,8 +84,8 @@ function signatureFromStreamingState(state: StreamingHashState, prefix: string):
   };
 }
 
-function largeNumericArraySignature(value: unknown) {
-  if (!Array.isArray(value) || value.length <= STREAMED_NUMERIC_ARRAY_LENGTH) return null;
+function largeNumericArraySignature(value: ArrayLike<unknown>) {
+  if (value.length <= STREAMED_NUMERIC_ARRAY_LENGTH) return null;
   const state = streamingHashState();
   const view = new DataView(new ArrayBuffer(8));
   appendHashText(state, `float64-array:${value.length}:`);
@@ -154,16 +154,23 @@ function signatureFromStreamedValue(resource: object) {
   return signatureFromStreamingState(state, "stream-v1");
 }
 
-function signatureWithStreamedNumericArrays(resource: object) {
+function signatureWithStreamedNumericArrays(resource: object, archived?: Float64Array) {
   let streamedBytes = 0;
   const serialized = JSON.stringify(resource, (_key, value: unknown) => {
-    const signature = largeNumericArraySignature(value);
+    const numbers = archived && value === archived ? archived : Array.isArray(value) ? value : null;
+    if (!numbers) return value;
+    const signature = largeNumericArraySignature(numbers);
     if (!signature) return value;
     streamedBytes += signature.estimatedBytes;
     return { [STREAMED_NUMERIC_ARRAY_MARKER]: signature.fingerprint };
   });
   const signature = signatureFromSerialized(serialized);
   return { ...signature, estimatedBytes: signature.estimatedBytes + streamedBytes };
+}
+
+/** Use the same numeric marker as the eventual plain array without reading the lazy getter. */
+export function rememberArchivedMeshSignature(mesh: object, source: { positions: Float64Array }) {
+  resourceSignatureCache.set(mesh, signatureWithStreamedNumericArrays(source, source.positions));
 }
 
 export function objectResourceSignature(resource: object) {

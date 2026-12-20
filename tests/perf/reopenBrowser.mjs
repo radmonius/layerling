@@ -22,7 +22,7 @@ const server = await createServer({
       for (const [stage, anchor] of [
         ["expanded", 'raw = parseJsonBytes(files["project.json"]);'],
         ["hash", "const hash = await sha256Hex(bytes);"],
-        ["decode", "derivedMeshCache.set(meshRecord.id, decoded);"],
+        ["decode", "const brepRecord = node.importedMesh.brepStepAssetId"],
         ["history", "const history = document.history.entries.map((entry) => withHistoryPlateChange(editorHistoryEntry("],
       ]) {
         if (!code.includes(anchor)) throw Error("Missing checkpoint " + stage);
