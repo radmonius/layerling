@@ -1,0 +1,50 @@
+name: Phase 2C manual browser fixture
+on:
+  push:
+    branches: [bench/phase-2c-fixture]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Generate the documented project
+        run: |
+          mkdir -p /tmp/layerling-2b1
+          sed -n '182,209p' docs/audits/phase-2b-1-memory-regression-investigation.md > tests/perf/reopenFixture.perf.ts
+          npm run perf -- tests/perf/reopenFixture.perf.ts
+      - name: Verify the archive and saved history
+        working-directory: /tmp/layerling-2b1
+        run: |
+          sha256sum fixture.lyl > fixture.lyl.sha256
+          echo 'a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f  fixture.lyl' | sha256sum -c -
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile('fixture.lyl') as archive:
+              doc = json.loads(archive.read('project.json'))
+              states = {s['id'] for s in doc['states']}
+              history = doc['history']
+              assert len(history['entries']) == 21 and history['index'] == 20
+              assert all(entry['stateId'] in states for entry in history['entries'])
+              assert history['entries'][20]['stateId'] == doc['sceneStateId']
+              assert sum(a['kind'] == 'derived-mesh' for a in doc['assets']) == 11
+          PY
+          echo 'Verified 21 history entries, active index 20 and 11 derived meshes.' >> "$GITHUB_STEP_SUMMARY"
+          cat fixture.lyl.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: layerling-phase-2c-500k
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            /tmp/layerling-2b1/fixture.lyl
+            /tmp/layerling-2b1/fixture.lyl.sha256
