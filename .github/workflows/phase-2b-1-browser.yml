@@ -1,0 +1,240 @@
+name: Phase 2B.1 Chromium investigation
+on:
+  push:
+    branches: [bench/phase-2b-1-chromium]
+    paths: ['.github/workflows/phase-2b-1-browser.yml']
+permissions:
+  contents: read
+jobs:
+  full:
+    name: Original browser workload pair ${{ matrix.pair }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+      - name: Install existing dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compare original Chromium workload
+        env:
+          PAIR: ${{ matrix.pair }}
+          CHROME_BIN: google-chrome
+          MEM_BROWSER: '1'
+          MEM_RUNS: '1'
+          MESH_TRIS: '500000'
+        run: |
+          set -euo pipefail
+          google-chrome --version
+          free -h
+          base=48a8679235cf60abd5aa5f063e5d13af498d843c
+          candidate=5f64c0670f4d474ef7b08bfc68113a8880670f44
+          order="base candidate"
+          if ((PAIR%2==0)); then order="candidate base"; fi
+          for arm in $order; do
+            git checkout --detach "${!arm}"
+            MEM_OUT="/tmp/full-$arm.jsonl" npm run perf -- tests/perf/memoryBrowser.perf.ts
+          done
+          python - <<'PY'
+          import json
+          for arm in ('base','candidate'):
+            for line in open('/tmp/full-'+arm+'.jsonl'):
+              d=json.loads(line);print(json.dumps({'arm':arm, 'sha':d['sha'],'enabled':d['enabled'],'checksum':d['checksum'],'bytes':d['bytes'],'heap':d['jsHeapBytes'],'webgl':d['webgl'],'durations':d['durations'],'diagnostics':d['diagnostics']}))
+          PY
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+      - name: Install existing dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Isolate reopening and history
+        env:
+          CHROME_BIN: google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/layerling-2b1
+          base=48a8679235cf60abd5aa5f063e5d13af498d843c
+          candidate=5f64c0670f4d474ef7b08bfc68113a8880670f44
+          git show "$base:apps/web/src/lib/geometryTransfer.ts" >/tmp/layerling-2b1/base.ts
+          git show "$candidate:apps/web/src/lib/geometryTransfer.ts" >/tmp/layerling-2b1/candidate.ts
+          cat > 'reopenRunner.mjs' <<'LAYERLING_EOF'
+          import {createServer} from "vite";
+          import {readFileSync,writeFileSync,mkdtempSync,rmSync,appendFileSync,readdirSync} from "node:fs";
+          import {spawn,execFileSync} from "node:child_process";
+          import {resolve} from "node:path";
+          const dir="/tmp/layerling-2b1", chrome=process.env.CHROME_BIN ?? "google-chrome";
+          const [arm,mode,run,diag="0"]=process.argv.slice(2);
+          let receive;
+          const server=await createServer({plugins:[{name:"reopen",configureServer(s){s.middlewares.use((req,res,next)=>{
+           if(req.url?.startsWith("/?")){res.setHeader("Content-Type","text/html");res.end('<script type="module" src="/tests/perf/reopenInvestigation.ts"></script>');}
+           else if(req.url==="/fixture"){res.end(readFileSync(dir+"/fixture.lyl"));}
+           else if(req.url==="/expected"){res.end(readFileSync(dir+"/expected.json"));}
+           else if(req.url==="/result"){let body="";req.on("data",c=>body+=c);req.on("end",()=>{res.end();receive(JSON.parse(body));});} else next();
+          });}}],configFile:false,publicDir:"apps/web/public",resolve:{alias:{"@":resolve("apps/web/src")}},logLevel:"error",define:{"process.env":"{}"},server:{host:"127.0.0.1",port:0,hmr:false},optimizeDeps:{entries:["tests/perf/reopenInvestigation.ts"]}});
+          await server.listen();
+          const profile=mkdtempSync(dir+"/profile-");
+          const browser=spawn(chrome,["--headless","--disable-background-networking","--enable-precise-memory-info","--js-flags=--expose-gc --trace-gc","--window-size=1440,900","--user-data-dir="+profile,server.resolvedUrls.local[0]+"?current="+(mode==="current"?1:0)+"&diagnostics="+diag],{env:{...process.env,HOME:profile}});
+          let logs="",gcLog="";
+          browser.stderr.on("data",d=>logs=(logs+d).slice(-8000));browser.stdout.on("data",d=>gcLog+=d);
+          const exit=new Promise(r=>browser.once("exit",r));
+          let maxRss=0, measuredRss=0;
+          const rssTimer=setInterval(()=>{
+           try{
+            const rows=execFileSync("ps",["-eo","pid=,ppid=,rss="],{encoding:"utf8"}).trim().split("\n").map(l=>l.trim().split(/\s+/).map(Number));
+            const ids=new Set([browser.pid]);let changed=true;while(changed){changed=false;for(const [pid,ppid] of rows)if(ids.has(ppid)&&!ids.has(pid)){ids.add(pid);changed=true;}}
+            maxRss=Math.max(maxRss,rows.filter(r=>ids.has(r[0])).reduce((s,r)=>s+r[2]*1024,0));
+           }catch{}
+          },200);
+          let timeout;
+          try {
+           const data=await new Promise((r,j)=>{receive=r;timeout=setTimeout(()=>j(Error("timeout "+logs)),120000);browser.once("exit",()=>j(Error("browser exit "+logs)));});
+           appendFileSync(dir+"/runs.jsonl",JSON.stringify({arm,mode,run,diag,maxRss,...data})+"\n");
+           console.log(arm,mode,run,diag,data.error??[data.result.observedPeak/1048576,maxRss/1048576,data.result.runs]);
+           if(data.error)process.exitCode=1;
+          } catch(e){appendFileSync(dir+"/runs.jsonl",JSON.stringify({arm,mode,run,diag,maxRss,error:String(e)})+"\n");console.error(e);process.exitCode=1;}
+          finally{clearInterval(rssTimer);clearTimeout(timeout);browser.kill();await exit;writeFileSync(dir+"/gc-"+arm+"-"+mode+"-"+run+"-"+diag+".log",gcLog);await server.close();rmSync(profile,{recursive:true,force:true,maxRetries:3});}
+          LAYERLING_EOF
+          cat > 'tests/perf/reopenInvestigation.ts' <<'LAYERLING_EOF'
+          import {importLylProject} from "@/lib/lylProject";
+          import {diagnostics} from "@/lib/memoryDiagnostics";
+          import {memorySnapshot} from "@/lib/memorySnapshot";
+          import type {LylRestoredProject} from "@/lib/lylProject";
+          const points:{phase:string,ms:number,heap:number}[]=[];
+          const heap=()=> (performance as any).memory.usedJSHeapSize as number;
+          let peak=0;
+          const mark=(phase:string)=>{const h=heap();peak=Math.max(peak,h);points.push({phase,ms:performance.now(),heap:h});};
+          (globalThis as any).__reopenMark=mark;
+          const digest=async (b:BufferSource)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
+          async function run(){
+           const q=new URLSearchParams(location.search), currentStateOnly=q.get("current")==="1", enabled=q.get("diagnostics")==="1";
+           const bytes=new Uint8Array(await (await fetch("/fixture")).arrayBuffer());
+           const expected=await (await fetch("/expected")).json();
+           const sha256=await digest(bytes);
+           if(sha256!==expected.sha256)throw Error("fixture hash mismatch");
+           let restored:LylRestoredProject|undefined;
+           if(enabled)diagnostics.start(()=>memorySnapshot(restored?.history??[],restored?.historyIndex??0),1000);
+           const timer=setInterval(()=>mark("tick"),50);
+           const runs=[];
+           for(let i=0;i<3;i++){
+            restored=undefined;
+            mark("reopen"+i+":start");const start=performance.now();
+            restored=await importLylProject(bytes,{currentStateOnly});
+            mark("reopen"+i+":end");runs.push(performance.now()-start);
+            if(restored.history.length!==(currentStateOnly?1:21))throw Error("history length");
+            if(restored.shapes[0].importedMesh?.triangleCount!==500000)throw Error("tri count");
+            await new Promise(r=>setTimeout(r,100));
+           }
+           clearInterval(timer);diagnostics.stop();mark("measurement-end");
+           const observedPeak=peak;
+           // Forced GC only after ordinary measured reopens; not part of primary peak.
+           const gc=(globalThis as any).gc;
+           if(gc){gc();gc();mark("forced-gc-live");}
+           const expectedEntries=currentStateOnly?expected.expected.slice(-1):expected.expected;
+           for(let i=0;i<restored!.history.length;i++){
+            const s=restored!.history[i].shapes[0], mesh=s.importedMesh!;
+            if(s.x!==expectedEntries[i].x || await digest(Float64Array.from(mesh.positions))!==expectedEntries[i].positions ||
+              (mesh.normals?await digest(Float64Array.from(mesh.normals)):null)!==expectedEntries[i].normals) throw Error("exact geometry mismatch at "+i);
+           }
+           restored=undefined;
+           if(gc){gc();gc();mark("forced-gc-released");}
+           return {sha256,currentStateOnly,enabled,observedPeak,runs,points,geometryVerified:true,diagFailures:diagnostics.report().failures};
+          }
+          run().then(result=>({result}),error=>({error:String(error)+" "+error.stack})).then(data=>fetch("/result",{method:"POST",body:JSON.stringify(data)}));
+          LAYERLING_EOF
+          cat > 'tests/perf/reopenFixture.perf.ts' <<'LAYERLING_EOF'
+          import {it} from "vitest";
+          import {writeFileSync} from "node:fs";
+          import {createHash} from "node:crypto";
+          import {ballStl} from "./ballFixture";
+          import {importedShapeFromStl} from "@/lib/stlImport";
+          import {editorHistoryEntry, appendEditorHistorySnapshot, jumpEditorHistoryState, historyStateAt, type EditorHistoryState} from "@/lib/editorHistory";
+          import {packRelievedHistoryMeshesNow} from "@/lib/historyMeshRelief";
+          import {exportLylProject} from "@/lib/lylProject";
+          import {DEFAULT_WORKPLANE_WORKSPACE, DEFAULT_SNAP_GRID} from "@/lib/workplaneSettings";
+          it("make identical reopen fixture",async()=>{
+            const imported=importedShapeFromStl("ball.stl",ballStl(500000));
+            const shape={...imported,id:"ball"};
+            const mesh=shape.importedMesh!;
+            let state:EditorHistoryState={entries:[editorHistoryEntry([shape],[],[],undefined,1)],index:0};
+            for(let i=1;i<=10;i++) state=appendEditorHistorySnapshot(state.entries,state.index,editorHistoryEntry([{...shape,x:shape.x+i}],[],[],undefined,i+1));
+            for(let i=1;i<=10;i++){
+              const positions=mesh.positions.slice();positions[0]+=i*.001;
+              state=appendEditorHistorySnapshot(state.entries,state.index,editorHistoryEntry([{...shape,importedMesh:{...mesh,positions,sourceFormat:"json"}}],[],[],undefined,i+11));
+            }
+            packRelievedHistoryMeshesNow();
+            for(const dir of [-1,1]) for(let i=0;i<10;i++){state=jumpEditorHistoryState(state.entries,state.index,state.index+dir);void historyStateAt(state.entries,state.index)!.shapes[0].importedMesh!.positions[0];}
+            const bytes=await exportLylProject({projectName:"ball",createdAt:1,modifiedAt:2,shapes:state.entries[state.index].shapes,history:state.entries,historyIndex:state.index,assets:[],workspace:DEFAULT_WORKPLANE_WORKSPACE,snapGrid:DEFAULT_SNAP_GRID,placementElevation:0,compressionLevel:1});
+            writeFileSync("/tmp/layerling-2b1/fixture.lyl",bytes);
+            const digest=(a:number[])=>createHash("sha256").update(Buffer.from(Float64Array.from(a).buffer)).digest("hex");
+            const expected=state.entries.map(e=>({positions:digest(e.shapes[0].importedMesh!.positions),normals:e.shapes[0].importedMesh!.normals?digest(e.shapes[0].importedMesh!.normals!):null,x:e.shapes[0].x}));
+            writeFileSync("/tmp/layerling-2b1/expected.json",JSON.stringify({sha256:createHash("sha256").update(bytes).digest("hex"),expected}));
+            console.log(bytes.length,state.entries.length);
+          },120000);
+          LAYERLING_EOF
+          cat > 'instrument.py' <<'LAYERLING_EOF'
+          from pathlib import Path
+          p=Path('apps/web/src/lib/lylProject.ts')
+          s=p.read_text()
+          def before(a,label):
+           global s
+           assert s.count(a)==1,(label,s.count(a))
+           s=s.replace(a,'(globalThis as any).__reopenMark?.("'+label+'");\n  '+a)
+          def after(a,label):
+           global s
+           assert s.count(a)==1,(label,s.count(a))
+           s=s.replace(a,a+'\n  (globalThis as any).__reopenMark?.("'+label+'");')
+          before('const positions = new Array<number>(positionLength);','mesh-decode-start')
+          after('return { positions, normals };','unreachable') if False else before('return { positions, normals };','mesh-decode-end')
+          before('raw = parseJsonBytes(files["project.json"]);','unzip-done-before-json')
+          after('raw = parseJsonBytes(files["project.json"]);','json-done')
+          before('return { files, validated: await validateDocumentAndAssets(raw, files) };','validate-start')
+          after('const { files, validated } = await readPackagedLyl(bytes, options.currentStateOnly === true);','validate-done')
+          before('restored = await restoreV1(validated.document, validated.assetById, files, options);','restore-start')
+          after('restored = await restoreV1(validated.document, validated.assetById, files, options);','restore-end')
+          before('const history = document.history.entries.map((entry) => withHistoryPlateChange(editorHistoryEntry(','history-start')
+          after('const hydrated = hydrateEditorHistoryState(shapes, history, document.history.index, "unlimited", notes, placementWorkplane);','history-end')
+          p.write_text(s)
+          LAYERLING_EOF
+          npm run perf -- tests/perf/reopenFixture.perf.ts
+          python instrument.py
+          python - <<'PY'
+          from pathlib import Path
+          d=Path('/tmp/layerling-2b1')
+          a=(d/'base.ts').read_text();b=(d/'candidate.ts').read_text()
+          i=a.index('function numberList(');j=a.index('\n}',i)+2
+          k=b.index('function numberList(');l=b.index('\n}',k)+2
+          (d/'guard.ts').write_text(a[:i]+b[k:l]+a[j:])
+          (d/'lazy.ts').write_text(b[:k]+a[i:j]+b[l:])
+          PY
+          r(){ cp "/tmp/layerling-2b1/$1.ts" apps/web/src/lib/geometryTransfer.ts; node reopenRunner.mjs "$@" || echo "FAILED $*"; }
+          for i in 1 2 3 4 5; do
+           if ((i%2)); then r base full "$i" 0; r candidate full "$i" 0; else r candidate full "$i" 0; r base full "$i" 0; fi
+          done
+          for i in 1 2; do
+           if ((i%2)); then r guard full "$i" 0; r lazy full "$i" 0; r base current "$i" 0; r candidate current "$i" 0; else r lazy full "$i" 0; r guard full "$i" 0; r candidate current "$i" 0; r base current "$i" 0; fi
+          done
+          r base full 6 1
+          r candidate full 6 1
+          python - <<'PY'
+          import json
+          for line in open('/tmp/layerling-2b1/runs.jsonl'):
+           d=json.loads(line)
+           r=d.get('result',{})
+           print(json.dumps({'arm':d['arm'],'mode':d['mode'],'run':d['run'],'diag':d['diag'],'rss':d['maxRss'],'peak':r.get('observedPeak'),'sha':r.get('sha256'),'points':r.get('points'),'geometryVerified':r.get('geometryVerified'),'error':d.get('error')}))
+          PY
+          
