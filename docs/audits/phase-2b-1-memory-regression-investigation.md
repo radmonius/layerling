@@ -1,4 +1,72 @@
-# Phase 2B.1 — browser memory regression investigation (partial; merge hold)
+# Phase 2B.1 — browser memory regression investigation
+
+## Hosted Chromium follow-up — December 20, 2026
+
+**Updated recommendation: PR #3 is reasonable to merge as a narrow allocation optimization, by the maintainer after review.** The original excess-candidate pattern was not reproduced in the new paired tests; neither isolated change demonstrated a consistent material regression, and exact geometry checks passed. This is a risk-based recommendation, not proof that the prior WebGL-enabled Chrome 156 observation was harmless in every environment. No automatic merge.
+
+The local socket restriction remained present. Instead of changing sandbox settings or repeating Node benchmarks, a separate temporary branch `bench/phase-2b-1-chromium` ran [GitHub Actions workflow 50627757365](https://github.com/radmonius/layerling/actions/runs/50627757365) (workflow commit `b244be8cad992a8d51d5a9e046918a29a2d8045a`, [reproducible workflow](https://github.com/radmonius/layerling/blob/b244be8cad992a8d51d5a9e046918a29a2d8045a/.github/workflows/phase-2b-1-browser.yml)). All six jobs completed successfully. The workflow is **not** on main or the PR branch. No dependency, production source, project format, licensing or kernel changes were made. The Node fixture generator was run only to create the archive, not to repeat Node benchmark results.
+
+### A. Original full browser workload (five pairs, 20 sessions)
+
+The pinned baseline and measured candidate were checked out sequentially on the same runner per pair with alternating requested ordering. Each arm ran the original harness with diagnostics off and on in fresh profiles. The five pairs were separate standard Linux hosted jobs (not concurrent arms on the same machine). Chrome reported **159.0.8154.58**, not the original 156; the runner for pair 4 reported 15 GiB total memory. **WebGL2 was unavailable in every session**, so the harness omitted first-frame rendering in both arms. This is an equivalent comparison within the new environment, not an exact reproduction of the prior WebGL-enabled benchmark.
+
+All 20 sessions completed; no sampling errors. All STL checksums were `98af3521b2edf497ed586d1d33f6467fe881f5813bc5df298d5d48ee23c7e7c9` and all exported package lengths 84,079,707 bytes. The original harness tests the reopened coordinate and operational correctness; equal sizes are not archive hashes. Exact archive and coordinate checks are separately done below. Page JS heap is only collected with diagnostics on in this original harness; disabled-arm memory is not reported as zero.
+
+| Pair | Baseline peak heap MiB | Candidate peak heap MiB | Paired difference MiB | Diagnostic sampling failures (base/candidate) |
+|---|---:|---:|---:|---|
+| 1 | 2523.5 | 2523.5 | 0.0 | 0/0 |
+| 2 | 3030.5 | 3030.5 | -0.0 | 0/0 |
+| 3 | 3030.1 | 3030.1 | 0.0 | 0/0 |
+| 4 | 2523.5 | 2763.1 | 239.7 | 0/0 |
+| 5 | 2673.9 | 2018.7 | -655.2 | 0/0 |
+| Median | 2673.9 | 2763.1 | 0.0008 (median of paired differences) | 0/0 |
+
+Three pairs were essentially identical, one candidate higher (~240 MiB), one lower (~655 MiB). The marginal medians differ by ~3.34%, but the median paired difference is effectively zero. **All five baseline sessions and four of five candidate sessions exceeded 2,500 MiB**, versus the original 1/6 baseline and 5/6 candidate. The prior direction was not reproduced. Some new peaks occurred during reopen-related intervals and some at the final worker burst or export. These are sampled page heap observations, not whole-browser memory or allocator high-water marks. Job IDs: pair 1 156219426754, pair 2 156219426824, pair 3 156219426851, pair 4 156219426734, pair 5 156219426819.
+
+### B. Isolated reopen (20 sessions; 60 reopens)
+
+[Isolated job](https://github.com/radmonius/layerling/actions/runs/50627757365/job/156219426519) uses hosted default google-chrome and real project loader, temporary stage markers in common source, 50 ms page-heap samples and a fresh profile per arm. It recreates the previously recorded 84,079,707-byte archive, SHA-256 `a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f`. **All 20 sessions read the exact same bytes and passed exact coordinate/history checks after three reopens** (SHA-256 of Float64 coordinates of every restored history entry, x position and triangle/history count). Normal measured sections use no requested GC; requested GC is after the measured peak only, first with live result, then after geometry verification and release. Five alternating base/candidate pairs have diagnostic recording off, two guard-only and two lazy-only arms isolate the helper changes, two pairs use current-state-only, and one pair uses diagnostics on. All arms use three reopens; previous result reference dropped before the next import. No WebGL scenes, prior exports or IndexedDB are involved in this isolated workload.
+
+RSS below is the largest sampled sum of browser process-tree RSS over the **entire session including post-measurement geometry validation**, not page heap, not PSS, and can double-count shared pages. It is not a direct allocator or RAM measurement. The JS heap peak excludes the requested GC and coordinate-verification phase. Live and released heap checkpoints are instantaneous observations, not a long-session leak test.
+
+| Arm | Mode | Run | Diagnostics on (1=yes) | Peak page heap MiB | Session tree RSS MiB | Live post-GC heap MiB | Released post-GC heap MiB | Peak stage |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| base | full | 1 | 0 | 1506.8 | 3250.7 | 446.9 | 515.6 | validate-start |
+| candidate | full | 1 | 0 | 2241.3 | 3699.4 | 469.8 | 504.1 | tick |
+| candidate | full | 2 | 0 | 2241.4 | 3679.5 | 492.7 | 492.7 | reopen2:end |
+| base | full | 2 | 0 | 2017.9 | 3424.1 | 469.8 | 504.2 | mesh-decode-start |
+| base | full | 3 | 0 | 2849.7 | 4288.4 | 469.8 | 504.1 | tick |
+| candidate | full | 3 | 0 | 2241.6 | 3678.3 | 492.7 | 492.7 | reopen2:end |
+| candidate | full | 4 | 0 | 2813.6 | 4245.8 | 469.8 | 504.1 | history-end |
+| base | full | 4 | 0 | 2813.4 | 4253.2 | 446.9 | 515.6 | history-start |
+| base | full | 5 | 0 | 2813.5 | 4251.3 | 469.8 | 504.1 | history-start |
+| candidate | full | 5 | 0 | 2241.1 | 3691.9 | 469.8 | 504.1 | history-start |
+| guard | full | 1 | 0 | 2241.1 | 3680.1 | 469.8 | 504.1 | history-start |
+| lazy | full | 1 | 0 | 2813.6 | 4251.3 | 469.8 | 504.1 | history-end |
+| base | current | 1 | 0 | 424.0 | 1862.9 | 148.9 | 148.9 | measurement-end |
+| candidate | current | 1 | 0 | 389.9 | 1830.9 | 148.9 | 148.9 | reopen2:end |
+| lazy | full | 2 | 0 | 2138.1 | 3393.5 | 469.8 | 504.2 | mesh-decode-start |
+| guard | full | 2 | 0 | 2241.2 | 3676.5 | 469.8 | 504.1 | history-start |
+| candidate | current | 2 | 0 | 424.1 | 1863.7 | 148.9 | 148.9 | reopen2:end |
+| base | current | 2 | 0 | 389.7 | 1835.3 | 148.9 | 148.9 | history-end |
+| base | full | 6 | 1 | 2779.2 | 4213.4 | 447.0 | 515.6 | history-end |
+| candidate | full | 6 | 1 | 2848.0 | 4332.4 | 469.8 | 504.2 | tick |
+
+Five isolated full-history pairs (diagnostics off): marginal median page heap 2,813.4 → 2,241.4 MiB; median of within-pair differences **+0.153 MiB**. No claimed speedup or peak savings from the code change. Marginal medians of summed tree RSS 4,251.3 → 3,691.9 MiB; includes validation and is not an independent measure of the page heap. Median post-requested-GC live heap 469.809 → 469.815 MiB. Two of five candidate peaks were materially higher, two lower and one virtually equal. Both guard-only and lazy-only showed substantial variation with identical saved data; the single diagnostic-on pair was also close relative to the naturally varying full-history peaks. No consistent attribution to either change is established.
+
+Current-state-only arms have 389.7–424.1 MiB peak page heap compared with full-history 1,506.8–2,849.7 MiB across the default paired arms. Current-only post-GC live heap ~148.9 MiB; full-history ~447–493 MiB. This strengthens the allocation accounting below: ZIP-expanded assets, retained state, repeated coordinate reconstruction, history, and collector scheduling contribute. Phase-stage peaks occur at validation, mesh decode, history and timer checkpoints. No direct source-file worker importer is used when reopening this derived-only fixture. The identical post-GC live footprint and changing sampled peaks support transient allocation/collection variability as a plausible explanation, not proof of a specific GC cause. V8 trace output was written to temporary runner files but not exported; natural GC pauses and allocation stack attribution are unmeasured. The post-release measure in some runs exceeds the live checkpoint because exact geometry verification can materialize historical coordinates and asynchronous history packing can retain references. Do not interpret it as a persistent leak.
+
+### Updated acceptance and limitations
+
+- 40 additional successful Chromium sessions: 20 original harness (five interleaved pairs, off/on), 20 isolated (five default pairs, ablations, current-only controls and diagnostic-on pair).
+- Exact coordinate/history validation passed in all isolated sessions; all original harness checks passed. No production changes were required, and the prior source validation and targeted unit results remain applicable. No full suite rerun for this docs-only follow-up.
+- The original browser peak disproportion was **not reproduced** under the new conditions. Warm/repeated and post-collection controls show no consistent material regression attributable to Phase 2B. No optimization reverted.
+- Different browser version and unavailable WebGL2 limit the generalization to the original renderer-enabled environment; natural GC tracing and physical GPU memory remain unmeasured. No guarantee of a safe maximum project size. If an identical WebGL-enabled Chrome 156 gate is strictly required, keep the merge on hold for that targeted test; otherwise the accumulated paired and exact-correctness evidence supports merging the localized allocation reduction, not publishing a broader memory/stability improvement claim.
+- Do not change history retention defaults based on the current-only control. Do not automatically merge PR #3 or begin Phase 2C. The 1M workload remains outside scope.
+
+## Earlier interim investigation (preserved for provenance)
+
+The text below records the earlier local attempts and Node results. Its merge hold and Chromium blocker describe the previous environment and are superseded by the hosted follow-up above, subject to its stated limits.
 
 **Decision: do not merge PR #3 yet.** The browser startup restriction in this execution environment prevents the required browser comparison. An isolated real-loader Node comparison, archive inspection and focused regression suite provide useful evidence about the cost of restoring history, but do not adjudicate the observed Chromium regression. No application optimization was reverted or revised because no material regression has yet been attributed to either change.
 
