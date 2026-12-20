@@ -1,9 +1,10 @@
-name: Phase 2C manual browser fixture
+name: Verify published Phase 2C browser fixture
 on:
   push:
     branches: [bench/phase-2c-fixture]
 permissions:
   contents: read
+  actions: read
 jobs:
   fixture:
     runs-on: ubuntu-latest
@@ -40,11 +41,33 @@ jobs:
           PY
           echo 'Verified 21 history entries, active index 20 and 11 derived meshes.' >> "$GITHUB_STEP_SUMMARY"
           cat fixture.lyl.sha256 >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
+          github-token: ${{ github.token }}
+          run-id: 50647153024
           name: layerling-phase-2c-500k
-          compression-level: 0
-          if-no-files-found: error
-          path: |
-            /tmp/layerling-2b1/fixture.lyl
-            /tmp/layerling-2b1/fixture.lyl.sha256
+          path: /tmp/published
+      - name: Check published bytes and reopen every state
+        run: |
+          (cd /tmp/published && sha256sum -c fixture.lyl.sha256)
+          cmp /tmp/published/fixture.lyl /tmp/layerling-2b1/fixture.lyl
+          cat > tests/perf/manualVerify.perf.ts <<'TS'
+          import { it, expect } from 'vitest';
+          import { importLylProject } from '@/lib/lylProject';
+          import { historyStateAt } from '@/lib/editorHistory';
+          import { readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          it('reopens the artifact and compares all 21 saved states', async () => {
+            const {expected} = JSON.parse(readFileSync('/tmp/layerling-2b1/expected.json','utf8'));
+            const p = await importLylProject(Uint8Array.from(readFileSync('/tmp/published/fixture.lyl')));
+            expect(p.history).toHaveLength(21);
+            expect(p.historyIndex).toBe(20);
+            for (let i=0;i<21;i++){
+              const s=historyStateAt(p.history,i)!.shapes[0];
+              expect(s.x).toBe(expected[i].x);
+              expect(s.importedMesh!.triangleCount).toBe(500000);
+              expect(createHash('sha256').update(Float64Array.from(s.importedMesh!.positions)).digest('hex')).toBe(expected[i].positions);
+            }
+          },120000);
+          TS
+          npm run perf -- tests/perf/manualVerify.perf.ts
