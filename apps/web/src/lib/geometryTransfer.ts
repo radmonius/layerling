@@ -28,9 +28,15 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function numberList(value: unknown[]): Float64Array | null {
-  if (value.length < PACK_MIN_LENGTH) return null;
-  const packed = new Float64Array(value.length);
-  for (let index = 0; index < value.length; index += 1) {
+  const length = value.length;
+  if (length < PACK_MIN_LENGTH) return null;
+  // Shape and ID lists usually fail at slot zero. Read it once before
+  // reserving eight bytes per entry, without pre-scanning valid coordinates.
+  const first = value[0];
+  if (typeof first !== "number") return null;
+  const packed = new Float64Array(length);
+  packed[0] = first;
+  for (let index = 1; index < value.length; index += 1) {
     const entry = value[index];
     if (typeof entry !== "number") return null;
     packed[index] = entry;
@@ -112,12 +118,14 @@ export function packedTransfer(packed: PackedValue): ArrayBuffer[] {
  * answer can name them as references.
  */
 export function unpackValue(value: unknown, buffers: readonly Float64Array[], sharedLists: readonly unknown[][] = [], received?: Map<unknown[], number>): unknown {
-  const lists = new Map<number, unknown[]>();
+  // Replies containing only shared references need no unpack cache.
+  let lists: Map<number, unknown[]> | undefined;
   const walk = (current: unknown): unknown => {
     if (Array.isArray(current)) return current.map(walk);
     if (isPlainObject(current)) {
       const packedIndex = current[PACKED];
       if (typeof packedIndex === "number" && Object.keys(current).length === 1) {
+        lists ??= new Map<number, unknown[]>();
         let list = lists.get(packedIndex);
         if (!list) {
           // A plain loop: four times quicker than Array.from for a list of millions.
