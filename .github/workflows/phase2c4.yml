@@ -1,37 +1,34 @@
-name: Phase 2C.4 isolated browser comparison
+name: Summarize completed Phase 2C.4 artifact
 on:
   push:
     branches: [bench/phase-2c-4]
 permissions:
+  actions: read
   contents: read
 jobs:
-  chromium:
+  summarize:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24.22.3'
-      - name: Prepare the original fixture
-        run: |
-          cp c4.py /tmp/c4.py
-          git switch --detach 6e00b8d3f1a06e31e4de8a9fc85fe1ddfe91e92d
-          npm ci --no-audit --no-fund
-          mkdir -p /tmp/layerling-2b1
-          sed -n '182,209p' docs/audits/phase-2b-1-memory-regression-investigation.md > tests/perf/reopenFixture.perf.ts
-          npm run perf -- tests/perf/reopenFixture.perf.ts
-          mv tests/perf/reopenFixture.perf.ts /tmp/
-          echo 'a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f  /tmp/layerling-2b1/fixture.lyl' | sha256sum -c -
-      - name: Five matched blocks on the same host
-        run: |
-          google-chrome --version
-          CHROME_BIN=google-chrome MEM_CONTAINER=1 OUTPUT=/tmp/c4.jsonl python3 /tmp/c4.py
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
+          github-token: ${{ github.token }}
+          run-id: 50868282672
           name: phase2c4-measurements
-          path: /tmp/c4.jsonl
+          path: /tmp/results
+      - run: |
+          python3 - <<'PY'
+          import json
+          rows = []
+          for line in open('/tmp/results/c4.jsonl'):
+              data=json.loads(line)
+              assert data['sha256']=='a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f'
+              arm=data['arm']
+              assert data['sha']==('6e00b8d3f1a06e31e4de8a9fc85fe1ddfe91e92d' if arm=='M' else '3eb05d0679bf6e09485a3c2a88490828dd96972a')
+              a=data['opens'];nav=data['navigation']
+              assert len(a)==3 and [len(t) for t in nav]==[20]*4
+              rows.append([arm,*[round(o['peak']/2**20,2) for o in a],round(data['rss']/2**20,2),round(data['retained']/2**20,2),*[round(o['load'],1) for o in a],round(sum(nav[0]),1),round(max(map(max,nav)),1),data['agent'].split('Chrome/')[1].split()[0]])
+          assert ''.join(x[0] for x in rows)=='MPTSPSMTTMSPSTPMMSTP'
+          for i in range(5):
+              print('::notice title=Block::B'+str(i)+json.dumps(rows[4*i:4*i+4]))
+          PY
