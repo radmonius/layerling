@@ -21,7 +21,8 @@ const server = await createServer({
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
         ["expanded", 'raw = parseJsonBytes(files["project.json"]);'],
-        ["hash", "const hash = await sha256Hex(bytes);"],
+        // Both sequential and batched hashing check the asset kind after verifying its digest.
+        ["hash", 'if (asset.kind === "source" && !["stl", "obj"'],
         ["decode", "const brepRecord = node.importedMesh.brepStepAssetId"],
         ["history", "const history = document.history.entries.map((entry) => withHistoryPlateChange(editorHistoryEntry("],
       ]) {
