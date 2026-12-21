@@ -17,6 +17,7 @@ const server = await createServer({
   optimizeDeps: { entries: ["tests/perf/reopenPage.ts"] },
   plugins: [{
     name: "reopen-measurement",
+    enforce: "pre",
     transform(code, id) {
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
