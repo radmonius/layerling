@@ -191,6 +191,11 @@ export function packRelievedHistoryMeshesNow() {
   for (let state = waiting.shift(); state; state = waiting.shift()) pack(state);
 }
 
+/** Drops queued idle packing jobs when an editor closes so raw arrays of the closed design are not pinned. */
+export function clearPendingHistoryMeshRelief() {
+  waiting.length = 0;
+}
+
 /** Cold archive entries can go straight to the usual lossless idle packer. */
 export function archivedHistoryMesh(source: ArchivedMesh): Mesh {
   const standIn = makeStandIn(source);
