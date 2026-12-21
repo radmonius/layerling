@@ -1,6 +1,11 @@
 import type { ProjectAsset, ProjectAssetSourceFormat, WorkplaneShape } from "@/types/layerling";
 
 function exactArrayBuffer(bytes: Uint8Array) {
+  // Web Crypto snapshots its input. Expanded archive entries already own
+  // an exact buffer, so avoid another full copy before each digest.
+  if (bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+    return bytes.buffer;
+  }
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 

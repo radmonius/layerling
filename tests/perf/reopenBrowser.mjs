@@ -1,0 +1,82 @@
+// Linux, Node 24. Serve the existing Phase 2B.1 fixture to a fresh headless profile.
+import { createServer } from "vite";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { once } from "node:events";
+
+const dir = process.argv[2];
+const profile = mkdtempSync(join(tmpdir(), "layerling-reopen-"));
+let finish, fail, measuring = false, rss = 0;
+const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
+const server = await createServer({
+  configFile: false, publicDir: false, logLevel: "error", define: { "process.env": "{}" },
+  resolve: { alias: { "@": resolve("apps/web/src") } },
+  server: { host: "127.0.0.1", port: 0, hmr: false },
+  optimizeDeps: { entries: ["tests/perf/reopenPage.ts"] },
+  plugins: [{
+    name: "reopen-measurement",
+    transform(code, id) {
+      if (!id.endsWith("/lib/lylProject.ts")) return;
+      for (const [stage, anchor] of [
+        ["expanded", 'raw = parseJsonBytes(files["project.json"]);'],
+        ["hash", "const hash = await sha256Hex(bytes);"],
+        ["decode", "const brepRecord = node.importedMesh.brepStepAssetId"],
+        ["history", "const history = document.history.entries.map((entry) => withHistoryPlateChange(editorHistoryEntry("],
+      ]) {
+        if (!code.includes(anchor)) throw Error("Missing checkpoint " + stage);
+        code = code.replace(anchor, 'globalThis.reopenMark("' + stage + '");\n' + anchor);
+      }
+      return code;
+    },
+    configureServer(s) {
+      s.middlewares.use((req, res, next) => {
+        if (req.url === "/") {
+          res.setHeader("Content-Type", "text/html");
+          res.end(`<script type="module">import("/tests/perf/reopenPage.ts").then(m => m.measure())
+            .catch(e => ({error:String(e)+" "+e.stack})).then(data => fetch("/result",{method:"POST",body:JSON.stringify(data)}))</script>`);
+        } else if (req.url === "/expected.json" || req.url === "/fixture.lyl") {
+          res.end(readFileSync(join(dir, req.url.slice(1))));
+          if (req.url === "/fixture.lyl") measuring = true;
+        } else if (req.url === "/opened") {
+          measuring = false;
+          res.end();
+        } else if (req.url === "/result") {
+          let body = "";
+          req.on("data", chunk => body += chunk);
+          req.on("end", () => { res.end(); finish(body); });
+        } else next();
+      });
+    },
+  }],
+});
+await server.listen();
+const browser = spawn(process.env.CHROME_BIN ?? "chromium", ["--headless", "--disable-background-networking",
+  "--enable-precise-memory-info", "--js-flags=--expose-gc", "--user-data-dir=" + profile,
+  ...(process.env.MEM_CONTAINER === "1" ? ["--no-sandbox"] : []), server.resolvedUrls.local[0]],
+  { env: { ...process.env, HOME: profile } });
+let log = "";
+browser.stderr.on("data", chunk => { log = (log + chunk).slice(-1500); });
+const exit = once(browser, "exit");
+browser.once("exit", () => fail(Error(log)));
+const timeout = setTimeout(() => fail(Error("Timeout " + log)), 180000);
+const timer = setInterval(() => {
+  if (!measuring) return;
+  const rows = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" }).trim().split("\n")
+    .map(line => line.trim().split(/\s+/).map(Number));
+  const sum = pid => rows.filter(row => row[1] === pid).reduce((total, [child,, kb]) => total + kb + sum(child), 0);
+  rss = Math.max(rss, (sum(browser.pid) + (rows.find(row => row[0] === browser.pid)?.[2] ?? 0)) * 1024);
+}, 50);
+try {
+  const result = JSON.parse(await done);
+  if (result.error || !rss) throw Error(result.error ?? "Missing RSS");
+  console.log(JSON.stringify({ sha: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), rss, ...result }));
+} finally {
+  clearTimeout(timeout);
+  clearInterval(timer);
+  browser.kill();
+  await exit;
+  await server.close();
+  rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+}

@@ -1,3 +1,4 @@
+import { rememberArchivedMeshSignature } from "@/lib/resourceSignature";
 import type { WorkplaneShape } from "@/types/layerling";
 
 /*
@@ -26,9 +27,11 @@ const WORTH_IT = 0.75;
 
 type PackedNumbers = { vertices: Float64Array; indices: Uint32Array };
 
+type ArchivedMesh = Omit<Mesh, "positions"> & { positions: Float64Array };
+
 type StandInState = {
   /** The numbers themselves, until they have been packed (or for good, when packing gains nothing). */
-  positions: number[] | null;
+  positions: number[] | Float64Array | null;
   normals: number[] | null;
   packedPositions: PackedNumbers | null;
   packedNormals: Float32Array | null;
@@ -52,7 +55,7 @@ const relievedShapesOf = new WeakMap<readonly WorkplaneShape[], { leaving: Mesh[
 const relievedEntryOf = new WeakMap<object, { shapes: WorkplaneShape[]; entry: object }>();
 
 /** Every corner once and the corners' numbers per triangle; null when a value is no number or nothing is gained. */
-export function packMeshNumbers(positions: readonly number[]): PackedNumbers | null {
+export function packMeshNumbers(positions: readonly number[] | Float64Array): PackedNumbers | null {
   if (positions.length === 0 || positions.length % 3 !== 0) return null;
   const corners = positions.length / 3;
   const bits = new Float64Array(3);
@@ -120,7 +123,7 @@ function pack(state: StandInState) {
     const packed = packMeshNumbers(state.positions);
     if (packed) {
       state.packedPositions = packed;
-      state.weakPositions = new WeakRef(state.positions);
+      if (Array.isArray(state.positions)) state.weakPositions = new WeakRef(state.positions);
       state.positions = null;
     }
   }
@@ -135,6 +138,12 @@ function pack(state: StandInState) {
 }
 
 function positionsOf(state: StandInState): number[] {
+  if (state.positions instanceof Float64Array) {
+    // Undo before the idle job, or a mesh that did not benefit from indexing.
+    const numbers = new Array<number>(state.positions.length);
+    for (let i = 0; i < numbers.length; i++) numbers[i] = state.positions[i];
+    state.positions = numbers;
+  }
   if (state.positions) return state.positions;
   const alive = state.weakPositions?.deref();
   if (alive) return alive;
@@ -182,9 +191,22 @@ export function packRelievedHistoryMeshesNow() {
   for (let state = waiting.shift(); state; state = waiting.shift()) pack(state);
 }
 
+/** Cold archive entries can go straight to the usual lossless idle packer. */
+export function archivedHistoryMesh(source: ArchivedMesh): Mesh {
+  const standIn = makeStandIn(source);
+  rememberArchivedMeshSignature(standIn, source);
+  return standIn;
+}
+
 function standInFor(mesh: Mesh): Mesh {
   const known = standIns.get(mesh);
   if (known) return known;
+  const standIn = makeStandIn(mesh);
+  standIns.set(mesh, standIn);
+  return standIn;
+}
+
+function makeStandIn(mesh: Mesh | ArchivedMesh): Mesh {
   const state: StandInState = {
     positions: mesh.positions,
     normals: mesh.normals ?? null,
@@ -213,7 +235,6 @@ function standInFor(mesh: Mesh): Mesh {
     else (standIn as Record<string, unknown>)[key] = mesh[key];
   }
   states.set(standIn, state);
-  standIns.set(mesh, standIn);
   waiting.push(state);
   schedule();
   return standIn;

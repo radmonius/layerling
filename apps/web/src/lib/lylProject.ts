@@ -1,3 +1,4 @@
+import { archivedHistoryMesh, HISTORY_RELIEF_KEEP_STEPS, HISTORY_RELIEF_MIN_NUMBERS } from "@/lib/historyMeshRelief";
 import { diagnostics } from "@/lib/memoryDiagnostics";
 import { CAGED_LADDER_KEYS } from "@/lib/cagedLadder";
 import { ENTRY_STAIRS_KEYS, ENTRY_STAIRS_RAILINGS, ENTRY_STAIRS_STYLES } from "@/lib/entryStairs";
@@ -580,7 +581,9 @@ function encodeMeshCache(mesh: NonNullable<WorkplaneShape["importedMesh"]>) {
   return bytes;
 }
 
-function decodeMeshCache(bytes: Uint8Array) {
+const nativeLittleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+function decodeMeshCache(bytes: Uint8Array, cold: boolean) {
   if (bytes.byteLength < 16 || !["LYLMSH1\0", "SKFMSH1\0"].includes(strFromU8(bytes.subarray(0, 8)))) {
     throw new Error("A derived mesh asset has an invalid header");
   }
@@ -592,6 +595,16 @@ function decodeMeshCache(bytes: Uint8Array) {
   }
   const expected = 16 + (positionLength + normalLength) * 8;
   if (expected !== bytes.byteLength) throw new Error("A derived mesh asset is truncated or malformed");
+  // Only retain an aligned, independently owned entry. Validation must still
+  // reject bad numbers on open, even if this step is never visited.
+  if (cold && !normalLength && positionLength >= HISTORY_RELIEF_MIN_NUMBERS && nativeLittleEndian
+      && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+    const positions = new Float64Array(bytes.buffer, 16, positionLength);
+    for (let i = 0; i < positions.length; i++) {
+      if (!Number.isFinite(positions[i])) throw new Error("A derived mesh asset contains an invalid coordinate");
+    }
+    return { positions, normals: undefined };
+  }
   const positions = new Array<number>(positionLength);
   const normals = normalLength ? new Array<number>(normalLength) : undefined;
   let offset = 16;
@@ -3317,7 +3330,7 @@ async function restoreShapeFromNode(
   files: ArchiveFiles,
   runtimeAssetByArchiveId: Map<string, ProjectAsset>,
   sourceMeshCache: Map<string, Promise<NonNullable<WorkplaneShape["importedMesh"]>>>,
-  derivedMeshCache: Map<string, ReturnType<typeof decodeMeshCache>>,
+  derivedMeshCache: { decoded: Map<string, ReturnType<typeof decodeMeshCache>>; eager: Set<string> },
   displayEdgeCache: Map<string, CadDisplayEdge[]>,
   sourceImporter: LylSourceImporter,
   restoring = new Set<string>(),
@@ -3405,22 +3418,31 @@ async function restoreShapeFromNode(
   } else if (node.importedMesh?.meshAssetId) {
     const meshRecord = assetById.get(node.importedMesh.meshAssetId);
     if (!meshRecord) throw new Error(`Object '${node.objectId}' is missing its derived mesh`);
-    let decoded = derivedMeshCache.get(meshRecord.id);
+    let decoded = derivedMeshCache.decoded.get(meshRecord.id);
     if (!decoded) {
-      decoded = decodeMeshCache(files[meshRecord.path]);
-      derivedMeshCache.set(meshRecord.id, decoded);
+      decoded = decodeMeshCache(files[meshRecord.path], !derivedMeshCache.eager.has(meshRecord.id));
+      derivedMeshCache.decoded.set(meshRecord.id, decoded);
+      // Asset paths are unique and validated. Further references use the
+      // decoded lists, so the expanded entry can be collected immediately.
+      delete files[meshRecord.path];
     }
     const brepRecord = node.importedMesh.brepStepAssetId ? assetById.get(node.importedMesh.brepStepAssetId) : undefined;
     const reference = node.importedMesh;
-    importedMesh = sharedImportedMesh(decoded, JSON.stringify(reference), () => ({
-      ...decoded,
-      baseWidth: reference.baseWidth,
-      baseDepth: reference.baseDepth,
-      baseHeight: reference.baseHeight,
-      triangleCount: reference.triangleCount,
-      sourceFormat: reference.sourceFormat,
-      ...(brepRecord ? { brepStep: archiveBrepText(files, brepRecord) } : {}),
-    }));
+    const { positions, normals } = decoded;
+    importedMesh = sharedImportedMesh(decoded, JSON.stringify(reference), () => {
+      const metadata = {
+        normals,
+        baseWidth: reference.baseWidth,
+        baseDepth: reference.baseDepth,
+        baseHeight: reference.baseHeight,
+        triangleCount: reference.triangleCount,
+        sourceFormat: reference.sourceFormat,
+        ...(brepRecord ? { brepStep: archiveBrepText(files, brepRecord) } : {}),
+      };
+      return positions instanceof Float64Array
+        ? archivedHistoryMesh({ positions, ...metadata })
+        : { positions, ...metadata };
+    });
   }
 
   const groupedShapes = node.groupedShapeNodeIds?.length
@@ -3464,7 +3486,28 @@ async function restoreV1(document: LylProjectDocumentV1, assetById: Map<string, 
     runtimeAssetByArchiveId.set(record.id, asset);
   }
   const sourceMeshCache = new Map<string, Promise<NonNullable<WorkplaneShape["importedMesh"]>>>();
-  const derivedMeshCache = new Map<string, ReturnType<typeof decodeMeshCache>>();
+  // Check the entire hot window before decoding: an early state may share
+  // its asset with the current scene, including inside a group or edge edit.
+  const recentStates = new Set(document.history.entries.slice(
+    Math.max(0, document.history.index - HISTORY_RELIEF_KEEP_STEPS),
+    document.history.index + HISTORY_RELIEF_KEEP_STEPS + 1,
+  ).map(entry => entry.stateId));
+  const eager = new Set<string>();
+  const firstReference = new Map<string, LylImportedMeshReferenceV1>();
+  for (const state of document.states) {
+    const recent = recentStates.has(state.id);
+    for (const node of state.nodes) {
+      const reference = node.importedMesh;
+      const id = reference?.meshAssetId;
+      if (!reference || !id || eager.has(id)) continue;
+      // Different metadata wrappers for the same payload must still share
+      // one decoded array. Only defer assets with a single mesh identity.
+      const first = firstReference.get(id);
+      if (recent || (first && JSON.stringify(first) !== JSON.stringify(reference))) eager.add(id);
+      else if (!first) firstReference.set(id, reference);
+    }
+  }
+  const derivedMeshCache = { decoded: new Map<string, ReturnType<typeof decodeMeshCache>>(), eager };
   const displayEdgeCache = new Map<string, CadDisplayEdge[]>();
   const sourceImporter = options.sourceImporter ?? defaultSourceImporter;
   const restoredStates = new Map<string, WorkplaneShape[]>();
