@@ -19,6 +19,8 @@ const server = await createServer({
     name: "reopen-measurement",
     enforce: "pre",
     transform(code, id) {
+      // Emulate Next.js build ID substitution for both the page and the decompression worker.
+      if (id.endsWith("/lib/buildStamp.ts")) return code.replace("process.env.NEXT_PUBLIC_BUILD_ID", JSON.stringify("benchmark"));
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
         ["expanded", 'raw = parseJsonBytes(files["project.json"]);'],

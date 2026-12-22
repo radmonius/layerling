@@ -11,6 +11,7 @@ import { checkedTypefaceData, customFontName, isCustomFontId, repairedTypefaceDa
 import { normalizeFlushLayer } from "@/lib/flushLayers";
 import { customFontEntry, registerCustomFont } from "@/lib/textFonts";
 import { AsyncInflate, strFromU8, strToU8 } from "fflate";
+import { projectInflateWorker } from "@/lib/projectInflateWorker";
 import { inflateBounded } from "@/lib/boundedUnzip";
 import { boundedProjectZip, forgetDeflatedProjectEntries, type LazyZipFile } from "@/lib/boundedProjectZip";
 import { canonicalShapeList, editorHistoryEntry, forgetStringSignatures, hydrateEditorHistoryState, normalizeHistoryPlateChange, onHistoryMeshAdoption, withHistoryPlateChange, type EditorHistoryEntry, type HistoryPlateChange } from "@/lib/editorHistory";
@@ -1523,6 +1524,21 @@ function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
       if (entry.packed.byteLength === 0) {
         files[entry.name] = new Uint8Array(0);
         startNext();
+        return;
+      }
+      try {
+        const stop = projectInflateWorker(entry, (output) => {
+          if (failed || !stop) return;
+          running.delete(stop);
+          files[entry.name] = output;
+          startNext();
+        }, fail);
+        if (stop) {
+          running.add(stop);
+          return;
+        }
+      } catch (error) {
+        fail(error);
         return;
       }
       // Stream through AsyncInflate in bounded slices instead of one-shot inflate({ size }): fflate's one-shot inflate
