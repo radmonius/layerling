@@ -1,5 +1,5 @@
 "use client";
-import { readViewHabits, VIEW_HABITS_CHANGED_EVENT, VIEW_HABITS_STORAGE_KEY } from "@/lib/viewHabits";
+import { readViewHabits, VIEW_HABITS_CHANGED_EVENT, VIEW_HABITS_STORAGE_KEY, viewHabitPatch } from "@/lib/viewHabits";
 import { onTextFontPreview } from "@/lib/fontPreviewEvents";
 import { onShapeColorPreview, previewShapeColor } from "@/lib/colorPreviewEvents";
 import { shapeFlare } from "@/lib/shapeFlare";
@@ -46,7 +46,7 @@ import { PinnedSizeOverlay } from "@/components/workplane/PinnedSizeOverlay";
 import { groupedShapesWithPartPin, pinnedSizesOf, selectionPinKey, selectionPinnedAxes, toggleSelectionPinChanges, togglePinnedSizePatch, type PinnedSizeAxis } from "@/lib/pinnedSizes";
 import { SnapGridPointerMenu } from "@/components/workplane/SnapGridMenu";
 import { shouldShowStudUnit } from "@/components/workplane/UnitsSwitch";
-import { SelectionInspector, ShapeInspector, SnapGridControl, TagSideViewContext, type GridfinityLabelTextControls, type IconTagControls, type QrCodeControls, type ReferenceImageControls, type SbcBoardControls, type FanControls, type FoldingHandleControls, type EnergyChainControls, type ShapeInspectorUpdateOptions, type TextLayerPatch } from "@/components/workplane/ShapeInspector";
+import { SelectionInspector, ShapeInspector, SnapGridControl, TagSideViewContext, type GridfinityLabelTextControls, type IconTagControls, type QrCodeControls, type ReferenceImageControls, type SbcBoardControls, type FanControls, type FoldingHandleControls, type EnergyChainControls, type ToolInsertControls, type ShapeInspectorUpdateOptions, type TextLayerPatch } from "@/components/workplane/ShapeInspector";
 import type { NameTagStack } from "@/lib/nameTag";
 import { lazyPanel } from "@/lib/lazyPanel";
 import { SecondViewWindowFailed } from "@/components/workplane/SecondViewWindowFailed";
@@ -102,6 +102,8 @@ import { cameraLooksUp, heightWithFaceOnGrid, liftDeltaOnGrid, liftGeometryForFr
 import { slideAxisForHandle, slideAxisVector } from "@/lib/slideArrows";
 import { pictureIsBlack, projectThumbnailDimensions, viewCanBePictured } from "@/lib/projectThumbnail";
 import { displayShapeName, libraryAssetCustomization, libraryAssetTurnX, makeShapeFromAsset, parseDroppedShapeAsset } from "@/lib/shapeCatalog";
+import { normalizeBrailleGrade } from "@/lib/braille";
+import { isLiblouisLoaded, loadLiblouis, onLiblouisReady } from "@/lib/brailleLiblouis";
 import { withArchPartScale } from "@/lib/archPartScaleMemory";
 import { getPrinterPlay, withPrinterPlay } from "@/lib/printerPlay";
 import { planarFaceCentre } from "@/lib/faceCentre";
@@ -405,6 +407,8 @@ type WorkplaneViewportProps = {
   onArchPartCutout?: () => void;
   /** Puts the selected D-Sub opening's screw holes beside it. */
   onPortPresetWithScrewHoles?: (patch: Partial<WorkplaneShape>) => void;
+  uChannelHasLid?: boolean;
+  onUChannelLid?: (on: boolean) => void;
   /** The selected name tag as its card shows it (#215). */
   textLayerStack?: NameTagStack | null;
   /** The icon tag card's wiring for the selected sketch body or icon tag. */
@@ -419,6 +423,8 @@ type WorkplaneViewportProps = {
   foldingHandle?: FoldingHandleControls | null;
   /** The energy chain card's wiring. */
   energyChain?: EnergyChainControls | null;
+  /** The tool insert card's wiring (Discussion #2427). */
+  toolInsert?: ToolInsertControls | null;
   /** The reference image card's wiring (#680). */
   referenceImage?: ReferenceImageControls | null;
   /**
@@ -527,6 +533,8 @@ type WorkplaneViewportProps = {
   onWorkspaceSettingsChange?: (settings: { workspace: WorkplaneWorkspaceSettings; snap: GridSize }) => void;
   /** The bar of build plates (Discussion #456), drawn at the foot of the view. */
   plateBar?: ReactNode;
+  /** The memory bar at the foot of the view, where the footer has no room for it (PR #2817). */
+  memoryMeter?: ReactNode;
   projectName?: string;
   /** The design on screen, null behind the overview. The viewport outlives a design, so its tools reset when this changes. */
   projectId?: string | null;
@@ -2616,6 +2624,8 @@ export function WorkplaneViewport({
   onFixKeyringTab,
   onArchPartCutout,
   onPortPresetWithScrewHoles,
+  uChannelHasLid,
+  onUChannelLid,
   textLayerStack,
   iconTag,
   qrCode,
@@ -2624,6 +2634,7 @@ export function WorkplaneViewport({
   fan,
   foldingHandle,
   energyChain,
+  toolInsert,
   referenceImage,
   toolMemory,
   pasteAtPointer,
@@ -2674,6 +2685,7 @@ export function WorkplaneViewport({
   onNoteModeChange,
   onWorkspaceSettingsChange,
   plateBar,
+  memoryMeter,
   projectName = "",
   projectId = null,
   onWorkplaneModeChange,
@@ -3672,6 +3684,7 @@ export function WorkplaneViewport({
   const [drawRound, setDrawRound] = useState(0);
   useEffect(() => onCustomFontsChanged(() => setDrawRound((round) => round + 1)), []);
   useEffect(() => onManifoldReady(() => setDrawRound((round) => round + 1)), []);
+  useEffect(() => onLiblouisReady(() => setDrawRound((round) => round + 1)), []);
   // A plain group is merged into one body a moment after it last changed, and drawn again then (#1029).
   useEffect(() => onGroupDisplayReady(() => setDrawRound((round) => round + 1)), []);
   cruiseAssetRef.current = cruiseAsset;
@@ -4248,10 +4261,13 @@ export function WorkplaneViewport({
   }, []);
   // This tab (StartPageSettings, backup restore, server default) or another tab changed how flush faces are drawn or whether the view cube locks (#2902).
   useEffect(() => {
+    let previousHabits = readViewHabits();
     const syncViewHabits = () => {
       const habits = readViewHabits();
+      const patch = viewHabitPatch(previousHabits, habits);
+      previousHabits = habits;
       changeWorkspace((current) => (
-        Object.entries(habits).every(([name, value]) => current[name as keyof typeof habits] === value) ? current : { ...current, ...habits }
+        Object.entries(patch).every(([name, value]) => current[name as keyof typeof patch] === value) ? current : { ...current, ...patch }
       ));
     };
     const handleStorage = (event: StorageEvent) => {
@@ -6057,6 +6073,13 @@ export function WorkplaneViewport({
     if (!state) return;
     // As the shape will be made when it is put down: the saved defaults, and the printer's play where they say nothing.
     const customization = withArchPartScale(cruiseAsset.kind, libraryAssetCustomization(cruiseAsset, withPrinterPlay(cruiseAsset.kind, workspaceRef.current.shapeCustomizations[cruiseAsset.kind], getPrinterPlay())));
+    // For Grade 2 Braille, wait for liblouis instead of flashing a Grade 1 ghost preview; onLiblouisReady triggers a redraw via drawRound.
+    if (cruiseAsset.kind === "braille" && normalizeBrailleGrade(customization?.brailleGrade) === "grade2" && !isLiblouisLoaded()) {
+      void loadLiblouis().catch(() => {
+        // Error is surfaced by LayerlingEditor when placing the shape.
+      });
+      return;
+    }
     const base = makeShapeFromAsset(cruiseAsset, undefined, customization);
     const workplane = placementWorkplaneRef.current;
     const placed = {
@@ -13683,6 +13706,8 @@ export function WorkplaneViewport({
           onFixKeyringTab={onFixKeyringTab}
           onArchPartCutout={onArchPartCutout}
           onPortPresetWithScrewHoles={onPortPresetWithScrewHoles}
+          uChannelHasLid={uChannelHasLid}
+          onUChannelLid={onUChannelLid}
           textLayerStack={textLayerStack}
           iconTag={iconTag}
           qrCode={qrCode}
@@ -13691,6 +13716,7 @@ export function WorkplaneViewport({
           fan={fan}
           foldingHandle={foldingHandle}
           energyChain={energyChain}
+          toolInsert={toolInsert}
           referenceImage={referenceImage}
           onInteractionActiveChange={onInteractionActiveChange}
           onSnapGridAwayChange={setInspectorSnapGridAway}
@@ -13750,6 +13776,8 @@ export function WorkplaneViewport({
           />
         </div>
       ) : null}
+
+      {memoryMeter}
 
       {snapMenuAt ? (
         <SnapGridPointerMenu

@@ -149,6 +149,7 @@ To free it, click the padlock in its corner while it is selected, or click {{ui:
 
 ::: icon=refine {{ui:sketch.refine}}
 Click a section to add a point.
+=> The tool stays in your hand, so you can add several points one after another.
 With {{ui:sketch.select}}, a double click on a line adds a point there as well.
 Click a point to remove it.
 => layerling joins its two neighbours, so the outline stays closed.
@@ -178,6 +179,7 @@ Put a template picture under the sketch to trace it, see [A picture as template]
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} and {{ui:editor.tool.delete}} work on the selected points, lines and images, as in the 3D editor; [[Ctrl]]+[[X]] cuts.
 => Pasted and duplicated geometry lands next to the original with a 10 mm gap, on a free spot where it touches no existing line, so it never gets joined to what is already there.
 => It stays selected, so you can drag it straight into place.
+=> To put a copy where you want it, select several parts, hold [[Alt]] ([[Option]] on a Mac) and drag one of their lines or the space inside their frame. A single selected line is bent by that drag instead.
 {{ui:sketch.undo}} and {{ui:sketch.redo}} take a step back and forward again.
 :::
 
@@ -391,7 +393,7 @@ The tree beside a house, a figure before a busy background – where no colour t
 | [[Shift]] | while drawing: snap the line in 15° steps; while dragging: keep movement on one axis |
 | [[X]], [[Y]] | while drawing or dragging: keep the line or the move on that axis; the same key again lets go |
 | mouse wheel | while drawing or dragging: a little longer or shorter; with [[Z]] held: zoom |
-| [[Alt]] | while setting or dragging a point: on the grid only, no snapping to corners and middles; with {{ui:sketch.select}}: click a point to switch between corner and smooth, drag a handle to split the handles, drag a line to bend it into a curve |
+| [[Alt]] | while setting or dragging a point: on the grid only, no snapping to corners and middles; with {{ui:sketch.select}}: click a point to switch between corner and smooth, drag a handle to split the handles, drag a line to bend it into a curve, drag a selection of several parts to drag a copy |
 | digit, [[<]], [[Tab]], [[Enter]] | while drawing: type and set the length and angle of the next line |
 | [[1]] to [[5]] | while not drawing: pick {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} or {{ui:sketch.freehand}}; with {{ui:sketch.select}} and a selection, [[1]]–[[3]] make straight/corner, curve or smooth |
 | [[6]], [[7]], [[8]] | while not drawing: toggle {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} and {{ui:sketch.bezierSplit}}; [[8]] splits the handles of the selected smooth points |

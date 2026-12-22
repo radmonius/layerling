@@ -149,6 +149,7 @@ Aby go uwolnić, kliknij kłódkę w jego narożniku, gdy jest zaznaczony, albo 
 
 ::: icon=refine {{ui:sketch.refine}}
 Kliknij odcinek, aby dodać punkt.
+=> Narzędzie pozostaje wybrane, więc możesz dodać kilka punktów jeden po drugim.
 Z narzędziem {{ui:sketch.select}} dwukrotne kliknięcie linii też dodaje tam punkt.
 Kliknij punkt, aby go usunąć.
 => layerling łączy jego dwóch sąsiadów, więc kontur zostaje zamknięty.
@@ -178,6 +179,7 @@ Podłóż pod szkic obraz wzorcowy, aby go obrysować, zobacz [Obraz jako wzorze
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} i {{ui:editor.tool.delete}} działają na zaznaczone punkty, linie i obrazy, jak w edytorze 3D. [[Ctrl]]+[[X]] wycina.
 => Wklejona i zduplikowana geometria ląduje obok oryginału z odstępem 10 mm, w wolnym miejscu, w którym nie dotyka żadnej istniejącej linii, więc nigdy nie łączy się z tym, co już jest.
 => Zostaje zaznaczona, więc możesz od razu przeciągnąć ją na miejsce.
+=> Aby położyć kopię dokładnie tam, gdzie chcesz, zaznacz kilka elementów, przytrzymaj [[Alt]] (na Macu [[Option]]) i przeciągnij jedną z ich linii lub wnętrze ich ramki. Pojedyncza zaznaczona linia zostaje tym przeciągnięciem wygięta.
 {{ui:sketch.undo}} i {{ui:sketch.redo}} cofają krok i przywracają go.
 :::
 
@@ -391,7 +393,7 @@ Drzewo obok domu, postać na pstrokatym tle: tam, gdzie żaden kolor nie odróż
 | [[Shift]] | podczas rysowania: przyciąga linię co 15°, podczas przeciągania: utrzymuje ruch na jednej osi |
 | [[X]], [[Y]] | podczas rysowania lub przeciągania: trzymaj linię lub ruch na tej osi; ten sam klawisz ponownie zwalnia |
 | kółko myszy | podczas rysowania lub przeciągania: nieco dłużej lub krócej; z wciśniętym [[Z]]: przybliżanie |
-| [[Alt]] | przy stawianiu lub przeciąganiu punktu: tylko na siatkę, bez przyciągania do narożników i środków; z narzędziem {{ui:sketch.select}}: kliknięcie punktu przełącza między narożnikiem a punktem gładkim, przeciągnięcie uchwytu rozdziela uchwyty, przeciągnięcie linii wygina ją w krzywą |
+| [[Alt]] | przy stawianiu lub przeciąganiu punktu: tylko na siatkę, bez przyciągania do narożników i środków; z narzędziem {{ui:sketch.select}}: kliknięcie punktu przełącza między narożnikiem a punktem gładkim, przeciągnięcie uchwytu rozdziela uchwyty, przeciągnięcie linii wygina ją w krzywą, przeciągnięcie zaznaczenia z kilku części przeciąga kopię |
 | cyfra, [[<]], [[Tab]], [[Enter]] | podczas rysowania: wpisuje i ustawia długość i kąt następnej linii |
 | [[1]] do [[5]] | gdy nie rysujesz: wybiera {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} lub {{ui:sketch.freehand}}; z {{ui:sketch.select}} i zaznaczeniem [[1]]–[[3]] robią prostą/narożnik, krzywą lub punkt gładki |
 | [[6]], [[7]], [[8]] | gdy nie rysujesz: przełącza {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} i {{ui:sketch.bezierSplit}}; [[8]] rozdziela uchwyty zaznaczonych punktów gładkich |

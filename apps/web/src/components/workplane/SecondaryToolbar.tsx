@@ -37,7 +37,7 @@ import { ribbonSectionOrders, sketchRibbonSectionOrders, useRibbonOrder } from "
 import { ribbonToolOrderFor, sortByRibbonToolOrder, useRibbonToolOrder } from "@/lib/ribbonToolOrder";
 import { ribbonCollapsePriority, ribbonFoldOf, useRibbonFold } from "@/lib/ribbonFold";
 import { normalizePolygonSides, normalizeStarInnerPercent, SKETCH_POLYGON_MAX_SIDES, SKETCH_POLYGON_MIN_SIDES, SKETCH_STAR_MAX_INNER_PERCENT, SKETCH_STAR_MIN_INNER_PERCENT } from "@/lib/sketchPrimitives";
-import { SketchBoltCircleIcon, SketchEllipseIcon, SketchHalfCircleIcon, SketchPieSliceIcon, ToolbarAlignIcon, ToolbarMoldIcon, ToolbarAttachmentsIcon, ToolbarBuildPlatesIcon, ToolbarCenterOnWorkplaneIcon, ToolbarChamferIcon, ToolbarCaretDownIcon, ToolbarCookieCutterIcon, ToolbarFlexiIcon, ToolbarLidIcon,
+import { SketchBoltCircleIcon, SketchEllipseIcon, SketchHalfCircleIcon, SketchPieSliceIcon, ToolbarAlignIcon, ToolbarMoldIcon, ToolbarAttachmentsIcon, ToolbarBuildPlatesIcon, ToolbarCenterOnWorkplaneIcon, ToolbarChamferIcon, ToolbarCaretDownIcon, ToolbarAdapterIcon, ToolbarCookieCutterIcon, ToolbarFlexiIcon, ToolbarLidIcon,
   ToolbarCableChannelIcon, ToolbarCopyIcon, ToolbarDuplicateIcon, ToolbarDropToWorkplaneIcon, ToolbarBundleIcon, ToolbarGroupIcon, ToolbarGuideIcon, ToolbarHideSelectedIcon, ToolbarHomeIcon, ToolbarImportIcon, ToolbarIntersectionIcon,ToolbarClearanceIcon, ToolbarPrintCheckIcon, ToolbarLayerCheckIcon, ToolbarHullIcon, ToolbarLoftSketchesIcon, ToolbarKeyboardIcon, ToolbarFilletIcon, ToolbarHistoryIcon, ToolbarHollowIcon, ToolbarOffsetIcon, ToolbarCutOutIcon, ToolbarPunchIcon, ToolbarDeleteFaceIcon, ToolbarSimplifyIcon, ToolbarMakeExactIcon, ToolbarSurfaceTextureIcon, ToolbarPaintIcon, ToolbarMirrorIcon, ToolbarRotationPivotIcon, ToolbarPatternIcon, ToolbarHolePatternIcon, ToolbarFaceToolIcon, ToolbarSupportRibIcon, ToolbarStencilBridgeIcon, ToolbarConstructionLineIcon, ToolbarMiddleLineIcon, ToolbarLayFlatIcon, ToolbarMateFacesIcon, ToolbarNoteIcon, ToolbarSplitIcon, ToolbarPasteIcon, ToolbarRedoIcon, ToolbarSnapGridIcon, ToolbarSettingsIcon, ToolbarShapeAddIcon, ToolbarTrashIcon, ToolbarUngroupIcon, ToolbarUndoIcon, ToolbarVectorExportIcon } from "../icons";
 import { type SketchPrimitive, type SketchTool } from "../SketchWorkspace";
 import { CommandPalette, type PaletteCommand } from "./CommandPalette";
@@ -227,9 +227,9 @@ const modifySectionLabel = (section: string) => MODIFY_SECTIONS.find(([key]) => 
 /** What a greyed-out tool waits for; its tooltip says so. */
 export type ToolNeed =
   | "selection" | "body" | "oneBody" | "oneSolid" | "solid" | "twoBodies" | "twoObjects" | "twoSolids"
-  | "intersect" | "group" | "visibleBodies" | "mesh" | "exactMesh" | "loft";
+  | "intersect" | "group" | "visibleBodies" | "mesh" | "exactMesh" | "loft" | "adapter";
 const need = (key: ToolNeed) => key;
-const needText = (key: ToolNeed) => (key === "loft" ? t("status.loftNeedsSketches") : t(`editor.needs.${key}` as const));
+const needText = (key: ToolNeed) => (key === "loft" ? t("status.loftNeedsSketches") : key === "adapter" ? t("adapter.error.needsTwo") : t(`editor.needs.${key}` as const));
 
 /** What of a tool's need the selection has, whether locked or not. */
 export type SelectionFacts = {
@@ -258,6 +258,8 @@ function onlyLockMissing(key: ToolNeed, facts: SelectionFacts) {
     case "twoBodies": case "twoObjects": case "intersect": return facts.count >= 2;
     case "twoSolids": return facts.count === 2;
     case "loft": return facts.loftable;
+    // An adapter leaves its two bodies as they are: a lock is never in its way.
+    case "adapter": return false;
     case "group": return facts.hasGroup;
     default: return facts.count >= 1;
   }
@@ -310,6 +312,8 @@ export function SecondaryToolbar({
   canGroup,
   canIntersect,
   canHull,
+  canAdapter,
+  adapterActive,
   canCookieCutter,
   canFlexi,
   flexiActive,
@@ -410,6 +414,7 @@ export function SecondaryToolbar({
   onBundle,
   onIntersect,
   onHull,
+  onAdapter,
   onCookieCutter,
   onFlexi,
   onLid,
@@ -524,6 +529,8 @@ export function SecondaryToolbar({
   canGroup: boolean;
   canIntersect: boolean;
   canHull: boolean;
+  canAdapter: boolean;
+  adapterActive: boolean;
   canCookieCutter: boolean;
   canFlexi: boolean;
   flexiActive: boolean;
@@ -635,6 +642,7 @@ export function SecondaryToolbar({
   onBundle: () => void;
   onIntersect: () => void;
   onHull: () => void;
+  onAdapter: () => void;
   onCookieCutter: () => void;
   onFlexi: () => void;
   onLid: () => void;
@@ -946,6 +954,7 @@ export function SecondaryToolbar({
     if (!historyViewActive) return;
     setShapesOpen(false);
     setVisibilityOpen(false);
+    setSketchSvgMenuOpen(false);
   }, [historyViewActive]);
   const simpleMode = useSimpleMode();
   // Buttons and groups taken out of the ribbon in the settings (#1519); the command search and the keys still have them.
@@ -956,6 +965,20 @@ export function SecondaryToolbar({
   const favoritesGroupShown = ribbonGroupShown("favorites", ribbonHidden);
   const [favoriteMenu, setFavoriteMenu] = useState<FavoriteMenuState | null>(null);
   const closeFavoriteMenu = useCallback(() => setFavoriteMenu(null), []);
+  // Preview and presentation hide the toolbar via CSS: close any open menus so hidden menus do not swallow Escape
+  // and the portaled favourite context menu does not float over the view. A pinned shapes panel stays pinned for return.
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
+  useEffect(() => {
+    if (historyViewActive) setFavoriteMenu(null);
+  }, [historyViewActive]);
+  useEffect(() => {
+    if (!viewMode) return;
+    if (!shapesPinnedRef.current) setShapesOpen(false);
+    setVisibilityOpen(false);
+    setSketchSvgMenuOpen(false);
+    setFavoriteMenu(null);
+  }, [viewMode]);
   /** A finger held on a button or a shape: let go without moving, it opens the favourites menu as a right click does. */
   const longPressRef = useRef<{ pointerId: number; x: number; y: number; timer: number; held: boolean; moved: boolean; target: HTMLElement } | null>(null);
   /** Set by a long press that opened the menu: the tap that ends it neither clicks the button nor puts the shape in. */
@@ -1102,7 +1125,7 @@ export function SecondaryToolbar({
       if (event.isComposing) return;
       if (event.key !== "Escape" || shapesPinnedRef.current) return;
       // Emptying the search or ending a rename in My shapes keeps the panel, and a dialog above it has the key itself.
-      if (event.defaultPrevented || escapeWasHandled(event) || modalHoldsKeys()) return;
+      if (event.defaultPrevented || escapeWasHandled(event) || modalHoldsKeys() || viewModeRef.current) return;
       // On the document: after React's handlers in the panel, ahead of the editor's listener on the window, which
       // would otherwise take the selection away too (round 24).
       markEscapeHandled(event);
@@ -1121,7 +1144,7 @@ export function SecondaryToolbar({
       if (!sketchSvgMenuRef.current?.contains(event.target as Node)) setSketchSvgMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys()) return;
+      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys() || viewModeRef.current) return;
       markEscapeHandled(event);
       setSketchSvgMenuOpen(false);
     };
@@ -1168,7 +1191,7 @@ export function SecondaryToolbar({
     };
     // Ahead of the editor, which would otherwise take the selection away with the same key (Antigravity, round 20).
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys()) return;
+      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys() || viewModeRef.current) return;
       markEscapeHandled(event);
       setVisibilityOpen(false);
     };
@@ -1258,6 +1281,7 @@ export function SecondaryToolbar({
     { id: "cutOut", label: t("editor.tool.cutOut"), icon: ToolbarCutOutIcon, action: onCutOut, enabled: canCutOut || cutOutActive, active: cutOutActive, needs: need("twoSolids") },
     { id: "punch", label: t("editor.tool.punch"), icon: ToolbarPunchIcon, action: onPunch, enabled: canCutOut || punchActive, active: punchActive, needs: need("twoSolids") },
     { id: "hull", label: t("editor.tool.hull"), icon: ToolbarHullIcon, action: onHull, enabled: canHull, needs: need("twoBodies") },
+    { id: "adapter", label: t("editor.tool.adapter"), icon: ToolbarAdapterIcon, action: onAdapter, enabled: canAdapter || adapterActive, active: adapterActive, needs: need("adapter") },
     { id: "loftSketches", label: t("editor.tool.loftSketches"), icon: ToolbarLoftSketchesIcon, action: onLoftSketches, enabled: canLoftSketches, needs: need("loft") },
   ];
   // Looking a design over before printing: a group of its own beside File (Discussion #2805).
@@ -1493,6 +1517,11 @@ export function SecondaryToolbar({
       ...(onWhatsNew ? [plain("whats-new", t("whatsNew.footerLink"), helpGroup, true, onWhatsNew, { icon: Sparkles })] : []),
       plain("interactive-help", t("interactiveHelp.title"), helpGroup, true, onInteractiveHelp, { icon: CircleHelp, active: interactiveHelpActive }),
     ];
+    // Preview and presentation, in the 3D view and in an open sketch (Discussions #2858, #2954).
+    const viewModeCommands = [
+      plain("view-preview", viewMode === "preview" ? t("viewMode.leavePreview") : t("viewMode.preview"), t("shortcuts.group.view"), Boolean(onViewModeChange), () => onViewModeChange?.(viewMode === "preview" ? null : "preview"), { icon: Eye, active: viewMode === "preview" }),
+      plain("view-presentation", viewMode === "presentation" ? t("viewMode.leavePresentation") : t("viewMode.presentation"), t("shortcuts.group.view"), Boolean(onViewModeChange), () => onViewModeChange?.(viewMode === "presentation" ? null : "presentation"), { icon: Presentation, active: viewMode === "presentation" }),
+    ];
     const settingsCommand = plain("settings", t("editor.workspaceSettings"), t("editor.group.help"), true, () => window.dispatchEvent(new Event("layerling:open-workspace-settings")), { icon: ToolbarSettingsIcon });
     if (toolbarMode === "sketch") {
       const modeGroup = t("palette.group.mode");
@@ -1546,6 +1575,7 @@ export function SecondaryToolbar({
         plain("sketch-stroke", t("sketch.strokeHint"), finishGroup, true, () => onSketchStroke?.(), { icon: SKETCH_PALETTE_ICONS.line, active: Boolean(sketchStrokeActive) }),
         plain("sketch-finish", sketchOperation === "revolve" ? t("sketch.finishRevolve") : sketchOperation === "sweep" ? t("sketch.finishSweep") : t("sketch.finishSketch"), finishGroup, true, onSketchFinish),
         plain("sketch-cancel", t("sketch.cancel"), finishGroup, true, onSketchCancel),
+        ...viewModeCommands,
         modeCommand,
         settingsCommand,
         ...helpCommands,
@@ -1618,8 +1648,7 @@ export function SecondaryToolbar({
       plain("attachments", t("editor.attachments"), fileGroup, true, () => onTopPanel("attachments"), { icon: ToolbarAttachmentsIcon, keywords: ["attachment", "file", "notes", "instructions", "readme", "anhang", "datei"] }),
       settingsCommand,
       plain("focus-mode", focusMode ? t("focusMode.leave") : t("focusMode.enter"), t("shortcuts.group.view"), Boolean(onFocusModeChange), () => onFocusModeChange?.(!focusMode), { icon: focusMode ? Minimize2 : Maximize2, active: focusMode }),
-      plain("view-preview", viewMode === "preview" ? t("viewMode.leavePreview") : t("viewMode.preview"), t("shortcuts.group.view"), Boolean(onViewModeChange) && toolbarMode === "geometry", () => onViewModeChange?.(viewMode === "preview" ? null : "preview"), { icon: Eye, active: viewMode === "preview" }),
-      plain("view-presentation", viewMode === "presentation" ? t("viewMode.leavePresentation") : t("viewMode.presentation"), t("shortcuts.group.view"), Boolean(onViewModeChange) && toolbarMode === "geometry", () => onViewModeChange?.(viewMode === "presentation" ? null : "presentation"), { icon: Presentation, active: viewMode === "presentation" }),
+      ...viewModeCommands,
       plain("mode-sketch", t("palette.switchSketch"), t("palette.group.mode"), true, () => selectToolbarMode("sketch")),
       ...helpCommands,
       ...objects.map((object) => plain(

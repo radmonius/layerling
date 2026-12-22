@@ -139,6 +139,8 @@ Ved en rund profil indstiller du {{ui:prop.outerDiameter}}, ved en firkantet, se
 
 Profilen {{ui:bentTube.profileRectangle}} er en flad slids: {{ui:prop.height}} og {{ui:prop.width}} indstilles hver for sig. I starten ligger bredden på tværs, på den første bøjnings side. Indeni kan den være rund, firkantet, sekskantet, ottekantet eller massiv.
 
+Profilen {{ui:bentTube.profileUChannel}} er en åben kanal til en LED-strip, LED-slange eller kabler (Discussion #2929): {{ui:prop.height}} og {{ui:prop.width}} er de udvendige mål, {{ui:prop.bentTubeWall}} er bund og sider, og en 45°-ribbe løber langs ydersiden af hver side. {{ui:prop.uChannelLid}} lægger et låg foran den, på hovedet som det printes: en plade med en skørt ned ad hver side, hvis 45°-krog klikker under ribben, med printerens spillerum. Låget følger kanalen gennem hver bøjning og ændring, og begge printes liggende uden støtte. For hver profil siger linjen under målet, hvad der er tilbage indvendigt.
+
 ## Loft
 
 {{ui:shape.loft}} forbinder et omrids forneden med et foroven, som et loft i Fusion: en slangeadapter fra én diameter til en anden, en firkantet blæser på en rund kanal, et stativ der bliver rundt mod toppen. For hver ende vælger du {{ui:prop.loftBottomOutline}} og {{ui:prop.loftTopOutline}}: {{ui:loft.round}}, {{ui:loft.rectangle}} med {{ui:prop.loftBottomCorner}}, eller {{ui:loft.polygon}} med dets antal hjørner, plus bredden og længden af hver ende og højden. {{ui:prop.loftOffsetX}} og {{ui:prop.loftOffsetZ}} flytter topenden sidelæns for en skrå overgang; bundenden bliver hvor den er.
@@ -264,6 +266,8 @@ Under {{ui:toolInsert.base}} vælger du, hvad indsatsen er til:
 
 Linjen under indstillingerne viser den færdige størrelse. {{ui:toolInsert.ok}} sætter indsatsen midt på pladen som en gruppe af indsatsen og dens huller: åbn gruppen for at gøre en enkelt lomme dybere, flytte et fingergreb eller ændre indsatsen. Før du printer en stor indsats, så tjek ét mål i visningen mod det rigtige værktøj.
 
+Med {{ui:toolInsert.base.gridfinity}} giver {{ui:toolInsert.magnets}} kassen de sædvanlige huller til magneter på 6 × 2 mm under fødderne, så den sidder fast på en bundplade med magneter. For at ændre en færdig indsats skal du vælge den og klikke på {{ui:toolInsert.edit}} i egenskabspanelet: vinduet åbner igen med de indstillinger og lommer, den blev lavet med, og {{ui:toolInsert.update}} laver den på ny, hvor den står. Så længe editoren er åben, er billedet stadig ved hånden, og alt kan ændres; i et projekt, der åbnes igen, gemmes kun lommerne, så {{ui:toolInsert.clearance}} og {{ui:toolInsert.smoothing}} forbliver som før, indtil du vælger billedet igen.
+
 ## Wall-System
 
 Passer til IKEA Skådis-hulplader: slidser på 5 × 15 mm i et 40 mm gitter, plader på ca. 5 mm tykkelse. Ikke tilknyttet IKEA.
@@ -278,6 +282,8 @@ Passer til IKEA Skådis-hulplader: slidser på 5 × 15 mm i et 40 mm gitter, pla
 
 {{ui:prop.skadisHookStyle}} giver pladen en egen holder foran på de samme kroge: {{ui:skadis.styleStandard}} er den rene plade som før, {{ui:skadis.styleJ}} en arm der bøjer opad (med {{ui:prop.skadisOpening}} til hovedtelefoner eller kabler), {{ui:skadis.styleDouble}} to lige arme med opbøjet ende, {{ui:skadis.styleFork}} to grene med {{ui:prop.skadisForkGap}} til tænger eller skruetrækkere, {{ui:skadis.styleShelf}} en lille hylde med hævet forkant og {{ui:skadis.stylePins}} en række pinde med knopper til nøgler; {{ui:prop.skadisArm}} (en del af dybden, pladen beholder sin tykkelse), {{ui:prop.skadisArmThickness}} og {{ui:prop.skadisTip}} tilpasser dem til større ting, inden for pladens bredde og højde.
 
+{{ui:prop.skadisSnapLock}} holder krogen i hulpladen, når du tager noget af den, slået fra indtil du slår det til. Over hver krog i den øverste række er en fjedrende tunge skåret fri på bagsiden af krogpladen, og når krogen falder på plads, klikker tungens hage ind i slidsens øverste ende. Tag krogen af ved at trække den mod dig og løfte den fast. Krogpladen dækker da hele slidsen, derfor sidder krogene 9 mm lavere på den, og den er mindst 11 mm bred, 26 mm høj og 4 mm tyk. Print sådan en krog stående, som den hænger, med support kun under krogene: liggende på forsiden ville tungen blive printet i luften. Til en enkelt pind, der klikker fast, er der {{ui:shape.skadisSnapPeg}}.
+
 Sæt det, den skal holde – et krus, en hylde, en kasse – mod pladens forside, og gruppér de to til én del. Hæng den op ved at skubbe krogene lige ind i slidserne og lade delen glide ned; løft den for at tage den af. Print den liggende på forsiden med krogene opad og med support under læberne, der rækker ned bag tavlen.
 
 ### Kasse, krus og opslagstavle
@@ -291,6 +297,8 @@ Kasse og krus får flere kroge, når de bliver større: trukket bredere får de 
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}} og {{ui:prop.skadisNotchRight}} skærer en gribefordybning i boksen eller bægeret, slået fra, indtil du slår dem til: et U ned fra kanten med rund bund, midt i væggen, så du kan nå papir eller småting. {{ui:prop.skadisNotchWidth}} (20 mm) og {{ui:prop.skadisNotchDepth}} (15 mm) gælder for dem alle og holdes inden for væggen og over bunden. En boks med skiltholder har ingen fordybning foran; der sidder lommen.
 
 {{ui:prop.skadisHookEveryRow}}: Hver række på bagsiden får en krog med læbe i stedet for en enkel tap, så en stor, men let kasse eller kop holder i hver række og ikke løfter sig forneden. Alle læber glider bag pladen samtidig, når du hænger den op.
+
+{{ui:prop.skadisHookMarks}} lader dig vælge, hvilken slids på bagsiden der får en krog, en tap eller ingenting, på krogpladen som på kassen og bægeret. Slået til viser et gitter hver plads set forfra, den øverste række øverst, udfyldt som delen havde den; et klik gør en krog til en tap, en tap til ingenting og ingenting igen til en krog. En krog har sin læbe bag pladen og bærer delen, en tap hviler kun i sin slids og holder delen lige. Linjen under bredden tæller så kroge, tapper og tomme pladser, og uden en eneste krog advarer panelet. Trækkes delen større, får de nye pladser det, delen selv ville sætte; slået fra sætter den igen dem alle selv.
 
 {{ui:prop.skadisDividersAcross}} og {{ui:prop.skadisDividersAlong}} deler kassen i rum, som {{ui:editor.tool.hollow}} gør med en udhulet kasse: op til 30 vægge hver vej på bunden, jævnt fordelt, på tværs fra bag til for og på langs fra side til side. De følger de runde forhjørner og lommen til en etiketholder, og linjen nedenunder siger, hvor mange rum der er, og hvor store. {{ui:prop.skadisDividerThickness}} er 1,2 mm, medmindre du ændrer den, og {{ui:prop.skadisDividerHeight}} når op til kanten, medmindre du trækker den lavere. Med {{ui:prop.skadisDividerInsert}} bliver skillevæggene til en indsats for sig, der kan løftes op, med tynd bund og væg, 0,25 mm mindre hele vejen rundt end indersiden: den ligger i kassen, og {{ui:inspector.separateParts}} lægger den frem til print. Et grebshak går også gennem indsatsens væg.
 
@@ -329,6 +337,10 @@ Hvis samlerens tappe ville optage slidser, du vil bruge, samler {{ui:shape.skadi
 {{ui:shape.skadisTClip}} og {{ui:shape.skadisTClipSeat}} holder en del på hulpladen uden kroge: delen printes uden support og tages af med en kvart omgang. De følger Skådis T-Clip System af Line Arc Line (CC BY 4.0) og de flade clips af tchoupshop (CC BY-SA 4.0) med målene fra deres udgivne filer, så clips og sæder printet derfra også passer. Skær et rundt hul på 28,28 mm gennem delen, hvor den skal hænge, med en cylinder som hul, og sæt sædet i bunden: bagsiden mod pladen, slidsen lodret over en slids i pladen. Gruppér først delen med hullet og først derefter med sædet, ellers skærer hullet også sædet væk. Print clipsen liggende, stik den lodret gennem sædet ind i pladens slids og drej den en kvart: foden ligger så på tværs bag pladen, og hovedet trækker sædet fast. Under {{ui:prop.skadisOpenGridType}} har {{ui:skadis.tClipStandard}} et greb til at dreje med hånden; {{ui:skadis.tClipFlush}} ender inde i sædet, så intet stikker ud af hullet. {{ui:prop.skadisBoard}} bestemmer, hvor lang clipsen er: 5 mm til en umalet IKEA-plade, cirka 5,4 mm til en malet.
 
 Det er nemmere med {{ui:prop.tClipSeatHole}} i sædets egenskaber: sæt {{ui:prop.tClipSeatWall}} til delens tykkelse dér, sæt sædet på plads med bagsiden flugtende med delens bagside, og gruppér de to én gang. Sædet skærer så selv sit runde hul gennem delen, og der skal ikke laves et hul først.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}} er en enkelt pind til at hænge ting på, som klikker fast i en slids. Så bliver den siddende i pladen, når du tager noget af den. Print den liggende, som den sættes ind; den behøver ingen support. Tryk den ind i slidsen med næsen nedad, til den klikker: den tynde fjeder øverst presser pinden nedad, og næsen falder ned bag pladen. Tag den af ved at løfte den fast mod fjederen og trække den ud. {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}} og {{ui:prop.skadisTip}} bestemmer armen. Mål din plade til {{ui:prop.skadisBoard}}, og gør {{ui:prop.skadisClearance}} mindre hvis pinden vakler, større hvis den er svær at trykke ind.
 
 ## VESA-plade
 
@@ -425,6 +437,8 @@ En kasse til elektronik skal have en åbning til kablet. {{ui:shape.port}} er ne
 Til modelbatterier og motorer har listen {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}} og {{ui:port.mpx}}, liggende og cirka 0,25 mm større end stikket hele vejen rundt, så stikket kan komme igennem - målene fra tegningerne fra Amass og Multiplex. {{ui:port.dsub9}} er paneludskæringen til stikket på den serielle port (RS-232 eller RS-485), med skrå sider som stikket. Dets to skruehuller (3,18 mm) følger med, 24,99 mm fra hinanden i åbningens midte: åbningen og hullerne er én gruppe, så de flyttes og drejes sammen, og grupperet med en væg skæres alle tre ud.
 
 Til Anderson Powerpole (PP15, PP30 og PP45) har listen {{ui:port.powerpole1}} til {{ui:port.powerpole4}}: husene sat side om side, 7,9 mm pr. pol, med plads til deres svalehaler og cirka 0,25 mm luft hele vejen rundt - målene fra Andersons tegning.
+
+Til lyd og fronten på et kabinet har listen {{ui:port.audioJack35}} og {{ui:port.rca}}: runde huller på 6,0 og 9,93 mm til panelbøsninger, der skrues fast (M6- og 3/8-32-gevind, efter Same Skys og Switchcrafts tegninger). {{ui:port.toslink}} er 10 × 8,7 mm til næsen på et Toslink-modul på printet bag væggen (Toshiba TORX147), med hullet på 3,2 mm til dets M3-selvskærende skrue 10 mm over midten, grupperet med det ligesom D-Sub'ens huller. {{ui:port.button12}} til {{ui:port.button22}} er de runde huller, producenterne angiver til paneltrykknapper: 12,2, 16,2, 19,2 og 22,3 mm.
 
 Den kommer som udskæring og vender fremad. Sæt {{ui:prop.portDepth}} lidt større end vægtykkelsen, flyt den hen, hvor stikket sidder på printet, og gruppér den med kassen. Til en sidevæg drejer du den 90° om den lodrette akse.
 

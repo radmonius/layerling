@@ -13,6 +13,9 @@ import type { PickOnlySelection } from "@/components/workplane/viewportPicking";
  * - The presentation takes away everything but the model: the workplane and the view cube go as well, and the
  *   browser fills the screen.
  *
+ * In an open sketch (Discussion #2954) the preview keeps the sheet, its grid, the measures and the panel of a tool, and
+ * one goes on drawing; the presentation keeps the drawing alone, which can be moved and zoomed but not changed.
+ *
  * Neither is kept: a new visit starts in the usual editor. Both end by the same key, by Esc, or by the small button
  * that stays in a corner. While one is on, the page's root carries data-view-mode="preview" or "presentation", and
  * focusMode.css takes the bars out of the editor's measures.
@@ -53,6 +56,13 @@ export function viewModeForKey(event: KeyLike): ViewMode | null {
 /** A letter of a script other than the Latin one, as keyPressed.ts reads it. */
 const OTHER_SCRIPT = /^(?=.*[\p{L}\p{M}])[^\p{Script=Latin}]+$/u;
 
+/** Where a view can come: the 3D view, an open sketch (Discussion #2954), or nowhere (null). */
+export function viewModeSpace(editorOpen: boolean, toolbarMode: "geometry" | "sketch", sketchActive: boolean): "3d" | "sketch" | null {
+  if (!editorOpen) return null;
+  if (toolbarMode === "geometry" && !sketchActive) return "3d";
+  return toolbarMode === "sketch" && sketchActive ? "sketch" : null;
+}
+
 /** The view after asking for `asked`: the same one again ends it, the other one takes its place. */
 export function nextViewMode(current: ViewMode | null, asked: ViewMode | null): ViewMode | null {
   if (asked === null) return null;
@@ -78,12 +88,12 @@ type FullScreenDocument = {
 };
 
 /** Asks the browser for its full screen; a browser that refuses (an iPhone, a frame) leaves the window as it is. */
-function enterFullScreen(doc: FullScreenDocument, onRefused: () => void) {
+function enterFullScreen(doc: FullScreenDocument, onEntered: () => void, onRefused: () => void) {
   try {
     if (doc.fullscreenElement) return false;
     const asked = doc.documentElement.requestFullscreen?.();
     // A refusal comes later (no click before it, as from MCP, or a frame that may not): the full screen is not ours then.
-    asked?.catch(() => onRefused());
+    asked?.then(onEntered, onRefused);
     return Boolean(asked);
   } catch {
     return false;
@@ -117,6 +127,7 @@ export function useViewMode() {
     window.dispatchEvent(new Event(FOCUS_MODE_CHANGE_EVENT));
   }, [mode]);
   useLayoutEffect(() => () => {
+    modeRef.current = null;
     document.documentElement.removeAttribute(VIEW_MODE_ATTRIBUTE);
     if (ownFullScreenRef.current) leaveFullScreen(document);
     ownFullScreenRef.current = false;
@@ -138,9 +149,19 @@ export function useViewMode() {
     const before = modeRef.current;
     if (next === before) return next;
     if (next === "presentation") {
-      ownFullScreenRef.current = enterFullScreen(document, () => {
-        ownFullScreenRef.current = false;
-      }) || ownFullScreenRef.current;
+      ownFullScreenRef.current = enterFullScreen(
+        document,
+        () => {
+          // Presentation ended (or unmounted) before the browser settled requestFullscreen: give fullscreen back.
+          if (modeRef.current !== "presentation") {
+            ownFullScreenRef.current = false;
+            leaveFullScreen(document);
+          }
+        },
+        () => {
+          ownFullScreenRef.current = false;
+        },
+      ) || ownFullScreenRef.current;
     } else if (before === "presentation" && ownFullScreenRef.current) {
       ownFullScreenRef.current = false;
       leaveFullScreen(document);

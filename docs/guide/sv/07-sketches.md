@@ -149,6 +149,7 @@ För att frigöra den klickar du på hänglåset i dess hörn medan den är mark
 
 ::: icon=refine {{ui:sketch.refine}}
 Klicka på en sträcka för att lägga till en punkt.
+=> Verktyget förblir valt, så du kan lägga till flera punkter efter varandra.
 Med {{ui:sketch.select}} lägger ett dubbelklick på en linje också till en punkt där.
 Klicka på en punkt för att ta bort den.
 => layerling binder samman dess två grannar, så att konturen förblir sluten.
@@ -178,6 +179,7 @@ Lägg en mallbild under skissen för att rita av den, se [En bild som mall](#en-
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} och {{ui:editor.tool.delete}} fungerar på markerade punkter, linjer och bilder, precis som i 3D-redigeraren; [[Ctrl]]+[[X]] klipper ut.
 => Inklistrad och duplicerad geometri hamnar bredvid originalet med 10 mm mellanrum, på en fri plats där den inte nuddar någon befintlig linje, så att den aldrig kopplas ihop med det som redan finns där.
 => Den förblir markerad, så att du kan dra den direkt på plats.
+=> Vill du lägga en kopia där du vill ha den, markera flera delar, håll ned [[Alt]] ([[Option]] på Mac) och dra i en av linjerna eller inuti ramen. En enda markerad linje böjs i stället av det draget.
 {{ui:sketch.undo}} och {{ui:sketch.redo}} tar ett steg bakåt respektive framåt igen.
 :::
 
@@ -391,7 +393,7 @@ Trädet bredvid ett hus, en figur framför en rörig bakgrund – där ingen fä
 | [[Shift]] | medan du ritar: fäst linjen i steg om 15°; medan du drar: håll flytten längs en axel |
 | [[X]], [[Y]] | medan du ritar eller drar: håll linjen eller flytten på den axeln; samma tangent igen släpper |
 | mushjul | medan du ritar eller drar: lite längre eller kortare; med [[Z]] nedhållen: zooma |
-| [[Alt]] | när du sätter eller drar en punkt: bara på rutnätet, utan att fästa mot hörn och mittpunkter; med {{ui:sketch.select}}: klick på en punkt växlar mellan hörn och mjuk punkt, dra i ett handtag delar handtagen, dra i en linje böjer den till en kurva |
+| [[Alt]] | när du sätter eller drar en punkt: bara på rutnätet, utan att fästa mot hörn och mittpunkter; med {{ui:sketch.select}}: klick på en punkt växlar mellan hörn och mjuk punkt, dra i ett handtag delar handtagen, dra i en linje böjer den till en kurva, dra i en markering av flera delar för att dra en kopia |
 | siffra, [[<]], [[Tab]], [[Enter]] | medan du ritar: skriv in och ange längd och vinkel för nästa linje |
 | [[1]] till [[5]] | medan du inte ritar: välj {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} eller {{ui:sketch.freehand}}; med {{ui:sketch.select}} och en markering gör [[1]]–[[3]] rak/hörn, kurva eller mjuk |
 | [[6]], [[7]], [[8]] | medan du inte ritar: slå på och av {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} och {{ui:sketch.bezierSplit}}; [[8]] delar handtagen på de markerade mjuka punkterna |

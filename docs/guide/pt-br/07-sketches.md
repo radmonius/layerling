@@ -149,6 +149,7 @@ Para liberá-lo, clique no cadeado no canto dele enquanto estiver selecionado, o
 
 ::: icon=refine {{ui:sketch.refine}}
 Clique em um trecho para adicionar um ponto.
+=> A ferramenta continua selecionada, então você pode adicionar vários pontos em sequência.
 Com {{ui:sketch.select}}, um clique duplo em uma linha também adiciona um ponto ali.
 Clique em um ponto para removê-lo.
 => O layerling liga os dois vizinhos dele, para que o contorno continue fechado.
@@ -178,6 +179,7 @@ Coloque uma imagem de modelo sob o esboço para contorná-la, veja [Uma imagem c
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} e {{ui:editor.tool.delete}} funcionam nos pontos, linhas e imagens selecionados, como no Editor 3D; [[Ctrl]]+[[X]] recorta.
 => A geometria colada e duplicada cai ao lado da original com uma folga de 10 mm, em um ponto livre onde não toca nenhuma linha existente, para nunca ser ligada ao que já está lá.
 => Ela continua selecionada, para você poder arrastá-la direto para o lugar.
+=> Para colocar uma cópia onde quiser, selecione várias partes, segure [[Alt]] ([[Option]] no Mac) e arraste uma de suas linhas ou a área dentro da moldura. Uma única linha selecionada, em vez disso, é curvada por esse arraste.
 {{ui:sketch.undo}} e {{ui:sketch.redo}} voltam um passo e avançam de novo.
 :::
 
@@ -391,7 +393,7 @@ A árvore ao lado de uma casa, uma figura diante de um fundo cheio de detalhes �
 | [[Shift]] | ao desenhar: travar a linha em passos de 15°; ao arrastar: manter o movimento em um eixo |
 | [[X]], [[Y]] | ao desenhar ou arrastar: manter a linha ou o movimento nesse eixo; a mesma tecla de novo solta |
 | roda do mouse | ao desenhar ou arrastar: um pouco mais longo ou mais curto; com [[Z]] pressionada: zoom |
-| [[Alt]] | ao colocar ou arrastar um ponto: apenas na grade, sem encaixar em cantos e meios; com {{ui:sketch.select}}: clicar em um ponto alterna entre canto e ponto suave, arrastar uma alça separa as alças, arrastar uma linha curva-a |
+| [[Alt]] | ao colocar ou arrastar um ponto: apenas na grade, sem encaixar em cantos e meios; com {{ui:sketch.select}}: clicar em um ponto alterna entre canto e ponto suave, arrastar uma alça separa as alças, arrastar uma linha curva-a, arrastar uma seleção de várias partes arrasta uma cópia |
 | dígito, [[<]], [[Tab]], [[Enter]] | ao desenhar: digitar e definir o comprimento e o ângulo da próxima linha |
 | [[1]] a [[5]] | quando não estiver desenhando: escolher {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} ou {{ui:sketch.freehand}}; com {{ui:sketch.select}} e uma seleção, [[1]]–[[3]] deixam reto/canto, curva ou suave |
 | [[6]], [[7]], [[8]] | quando não estiver desenhando: alternar {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} e {{ui:sketch.bezierSplit}}; [[8]] separa as alças dos pontos suaves selecionados |

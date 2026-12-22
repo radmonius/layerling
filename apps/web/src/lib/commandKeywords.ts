@@ -36,6 +36,7 @@ export const COMMAND_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   mold: ["mold", "mould", "casting", "cast", "resin", "silicone", "plaster", "concrete", "soap", "wax", "chocolate", "pour box", "die", "punch", "stamp", "emboss", "leather", "sheet metal", "gussform", "giessform", "gießform", "giessen", "gießen", "silikon", "harz", "epoxid", "gips", "beton", "seife", "kerze", "stanze", "stanzwerkzeug", "prägen", "praegen", "leder", "blech", "matrize", "stempel"],
   lid: ["lid", "cover", "cap", "box lid", "plug", "deckel", "kistendeckel", "dose", "abdeckung", "verschluss", "stuelpdeckel", "stülpdeckel", "tupperware", "food container", "groove", "frischhaltedose", "nut"],
   loftSketches: ["loft", "transition", "two sketches", "two svgs", "blend", "uebergang", "übergang", "zwei skizzen", "skizzen verbinden", "trichter", "funnel"],
+  adapter: ["adapter", "connect two bodies", "connect", "join", "duct", "hose", "vacuum", "reducer", "square to round", "round to square", "elbow", "transition", "verbinden", "verbindungsstück", "verbindungsstueck", "übergang", "uebergang", "absaugung", "schlauch", "eckig auf rund", "rund auf eckig"],
   hull: ["hull", "convex hull", "shrink wrap", "wrap", "hülle", "konvexe hülle", "schrumpffolie", "umhüllen"],
   "clearance-check": ["clearance", "collision", "interference", "gap", "fit", "tolerance", "print in place", "too tight", "fused", "spiel", "passung", "kollision", "abstand", "spalt", "toleranz", "klemmt", "verklebt", "zu eng", "verschmolzen"],
   "layer-check": ["print analysis", "layer check", "layer view", "layers", "slice", "slicer preview", "overhang", "bridge", "unsupported", "support", "thin wall", "island", "first layer", "bed adhesion", "druckanalyse", "schichtansicht", "schicht", "schichten", "überhang", "ueberhang", "brücke", "bruecke", "ohne auflage", "stütze", "stuetze", "dünne wand", "duenne wand", "insel", "haftfläche", "haftflaeche", "layercheck"],
@@ -194,6 +195,7 @@ const OWN_SHAPE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   // The joiner (Discussion #2533), behind the seam of two Nordic boards.
   skadisJoiner: ["skadis", "skådis", "ikea", "nordic", "wall-system", "wall system", "pegboard", "joiner", "connector", "join", "seam", "link", "verbinder", "verbinden", "stoßkante", "plattenverbinder", "lochwand"],
   // The edge joiner (Discussion #2533), a clip over the edge of two boards that takes no slot.
+  skadisSnapPeg: ["skadis", "skådis", "ikea", "nordic", "wall-system", "wall system", "pegboard", "peg", "pin", "snap", "snap lock", "click", "lock", "hook", "stift", "zapfen", "einrasten", "raststift", "haken", "lochwand"],
   skadisEdgeJoiner: ["skadis", "skådis", "ikea", "nordic", "wall-system", "wall system", "pegboard", "joiner", "connector", "join", "seam", "edge", "clip", "no holes", "verbinder", "verbinden", "kante", "klammer", "kantenverbinder", "ohne löcher", "lochwand"],
   dovetail: ["queue d'aronde", "schwalbenschwanz", "trapezoid", "trapèze"],
   bentTube: ["tube courbé", "tube plié", "gebogenes rohr", "rohrbogen"],
@@ -203,6 +205,7 @@ const OWN_SHAPE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   finishingWasher: ["rosette", "cup washer", "screw cup", "countersunk washer", "trim washer", "washer", "rondelle", "senkscheibe", "zierscheibe", "unterlegscheibe"],
   knurl: ["moletage", "moleté", "rändel", "rändelung"],
   teardrop: ["trou de larme", "tropfenbohrung", "larme"],
+  arrow: ["arrow", "direction", "pointer", "rotation", "turn", "indicator", "curved arrow", "double arrow", "pfeil", "richtung", "drehrichtung", "zeiger", "flèche", "fleche", "freccia", "flecha", "pil"],
   keyhole: ["keyhole", "keyhole slot", "hanger", "wall hanger", "wall mount", "picture hanger", "nail", "screw head", "schlüsselloch", "schluesselloch", "aufhänger", "aufhaenger", "aufhängung", "wandaufhängung", "nagel", "trou de serrure", "accroche"],
   port: ["usb", "usb-c", "usb c", "micro-usb", "hdmi", "mini hdmi", "micro hdmi", "displayport", "mini displayport", "rj45", "ethernet", "lan", "network", "netzwerk", "socket", "connector", "plug", "anschluss", "buchse", "stecker", "connecteur", "prise"],
   cone: ["kegel", "spitze"],

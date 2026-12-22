@@ -149,6 +149,7 @@ Da ga sprostiš, klikni ključavnico v njegovem kotu, dokler je izbran, ali klik
 
 ::: icon=refine {{ui:sketch.refine}}
 Klikni odsek, da dodaš točko.
+=> Orodje ostane izbrano, zato lahko dodaš več točk eno za drugo.
 Z orodjem {{ui:sketch.select}} točko doda tudi dvojni klik na črto.
 Klikni točko, da jo odstraniš.
 => layerling poveže njeni sosedi, tako da obris ostane sklenjen.
@@ -178,6 +179,7 @@ Položi sliko predloge pod skico, da jo prerišeš, glej [Slika kot predloga](#s
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} in {{ui:editor.tool.delete}} delujejo na izbrane točke, črte in slike, kot v 3D-urejevalniku; [[Ctrl]]+[[X]] izreže.
 => Prilepljena in podvojena geometrija pristane z 10 mm razmika ob izvirniku, na prostem mestu, kjer se ne dotika nobene obstoječe črte, tako da se nikoli ne poveže z obstoječim.
 => Ostane izbrana, tako da jo lahko takoj povlečeš na mesto.
+=> Da kopijo postaviš, kamor želiš, izberi več delov, drži [[Alt]] (na Macu [[Option]]) in povleci eno od njihovih črt ali znotraj njihovega okvira. Posamezna izbrana črta se s tem potegom namesto tega ukrivi.
 {{ui:sketch.undo}} in {{ui:sketch.redo}} gresta korak nazaj in spet naprej.
 :::
 
@@ -391,7 +393,7 @@ Drevo ob hiši, figura pred nemirnim ozadjem – kjer nobena barva ne loči obli
 | [[Shift]] | pri risanju: črta se zaskoči v korakih po 15°; pri vlečenju: gibanje omejeno na eno os |
 | [[X]], [[Y]] | med risanjem ali vlečenjem: črta ali premik ostane na tej osi; ista tipka znova sprosti |
 | kolesce miške | med risanjem ali vlečenjem: malo daljše ali krajše; z držano tipko [[Z]]: povečava |
-| [[Alt]] | pri postavljanju ali vlečenju točke: samo na mrežo, brez pripenjanja na vogale in sredine; z orodjem {{ui:sketch.select}}: klik na točko preklopi med vogalom in gladko točko, vlečenje ročice razdeli ročici, vlečenje črte jo ukrivi |
+| [[Alt]] | pri postavljanju ali vlečenju točke: samo na mrežo, brez pripenjanja na vogale in sredine; z orodjem {{ui:sketch.select}}: klik na točko preklopi med vogalom in gladko točko, vlečenje ročice razdeli ročici, vlečenje črte jo ukrivi, vlečenje izbora več delov povleče kopijo |
 | številka, [[<]], [[Tab]], [[Enter]] | pri risanju: vpiši dolžino in kot naslednje črte in jo postavi |
 | [[1]] do [[5]] | kadar ne rišeš: izberi {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} ali {{ui:sketch.freehand}}; z {{ui:sketch.select}} in izborom [[1]]–[[3]] spremenijo v ravno/vogal, krivuljo ali gladko |
 | [[6]], [[7]], [[8]] | kadar ne rišeš: preklopi {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} in {{ui:sketch.bezierSplit}}; [[8]] razdeli ročici izbranih gladkih točk |

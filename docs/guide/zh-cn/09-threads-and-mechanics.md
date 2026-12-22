@@ -139,6 +139,8 @@ G 规格是符合 ISO 228-1 的平行惠氏管螺纹，常见于水、燃气、�
 
 {{ui:bentTube.profileRectangle}} 截面是扁平的槽：{{ui:prop.height}} 和 {{ui:prop.width}} 分别设置。起点处宽度横放，位于第一个弯的一侧。内部可以是圆形、方形、六边形、八边形或实心。
 
+{{ui:bentTube.profileUChannel}}剖面是用于LED灯带、LED软管或电缆的开口槽（Discussion #2929）：{{ui:prop.height}}和{{ui:prop.width}}是外部尺寸，{{ui:prop.bentTubeWall}}是槽底和侧壁的厚度，每个侧壁外侧有一条45°的凸棱。{{ui:prop.uChannelLid}}会在槽前放一个按打印方向倒扣的盖子：一块板，两侧各有向下的裙边，裙边的45°卡钩以打印机的间隙卡在凸棱下方。盖子在每个弯曲和每次修改时都会跟随槽，两者都可平放无支撑打印。所有剖面中，尺寸下方的一行都会显示内部剩余的尺寸。
+
 ## 放样
 
 {{ui:shape.loft}} 把底部的一个轮廓与顶部另一个轮廓连接起来，就像 Fusion 里的放样：从一种直径到另一种直径的软管接头、把方形风扇接到圆管上、向上逐渐变圆的支架。每一端你选择 {{ui:prop.loftBottomOutline}} 和 {{ui:prop.loftTopOutline}}：{{ui:loft.round}}、带 {{ui:prop.loftBottomCorner}} 的 {{ui:loft.rectangle}}，或带角数的 {{ui:loft.polygon}}，再加上每一端的宽度、长度和高度。{{ui:prop.loftOffsetX}} 和 {{ui:prop.loftOffsetZ}} 把顶端向侧面移动，形成倾斜过渡；底端保持在原处。
@@ -264,6 +266,8 @@ G 规格是符合 ISO 228-1 的平行惠氏管螺纹，常见于水、燃气、�
 
 设置下方的一行显示成品尺寸。{{ui:toolInsert.ok}} 会把内衬放到平台中央，它是由托盘和它的孔组成的分组：打开分组，可以把某一个凹槽加深、移动指槽或修改托盘。打印大的内衬之前，先拿视图中的一个尺寸与真实工具核对一下。
 
+选择 {{ui:toolInsert.base.gridfinity}} 时，{{ui:toolInsert.magnets}} 会在底脚下开常用的 6 × 2 mm 磁铁孔，让盒子吸在带磁铁的底板上。要修改做好的内衬，选中它，在属性面板中点击 {{ui:toolInsert.edit}}：窗口会带着制作时的设置和凹槽重新打开，{{ui:toolInsert.update}} 在原处重新生成内衬。编辑器开着时照片还在，一切都能改；重新打开的项目里只保存了凹槽，所以在重新选择照片之前，{{ui:toolInsert.clearance}} 和 {{ui:toolInsert.smoothing}} 保持不变。
+
 ## Wall-System
 
 适用于 IKEA Skådis 洞洞板：5 × 15 mm 的槽孔，间距 40 mm，板厚约 5 mm。与 IKEA 无关联。
@@ -278,6 +282,8 @@ G 规格是符合 ISO 228-1 的平行惠氏管螺纹，常见于水、燃气、�
 
 {{ui:prop.skadisHookStyle}} 在同样的挂钩上给板前面加一个自带的支架：{{ui:skadis.styleStandard}} 和以前一样只有板，{{ui:skadis.styleJ}} 是向上弯起的臂（带 {{ui:prop.skadisOpening}}，挂耳机或线缆），{{ui:skadis.styleDouble}} 是两根末端翘起的直臂，{{ui:skadis.styleFork}} 是两根齿，中间留出 {{ui:prop.skadisForkGap}}，放钳子或螺丝刀，{{ui:skadis.styleShelf}} 是前缘翘起的小托板，{{ui:skadis.stylePins}} 是一排带圆头的挂钉，挂钥匙；{{ui:prop.skadisArm}}（计入深度，板厚不变）、{{ui:prop.skadisArmThickness}} 和 {{ui:prop.skadisTip}} 可在板的宽度和高度范围内把它们调大，挂更占地方的东西。
 
+{{ui:prop.skadisSnapLock}} 让挂钩在你取下东西时仍留在洞洞板上，默认关闭。挂板背面在顶排每个挂钩上方切出一片弹性舌片，挂钩落到位时，舌片的凸起会咔哒一声卡入槽孔的上端。取下挂钩时，先朝自己方向拉，再用力向上抬。此时挂板会盖住整个槽孔，因此挂钩在板上低 9 mm，挂板至少宽 11 mm、高 26 mm、厚 4 mm。这种挂钩请按悬挂时的样子立着打印，只在挂钩下方加支撑：如果正面朝下平放，舌片就会悬空打印。如需单独的卡入式挂钉，请用 {{ui:shape.skadisSnapPeg}}。
+
 把要承载的东西——杯子、小搁板、盒子——贴在板的正面，并把两者组合成一个零件。挂上时，把挂钩直直插入槽中，让零件向下落；向上抬起即可取下。打印时正面朝下平放，挂钩朝上，并为伸到洞洞板后面的钩唇加支撑。
 
 ### 收纳盒、杯子和洞洞板
@@ -291,6 +297,8 @@ G 规格是符合 ISO 228-1 的平行惠氏管螺纹，常见于水、燃气、�
 {{ui:prop.skadisNotchLeft}}、{{ui:prop.skadisNotchFront}} 和 {{ui:prop.skadisNotchRight}} 在收纳盒或杯子上切出取物缺口，不打开时为关闭：从边缘向下、底部为圆形的 U 形，位于壁的中间，方便取纸张或小零件。{{ui:prop.skadisNotchWidth}}（20 mm）和 {{ui:prop.skadisNotchDepth}}（15 mm）适用于所有缺口，并保持在壁内、底板之上。带标签夹的收纳盒正面没有缺口，那里是插袋。
 
 {{ui:prop.skadisHookEveryRow}}: 背面每一排都用带唇边的挂钩代替普通插销，这样又大又轻的盒子或杯子在每一排都能挂牢，底部不会翘起。挂上时所有唇边会一起落到洞洞板后面。
+
+{{ui:prop.skadisHookMarks}} 让你自己选择背面的哪个槽放挂钩、销或什么都不放，挂钩板和盒子、杯子都可以。打开后，网格从正面显示每个位置，最上面一排在上方，按零件原来的样子填好；点击一次，挂钩变成销，销变成空，空又变回挂钩。挂钩在板后有唇，承担零件的重量；销只是放在槽里，让零件不倾斜。宽度下面的一行随后统计挂钩、销和空位的数量，如果一个挂钩都没有，面板会提醒你。把零件拉大后，新位置得到零件自己会放的东西；关闭后，零件又自己放置全部位置。
 
 {{ui:prop.skadisDividersAcross}} 和 {{ui:prop.skadisDividersAlong}} 把盒子分成格子，就像 {{ui:editor.tool.hollow}} 对挖空的盒子所做的那样：盒底上每个方向最多 30 块隔板，均匀分布，横向的从后到前，纵向的从一侧到另一侧。它们沿着圆角的前角和标签夹的口袋走，下面一行显示有多少格以及每格多大。{{ui:prop.skadisDividerThickness}} 不改时为 1.2 mm，{{ui:prop.skadisDividerHeight}} 不调低时到达盒沿。打开 {{ui:prop.skadisDividerInsert}} 后，隔板变成一个可单独取出的托盘，带有薄底和薄壁，四周比内部小 0.25 mm：它放在盒子里，{{ui:inspector.separateParts}} 会把它摆好以便打印。指扣缺口也会穿过托盘的壁。
 
@@ -329,6 +337,10 @@ G 规格是符合 ISO 228-1 的平行惠氏管螺纹，常见于水、燃气、�
 {{ui:shape.skadisTClip}} 和 {{ui:shape.skadisTClipSeat}} 不用挂钩就能把零件固定在洞洞板上：零件无需支撑即可打印，转四分之一圈就能取下。它们参照 Line Arc Line 的 Skådis T-Clip System（CC BY 4.0）和 tchoupshop 的平齐卡扣（CC BY-SA 4.0），采用其公开文件的尺寸，因此从那里打印的卡扣和底座也能配合。在零件要挂的位置，用圆柱作为孔在零件上开一个 28.28 mm 的圆孔，把底座放在孔底：背面贴着洞洞板，槽竖直对准板上的槽。先把零件和孔编成一组，再与底座编组，否则孔也会把底座切掉。卡扣平放打印，竖着穿过底座插入板上的槽，再转四分之一圈：卡脚横在板后，卡头把底座拉紧。在 {{ui:prop.skadisOpenGridType}} 中，{{ui:skadis.tClipStandard}} 带有用手转动的把手；{{ui:skadis.tClipFlush}} 止于底座内，孔外不露出任何部分。{{ui:prop.skadisBoard}} 决定卡扣长度：未上漆的 IKEA 板为 5 mm，上漆的约 5.4 mm。
 
 更简单的做法是使用底座属性中的 {{ui:prop.tClipSeatHole}}：把 {{ui:prop.tClipSeatWall}} 设为零件在该处的厚度，将底座背面与零件背面齐平放好，再把两者编组一次。底座会自行在零件上切出圆孔，无需事先开孔。
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}} 是一个单独的挂钉，可卡入槽孔，因此从上面取下东西时它仍留在板上。按插入时的样子平放打印，无需支撑。让凸钩朝下推入槽孔，直到咔哒一声：上方的细弹片把挂钉向下压，凸钩便落到板后。取下时，顶着弹片用力向上抬，再拔出。{{ui:prop.skadisArm}}、{{ui:prop.skadisArmThickness}} 和 {{ui:prop.skadisTip}} 决定挂臂。请按你的洞洞板测量 {{ui:prop.skadisBoard}}；挂钉晃动就把 {{ui:prop.skadisClearance}} 调小，难推进去就调大。
 
 ## VESA 板
 
@@ -425,6 +437,8 @@ G 规格是符合 ISO 228-1 的平行惠氏管螺纹，常见于水、燃气、�
 对于航模电池和电机，列表里有{{ui:port.xt30}}、{{ui:port.xt60}}、{{ui:port.mt60}}和{{ui:port.mpx}}，横放，四周比插头大约宽 0.25 mm，让插头能穿过——尺寸取自 Amass 和 Multiplex 的图纸。{{ui:port.dsub9}}是串口（RS-232 或 RS-485）插头的面板开孔，两侧像插头一样倾斜。它的两个螺丝孔（3.18 mm）一并带上，相距 24.99 mm，位于开口的中间高度：开口和孔是一个组，会一起移动和旋转，与墙壁成组后三者一起被切开。
 
 对于 Anderson Powerpole（PP15、PP30 和 PP45），列表里有{{ui:port.powerpole1}}到{{ui:port.powerpole4}}：外壳并排拼插，每极 7.9 mm，留出燕尾榫凸舌的位置，四周约有 0.25 mm 余量——尺寸来自 Anderson 的图纸。
+
+对于音频和机箱前面板，列表中有{{ui:port.audioJack35}}和{{ui:port.rca}}：用螺母固定的面板插座所需的直径6.0 mm和9.93 mm圆孔（M6和3/8-32螺纹，依据Same Sky和Switchcraft的图纸）。{{ui:port.toslink}}为10 × 8.7 mm，用于墙后电路板上Toslink模块的前端（Toshiba TORX147），中心上方10 mm处带一个3.2 mm孔，用于其M3自攻螺钉，并像D-Sub的孔一样与它组成一组。{{ui:port.button12}}到{{ui:port.button22}}是厂家为面板按钮给出的圆孔：12.2、16.2、19.2和22.3 mm。
 
 它默认是挖空体，朝向前方。把 {{ui:prop.portDepth}} 设得比壁厚稍大，移到电路板上接口所在的位置，再与外壳组合。用于侧壁时，绕竖直轴旋转 90°。
 

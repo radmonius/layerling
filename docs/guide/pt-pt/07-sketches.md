@@ -149,6 +149,7 @@ Para o desbloquear, clica no cadeado no seu canto enquanto estiver selecionado, 
 
 ::: icon=refine {{ui:sketch.refine}}
 Clica num segmento para adicionar um ponto.
+=> A ferramenta continua selecionada, por isso podes adicionar vários pontos seguidos.
 Com {{ui:sketch.select}}, um duplo clique numa linha também adiciona aí um ponto.
 Clica num ponto para o remover.
 => O layerling une os dois vizinhos, pelo que o contorno se mantém fechado.
@@ -178,6 +179,7 @@ Coloca uma imagem de modelo por baixo do esboço para a contornar; consulta [Uma
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} e {{ui:editor.tool.delete}} funcionam nos pontos, linhas e imagens selecionados, como no editor 3D; [[Ctrl]]+[[X]] corta.
 => A geometria colada e duplicada fica ao lado da original com uma folga de 10 mm, num espaço livre onde não toca em nenhuma linha existente, pelo que nunca fica unida ao que já lá está.
 => Mantém-se selecionada, para a poderes arrastar logo para o sítio.
+=> Para colocares uma cópia onde queres, seleciona várias partes, mantém [[Alt]] ([[Option]] no Mac) premido e arrasta uma das suas linhas ou o interior da moldura. Uma única linha selecionada é, em vez disso, curvada por esse arrastamento.
 {{ui:sketch.undo}} e {{ui:sketch.redo}} recuam e avançam um passo.
 :::
 
@@ -391,7 +393,7 @@ A árvore ao lado de uma casa, uma figura diante de um fundo carregado — onde 
 | [[Shift]] | ao desenhar: encaixa a linha em passos de 15°; ao arrastar: mantém o movimento num só eixo |
 | [[X]], [[Y]] | ao desenhar ou arrastar: manter a linha ou o movimento nesse eixo; a mesma tecla outra vez liberta |
 | roda do rato | ao desenhar ou arrastar: um pouco mais comprido ou mais curto; com [[Z]] premida: zoom |
-| [[Alt]] | ao colocar ou arrastar um ponto: apenas na grelha, sem encaixe nos cantos e pontos médios; com {{ui:sketch.select}}: clicar num ponto alterna entre canto e ponto suave, arrastar um controlo separa os controlos, arrastar uma linha curva-a |
+| [[Alt]] | ao colocar ou arrastar um ponto: apenas na grelha, sem encaixe nos cantos e pontos médios; com {{ui:sketch.select}}: clicar num ponto alterna entre canto e ponto suave, arrastar um controlo separa os controlos, arrastar uma linha curva-a, arrastar uma seleção de várias partes arrasta uma cópia |
 | dígito, [[<]], [[Tab]], [[Enter]] | ao desenhar: escreve e define o comprimento e o ângulo da linha seguinte |
 | [[1]] a [[5]] | quando não está a desenhar: escolhe {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} ou {{ui:sketch.freehand}}; com {{ui:sketch.select}} e uma seleção, [[1]]–[[3]] tornam reto/canto, curva ou suave |
 | [[6]], [[7]], [[8]] | quando não está a desenhar: ativa ou desativa {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} e {{ui:sketch.bezierSplit}}; [[8]] separa os controlos dos pontos suaves selecionados |

@@ -139,6 +139,8 @@ Yuvarlak bir profil için {{ui:prop.outerDiameter}}, kare, altıgen veya sekizge
 
 {{ui:bentTube.profileRectangle}} profili düz bir yarıktır: {{ui:prop.height}} ve {{ui:prop.width}} ayrı ayrı ayarlanır. Başta genişliği enine, ilk bükümün tarafında durur. İçi yuvarlak, kare, altıgen, sekizgen veya dolu olabilir.
 
+{{ui:bentTube.profileUChannel}} profili, LED şerit, LED hortum veya kablolar için açık bir kanaldır (Discussion #2929): {{ui:prop.height}} ve {{ui:prop.width}} dış ölçülerdir, {{ui:prop.bentTubeWall}} taban ve yanlardır ve her yanın dışında 45°'lik bir nervür uzanır. {{ui:prop.uChannelLid}} önüne, basıldığı gibi ters duran bir kapak koyar: her yanda aşağı inen bir eteği olan bir plaka; eteğin 45°'lik kancası, yazıcının boşluğuyla nervürün altına geçer. Kapak kanalı her kıvrımda ve her değişiklikte izler ve ikisi de desteksiz yatarak basılır. Her profilde ölçünün altındaki satır içeride ne kaldığını söyler.
+
 ## Geçiş (loft)
 
 {{ui:shape.loft}}, Fusion'daki loft gibi alttaki bir dış hattı üstteki başka bir dış hatla birleştirir: bir çaptan diğerine geçen bir hortum adaptörü, yuvarlak bir kanala oturan kare bir fan, tepeye doğru yuvarlaklaşan bir ayak. Her iki uç için {{ui:prop.loftBottomOutline}} ve {{ui:prop.loftTopOutline}} seçersiniz: {{ui:loft.round}}, {{ui:prop.loftBottomCorner}} ile {{ui:loft.rectangle}} veya köşe sayısıyla {{ui:loft.polygon}}; ayrıca her iki ucun genişliği ve uzunluğu ile yükseklik ayarlanır. {{ui:prop.loftOffsetX}} ve {{ui:prop.loftOffsetZ}}, eğik bir geçiş için üst ucu yana doğru kaydırır; alt uç olduğu yerde kalır.
@@ -264,6 +266,8 @@ Diğer ayarlar ikisinde de aynıdır:
 
 Ayarların altındaki satır bitmiş boyutu verir. {{ui:toolInsert.ok}}, yuvayı tablanın ortasına, tepsi ve deliklerinden oluşan bir grup olarak koyar: tek bir yuvayı derinleştirmek, bir parmak oyuğunu taşımak ya da tepsiyi değiştirmek için grubu açın. Büyük bir yuvayı basmadan önce görünümdeki bir ölçüyü gerçek aletle karşılaştırın.
 
+{{ui:toolInsert.base.gridfinity}} seçiliyken {{ui:toolInsert.magnets}}, kutunun ayaklarının altına 6 × 2 mm mıknatıslar için alışılmış delikleri açar; böylece mıknatıslı bir taban plakasında durur. Bitmiş bir tepsiyi değiştirmek için onu seçin ve özellikler panelinde {{ui:toolInsert.edit}} düğmesine tıklayın: pencere, yapıldığı ayarlar ve ceplerle yeniden açılır ve {{ui:toolInsert.update}} tepsiyi yerinde yeniden yapar. Düzenleyici açık kaldıkça fotoğraf hâlâ eldedir ve her şey değiştirilebilir; yeniden açılan bir projede yalnızca cepler saklanır, bu yüzden fotoğrafı yeniden seçene kadar {{ui:toolInsert.clearance}} ve {{ui:toolInsert.smoothing}} olduğu gibi kalır.
+
 ## Wall-System
 
 IKEA Skådis delikli panolara uyar: 40 mm ızgarada 5 × 15 mm yuvalar, yaklaşık 5 mm kalınlığında paneller. IKEA ile bağlantısı yoktur.
@@ -278,6 +282,8 @@ IKEA Skådis delikli panolara uyar: 40 mm ızgarada 5 × 15 mm yuvalar, yaklaş�
 
 {{ui:prop.skadisHookStyle}}, aynı kancalar üzerinde plakanın önüne kendi tutucusunu ekler: {{ui:skadis.styleStandard}} eskisi gibi yalnızca plakadır, {{ui:skadis.styleJ}} yukarı kıvrılan bir koldur (kulaklık ya da kablolar için {{ui:prop.skadisOpening}} ile), {{ui:skadis.styleDouble}} ucu kalkık iki düz kol, {{ui:skadis.styleFork}} pense ya da tornavidalar için aralarında {{ui:prop.skadisForkGap}} olan iki diş, {{ui:skadis.styleShelf}} ön kenarı yükseltilmiş küçük bir raf, {{ui:skadis.stylePins}} ise anahtarlar için topuzlu pimlerden bir sıradır; {{ui:prop.skadisArm}} (derinliğe dahildir, plaka kalınlığını korur), {{ui:prop.skadisArmThickness}} ve {{ui:prop.skadisTip}} onları plakanın genişliği ve yüksekliği içinde daha hacimli şeylere göre boyutlandırır.
 
+{{ui:prop.skadisSnapLock}}, üzerinden bir şey aldığınızda kancayı panoda tutar; siz açana kadar kapalıdır. Plakanın arkasında, üst sıradaki her kancanın üzerinde esnek bir dil serbest kesilir ve kanca yerine indiğinde dilin tırnağı yuvanın üst ucuna tık diye oturur. Kancayı çıkarmak için kendinize doğru çekip kuvvetlice kaldırın. Plaka o zaman yuvanın tamamını örter, bu yüzden kancalar plakada 9 mm daha aşağıda durur; plaka en az 11 mm geniş, 26 mm yüksek ve 4 mm kalındır. Böyle bir kancayı asılı durduğu gibi ayakta, yalnızca kancaların altında destekle basın: ön yüzü üzerine yatık basılırsa dil havada basılır. Tık diye oturan tek bir askı için {{ui:shape.skadisSnapPeg}} vardır.
+
 Tutacağı şeyi — bir bardak, bir raf, bir kutu — plakanın ön yüzüne yerleştirin ve ikisini tek bir parça hâlinde gruplayın. Asmak için kancaları doğrudan yuvalara itin ve parçayı aşağı bırakın; çıkarmak için yukarı kaldırın. Ön yüzü üzerine yatırılmış, kancaları yukarı bakacak şekilde, panonun arkasından aşağı inen çıkıntılar için destekle basın.
 
 ### Kutu, bardak ve delikli pano
@@ -291,6 +297,8 @@ Kutu ve bardak büyüdükçe kancaları da çoğalır: genişletildiklerinde her
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}} ve {{ui:prop.skadisNotchRight}} kutuya ya da kaba bir tutma oyuğu keser; siz açmadıkça kapalıdırlar: ağızdan aşağı inen, tabanı yuvarlak bir U, duvarın ortasında, kâğıtlara ya da küçük parçalara uzanmak için. {{ui:prop.skadisNotchWidth}} (20 mm) ve {{ui:prop.skadisNotchDepth}} (15 mm) hepsi için geçerlidir; duvarın içinde ve tabanın üstünde kalır. Etiket tutuculu bir kutunun önünde oyuk olmaz; orada cep vardır.
 
 {{ui:prop.skadisHookEveryRow}}: Arka yüzdeki her sıra düz bir pim yerine dudaklı bir kanca alır; böylece büyük ama hafif bir kutu veya bardak her sırada tutar ve alttan kalkmaz. Asarken tüm dudaklar birlikte panonun arkasına iner.
+
+{{ui:prop.skadisHookMarks}} arkadaki hangi yuvanın kanca, pim ya da hiçbir şey alacağını seçmeni sağlar; kanca plakasında da kutu ve bardakta da. Açıldığında bir ızgara her yeri önden bakıldığı gibi gösterir, üst sıra üstte, parçanın sahip olduğu gibi doldurulmuş; bir tıklama kancayı pime, pimi boşa, boşu yeniden kancaya çevirir. Kancanın dudağı panonun arkasındadır ve parçayı taşır, pim yalnızca yuvasında durur ve parçanın eğilmesini önler. Genişliğin altındaki satır o zaman kancaları, pimleri ve boş yerleri sayar, hiç kanca yoksa panel uyarır. Parça büyütülünce yeni yerler parçanın kendi koyacağını alır; kapatılınca parça yine hepsini kendisi yerleştirir.
 
 {{ui:prop.skadisDividersAcross}} ve {{ui:prop.skadisDividersAlong}} kutuyu bölmelere ayırır, tıpkı {{ui:editor.tool.hollow}} aracının oyulmuş bir kutuya yaptığı gibi: tabanında her yönde en fazla 30 duvar, eşit aralıklı; enine olanlar arkadan öne, boyuna olanlar bir yandan öbür yana uzanır. Yuvarlatılmış ön köşeleri ve bir etiket tutucunun cebini izlerler; alttaki satır kaç bölme olduğunu ve ne kadar büyük olduklarını söyler. {{ui:prop.skadisDividerThickness}} siz değiştirmedikçe 1,2 mm'dir, {{ui:prop.skadisDividerHeight}} ise siz alçaltmadıkça kenara kadar uzanır. {{ui:prop.skadisDividerInsert}} ile ayırıcılar, ince tabanı ve duvarı olan, iç kısımdan her yönde 0,25 mm küçük, kendi başına çıkarılabilen bir tepsiye dönüşür: kutunun içinde durur ve {{ui:inspector.separateParts}} onu baskı için yerleştirir. Tutma çentiği tepsinin duvarından da geçer.
 
@@ -329,6 +337,10 @@ Birleştiricinin pimleri kullanmak istediğiniz yuvaları işgal edecekse, {{ui:
 {{ui:shape.skadisTClip}} ve {{ui:shape.skadisTClipSeat}} bir parçayı kancasız olarak delikli panoda tutar: parça desteksiz basılır ve çeyrek turla çıkar. Line Arc Line'ın Skådis T-Clip System'i (CC BY 4.0) ve tchoupshop'un gömme klipslerini (CC BY-SA 4.0) yayımlanan dosyalarının ölçüleriyle izler, bu yüzden oradan basılan klipsler ve yuvalar da uyar. Parçanın asılacağı yerde, delik olarak bir silindirle parçada 28,28 mm'lik yuvarlak bir delik açın ve yuvayı dibine koyun: arkası panoya, yarığı panonun bir yarığının üzerinde dik. Önce parçayı delikle, ancak ondan sonra yuvayla gruplayın; yoksa delik yuvayı da keser. Klipsi yatık basın, dik olarak yuvanın içinden panonun yarığına sokun ve çeyrek çevirin: ayağı panonun arkasında enine durur, başı yuvayı sıkar. {{ui:prop.skadisOpenGridType}} altında {{ui:skadis.tClipStandard}} elle çevirmek için bir kola sahiptir; {{ui:skadis.tClipFlush}} yuvanın içinde biter, böylece delikten hiçbir şey çıkmaz. {{ui:prop.skadisBoard}} klipsin uzunluğunu belirler: boyasız IKEA panosu için 5 mm, boyalı için yaklaşık 5,4 mm.
 
 Yuvanın özelliklerindeki {{ui:prop.tClipSeatHole}} ile daha kolay: {{ui:prop.tClipSeatWall}} değerini parçanın oradaki kalınlığına ayarlayın, yuvayı arkası parçanın arkasıyla aynı hizada yerleştirin ve ikisini bir kez gruplayın. Yuva yuvarlak deliğini parçanın içinden kendisi keser, önceden delik açmak gerekmez.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}}, eşya asmak için tek bir askıdır ve yuvaya tık diye oturur; böylece üzerinden bir şey aldığınızda panoda kalır. Eklendiği gibi yatık olarak basın; destek gerekmez. Çıkıntısı aşağıda olacak şekilde tık sesi gelene kadar yuvaya itin: üstteki ince yay askıyı aşağı bastırır ve çıkıntı panonun arkasına iner. Çıkarmak için yaya karşı kuvvetlice kaldırıp çekin. Kolu {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}} ve {{ui:prop.skadisTip}} belirler. {{ui:prop.skadisBoard}} için panonuzu ölçün; askı sallanıyorsa {{ui:prop.skadisClearance}} değerini küçültün, zor giriyorsa büyütün.
 
 ## VESA plakası
 
@@ -425,6 +437,8 @@ Elektronik bir kutu, kablo için bir açıklığa ihtiyaç duyar. {{ui:shape.por
 Model pilleri ve motorları için listede {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}} ve {{ui:port.mpx}} bulunur; yatay konumdadırlar ve fişin geçebilmesi için çepeçevre fişten yaklaşık 0,25 mm daha geniştirler - ölçüler Amass çizimlerinden ve Multiplex'ten alınmıştır. {{ui:port.dsub9}}, seri port fişi (RS-232 veya RS-485) için panel kesimidir ve yanları fiş gibi eğimlidir. Açıklığın orta yüksekliğinde, aralarında 24,99 mm mesafe bulunan iki adet 3,18 mm vida deliği de birlikte gelir: açıklık ve delikler tek bir gruptur, bu nedenle birlikte taşınır ve döndürülürler; bir duvarla gruplandıklarında üçü birden kesilir.
 
 Anderson Powerpole (PP15, PP30 ve PP45) için listede {{ui:port.powerpole1}} ile {{ui:port.powerpole4}} arasındaki seçenekler yer alır: yan yana dizilmiş gövdeler, kutup başına 7,9 mm, kırlangıç kuyruğu çıkıntıları için boşluk ve çepeçevre yaklaşık 0,25 mm pay - ölçüler Anderson çiziminden alınmıştır.
+
+Ses ve bir kasanın ön paneli için listede {{ui:port.audioJack35}} ve {{ui:port.rca}} var: vidalanarak takılan panel soketleri için 6,0 ve 9,93 mm yuvarlak delikler (M6 ve 3/8-32 diş, Same Sky ve Switchcraft çizimlerine göre). {{ui:port.toslink}}, duvarın arkasındaki kartta duran bir Toslink modülünün burnu için 10 × 8,7 mm'dir (Toshiba TORX147); ortasının 10 mm üstünde M3 sac vidası için 3,2 mm'lik bir delik vardır ve D-Sub'ın delikleri gibi onunla gruplanır. {{ui:port.button12}} ile {{ui:port.button22}} arası, üreticilerin panel basmalı düğmeleri için verdiği yuvarlak deliklerdir: 12,2, 16,2, 19,2 ve 22,3 mm.
 
 Öne bakar şekilde bir delik olarak gelir. {{ui:prop.portDepth}} değerini duvar kalınlığından biraz daha büyük ayarlayın, soketin kart üzerinde bulunduğu yere taşıyın ve kutuyla gruplayın. Yan duvar için dikey eksen etrafında 90° döndürün.
 

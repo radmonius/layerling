@@ -139,6 +139,8 @@ Pri okroglem profilu nastaviš {{ui:prop.outerDiameter}}, pri kvadratnem, šeste
 
 Profil {{ui:bentTube.profileRectangle}} je ploščata reža: {{ui:prop.height}} in {{ui:prop.width}} se nastavita posebej. Na začetku širina leži počez, na strani prvega upogiba. Znotraj je lahko okrogel, kvadraten, šestkoten, osemkoten ali poln.
 
+Profil {{ui:bentTube.profileUChannel}} je odprt kanal za LED trak, LED cev ali kable (Discussion #2929): {{ui:prop.height}} in {{ui:prop.width}} sta zunanji meri, {{ui:prop.bentTubeWall}} je dno in stranici, po zunanji strani vsake stranice pa teče rebro pod 45°. {{ui:prop.uChannelLid}} pred kanal položi pokrov, obrnjen, kot se tiska: ploščo z obrobo na vsaki strani, katere kavelj pod 45° zaskoči pod rebro, z zračnostjo tiskalnika. Pokrov sledi kanalu skozi vsak zavoj in spremembo, oba pa se tiskata ležeče brez podpor. Pri vsakem profilu vrstica pod mero pove, koliko ostane znotraj.
+
 ## Prehod
 
 {{ui:shape.loft}} poveže obris spodaj z drugim zgoraj, kot loft v Fusionu: adapter za cev z enega premera na drugega, kvadraten ventilator na okroglo cev, podstavek, ki zgoraj postane okrogel. Za oba konca izbereš {{ui:prop.loftBottomOutline}} in {{ui:prop.loftTopOutline}}: {{ui:loft.round}}, {{ui:loft.rectangle}} z {{ui:prop.loftBottomCorner}} ali {{ui:loft.polygon}} z njegovim številom oglišč, poleg tega širino in dolžino vsakega konca ter višino. Z {{ui:prop.loftOffsetX}} in {{ui:prop.loftOffsetZ}} zgornji konec sedi stransko premaknjen, za poševen prehod; spodnji konec pri tem ostane.
@@ -264,6 +266,8 @@ Pod {{ui:toolInsert.base}} izbereš, za kaj je vložek:
 
 Vrstica pod nastavitvami pove končno velikost. {{ui:toolInsert.ok}} postavi vložek na sredino plošče kot skupino pladnja in njegovih lukenj: odpri skupino, da poglobiš posamezno ležišče, premakneš vdolbino za prste ali spremeniš pladenj. Preden natisneš velik vložek, preveri eno mero v pogledu ob pravem orodju.
 
+Pri {{ui:toolInsert.base.gridfinity}} da {{ui:toolInsert.magnets}} posodi običajne luknje za magnete 6 × 2 mm pod nogicami, da se drži na osnovni plošči z magneti. Če želite spremeniti končan vložek, ga izberite in na plošči lastnosti kliknite {{ui:toolInsert.edit}}: okno se znova odpre z nastavitvami in ležišči, s katerimi je bil narejen, {{ui:toolInsert.update}} pa ga naredi na novo na njegovem mestu. Dokler je urejevalnik odprt, je fotografija še pri roki in lahko spremenite vse; v znova odprtem projektu so shranjena le ležišča, zato {{ui:toolInsert.clearance}} in {{ui:toolInsert.smoothing}} ostaneta, kot sta bila, dokler fotografije ne izberete znova.
+
 ## Wall-System
 
 Ustreza perforiranim ploščam IKEA Skådis: reže 5 × 15 mm v mreži 40 mm, plošče debele okoli 5 mm. Brez povezave z IKEA.
@@ -278,6 +282,8 @@ Ustreza perforiranim ploščam IKEA Skådis: reže 5 × 15 mm v mreži 40 mm, pl
 
 {{ui:prop.skadisHookStyle}} ploščici spredaj doda lasten nosilec na istih kavljih: {{ui:skadis.styleStandard}} je sama ploščica kot doslej, {{ui:skadis.styleJ}} roka, ki se zavije navzgor (z {{ui:prop.skadisOpening}} za slušalke ali kable), {{ui:skadis.styleDouble}} dve ravni roki z dvignjenim koncem, {{ui:skadis.styleFork}} dva zoba z {{ui:prop.skadisForkGap}} za klešče ali izvijače, {{ui:skadis.styleShelf}} majhna polička z dvignjenim sprednjim robom in {{ui:skadis.stylePins}} vrsta zatičev z gumbi za ključe; {{ui:prop.skadisArm}} (je del globine, ploščica obdrži debelino), {{ui:prop.skadisArmThickness}} in {{ui:prop.skadisTip}} jih prilagodijo večjim predmetom, znotraj širine in višine ploščice.
 
+{{ui:prop.skadisSnapLock}} drži kavelj v luknjasti plošči, ko z njega kaj snamete; izklopljeno je, dokler tega ne vklopite. Zadaj v ploščici je nad vsakim kavljem zgornje vrste izrezan prožen jeziček, in ko se kavelj spusti na mesto, se njegov zobec zaskoči v zgornji konec reže. Kavelj snamete tako, da ga povlečete k sebi in močno dvignete. Ploščica tedaj prekrije vso režo, zato so kavlji na njej 9 mm nižje, široka pa je vsaj 11 mm, visoka 26 mm in debela 4 mm. Tak kavelj natisnite stoje, kot visi, s podporami samo pod kavlji: leže na sprednji strani bi se jeziček tiskal v zrak. Za posamezen zatič, ki se zaskoči, je tu {{ui:shape.skadisSnapPeg}}.
+
 Postavite, kar naj drži – lonček, polico, škatlo – ob sprednjo stran ploščice in oboje združite v en del. Za obešanje potisnite kavlje naravnost v reže in pustite, da del zdrsne navzdol; snamete ga tako, da ga dvignete. Natisnite ga ležečega na sprednji strani, s kavlji navzgor in s podporami pod ustnicami, ki segajo navzdol za ploščo.
 
 ### Škatla, lonček in luknjasta plošča
@@ -291,6 +297,8 @@ Takoj za njim so v knjižnici še trije vnosi. {{ui:shape.skadisBin}} je zgoraj 
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}} in {{ui:prop.skadisNotchRight}} izrežejo v škatlo ali lonček izrez za prste, izklopljeni, dokler jih ne vklopite: U od roba navzdol z okroglim dnom, na sredini stene, da sežete do papirjev ali drobnarij. {{ui:prop.skadisNotchWidth}} (20 mm) in {{ui:prop.skadisNotchDepth}} (15 mm) veljata za vse in ostaneta v steni ter nad dnom. Škatla z držalom nalepke spredaj nima izreza; tam je žep.
 
 {{ui:prop.skadisHookEveryRow}}: Vsaka vrsta na hrbtni strani dobi kavelj z ustnico namesto navadnega čepa, zato velika, a lahka škatla ali lonček drži v vsaki vrsti in se spodaj ne dvigne. Vse ustnice zdrsnejo za ploščo hkrati, ko jo obesite.
+
+{{ui:prop.skadisHookMarks}} vam pusti izbrati, katera reža na hrbtni strani dobi kavelj, zatič ali nič, pri plošči s kavlji enako kot pri škatli in lončku. Ko je vklopljeno, mreža pokaže vsako mesto, gledano od spredaj, zgornjo vrsto zgoraj, izpolnjeno tako, kot ga je imel del; klik spremeni kavelj v zatič, zatič v nič in nič spet v kavelj. Kavelj ima ustnico za ploščo in nosi del, zatič le leži v reži in drži del naravnost. Vrstica pod širino nato šteje kavlje, zatiče in prazna mesta, brez enega samega kavlja pa okno opozori. Ko del povečate, nova mesta dobijo to, kar bi del postavil sam; izklopljeno jih spet vse postavi sam.
 
 {{ui:prop.skadisDividersAcross}} in {{ui:prop.skadisDividersAlong}} razdelita škatlo na predalčke, kot to naredi {{ui:editor.tool.hollow}} pri izdolbeni škatli: do 30 sten v vsako smer na njenem dnu, enakomerno razporejenih, prečne od zadaj naprej in vzdolžne od strani do strani. Sledijo zaobljenim sprednjim vogalom in žepu držala za nalepko, vrstica spodaj pa pove, koliko je predalčkov in kako veliki so. {{ui:prop.skadisDividerThickness}} je 1,2 mm, če je ne spremenite, {{ui:prop.skadisDividerHeight}} pa sega do roba, če je ne znižate. Z {{ui:prop.skadisDividerInsert}} pregrade postanejo samostojen vložek za dvig ven, s tankim dnom in steno, povsod 0,25 mm manjši od notranjosti: leži v škatli, {{ui:inspector.separateParts}} pa ga postavi za tisk. Izrez za prste gre tudi skozi steno vložka.
 
@@ -329,6 +337,10 @@ Za povezavo plošč, ki so že končane, na primer dveh plošč IKEA ali dveh lo
 {{ui:shape.skadisTClip}} in {{ui:shape.skadisTClipSeat}} držita del na luknjasti plošči brez kavljev: del se natisne brez podpor in se sname s četrt obrata. Sledita Skådis T-Clip System avtorja Line Arc Line (CC BY 4.0) in ploščatim sponkam avtorja tchoupshop (CC BY-SA 4.0) z merami njihovih objavljenih datotek, zato se prilegajo tudi sponke in sedeži, natisnjeni od tam. Kjer naj del visi, izrežite skozenj okroglo luknjo 28,28 mm z valjem kot luknjo in na njeno dno postavite sedež: s hrbtom ob plošči, z režo pokončno nad režo plošče. Najprej združite del z luknjo in šele nato s sedežem, sicer bi luknja izrezala tudi sedež. Sponko natisnite ležeče, jo pokončno potisnite skozi sedež v režo plošče in zavrtite za četrt: njena noga potem leži počez za ploščo, glava pa pritegne sedež. Pri {{ui:prop.skadisOpenGridType}} ima {{ui:skadis.tClipStandard}} ročko za vrtenje z roko; {{ui:skadis.tClipFlush}} se konča v sedežu, zato iz luknje nič ne štrli. {{ui:prop.skadisBoard}} določa dolžino sponke: 5 mm za nebarvano ploščo IKEA, okoli 5,4 mm za barvano.
 
 Preprosteje je z {{ui:prop.tClipSeatHole}} v lastnostih sedeža: nastavi {{ui:prop.tClipSeatWall}} na debelino dela na tem mestu, postavi sedež s hrbtom poravnanim s hrbtom dela in ju enkrat združi. Sedež nato sam izreže okroglo luknjo skozi del, prej luknje ni treba narediti.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}} je posamezen zatič za obešanje stvari, ki se zaskoči v režo. Tako ostane v plošči, ko z njega kaj snamete. Natisnite ga leže, tako kot se vstavi; podpor ne potrebuje. Potisnite ga v režo z noskom navzdol, da klikne: tanka vzmet zgoraj potisne zatič navzdol in nosek zdrsne za ploščo. Snamete ga tako, da ga močno dvignete proti vzmeti in izvlečete. {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}} in {{ui:prop.skadisTip}} določajo roko. Za {{ui:prop.skadisBoard}} izmerite svojo ploščo, {{ui:prop.skadisClearance}} pa zmanjšajte, če se zatič maje, in povečajte, če gre težko noter.
 
 ## Plošča VESA
 
@@ -424,6 +436,8 @@ Ohišje za elektroniko potrebuje odprtino za kabel. {{ui:shape.port}} je prav to
 Za modelarske akumulatorje in motorje ima seznam {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}} in {{ui:port.mpx}}, ležeče in vsenaokrog približno 0,25 mm večje od vtiča, da vtič gre skozi - mere iz risb podjetij Amass in Multiplex. {{ui:port.dsub9}} je izrez v plošči za vtič serijskih vrat (RS-232 ali RS-485), s poševnimi stranicami kot vtič. Njegovi dve luknji za vijaka (3,18 mm) pridete zraven, 24,99 mm narazen na polovici višine odprtine: odprtina in luknji sta ena skupina, se premikata in vrtita skupaj, in združene s steno se izrežejo vse tri.
 
 Za Anderson Powerpole (PP15, PP30 in PP45) ima seznam {{ui:port.powerpole1}} do {{ui:port.powerpole4}}: ohišja, nataknjena drugo ob drugo, 7,9 mm na pol, s prostorom za njihove lastovičje repe in vsenaokrog približno 0,25 mm zračnosti - mere iz Andersonove risbe.
+
+Za zvok in sprednjo ploščo ohišja ima seznam {{ui:port.audioJack35}} in {{ui:port.rca}}: okrogli luknji 6,0 in 9,93 mm za panelne priključke, ki se privijejo (navoj M6 in 3/8-32, po risbah Same Sky in Switchcraft). {{ui:port.toslink}} meri 10 × 8,7 mm za nos modula Toslink na tiskanini za steno (Toshiba TORX147), z luknjo 3,2 mm za njegov samorezni vijak M3 10 mm nad sredino, združeno z njim kot luknje D-Sub. {{ui:port.button12}} do {{ui:port.button22}} so okrogle luknje, ki jih proizvajalci navajajo za panelne tipke: 12,2, 16,2, 19,2 in 22,3 mm.
 
 Pride kot izrezna oblika in gleda naprej. Nastavi {{ui:prop.portDepth}} nekoliko večjo od debeline stene, jo premakni tja, kjer je priključek na plošči, in jo združi z ohišjem. Za stransko steno jo zavrti za 90° okoli navpične osi.
 

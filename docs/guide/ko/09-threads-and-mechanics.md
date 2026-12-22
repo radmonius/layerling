@@ -139,6 +139,8 @@ G 규격은 물, 가스, 유압 및 공압 피팅에 쓰이는 ISO 228-1 평행 
 
 {{ui:bentTube.profileRectangle}} 단면은 납작한 슬롯입니다: {{ui:prop.height}}와 {{ui:prop.width}}를 따로 정합니다. 시작에서 너비는 가로로, 첫 굽힘 쪽에 놓입니다. 안쪽은 원형, 사각형, 육각형, 팔각형 또는 속이 찬 형태가 될 수 있습니다.
 
+{{ui:bentTube.profileUChannel}} 프로파일은 LED 스트립, LED 호스 또는 케이블용 열린 채널입니다(Discussion #2929). {{ui:prop.height}}와 {{ui:prop.width}}는 바깥 치수이고 {{ui:prop.bentTubeWall}}는 바닥과 옆면이며, 각 옆면의 바깥쪽을 따라 45° 돌기가 이어집니다. {{ui:prop.uChannelLid}}를 켜면 채널 앞에 인쇄할 때처럼 뒤집힌 덮개가 놓입니다. 판의 양쪽에 치마가 내려오고, 그 45° 고리가 프린터의 유격을 두고 돌기 아래에 끼워집니다. 덮개는 모든 굽힘과 변경에서 채널을 따라가며, 둘 다 서포트 없이 눕혀서 인쇄됩니다. 모든 프로파일에서 치수 아래 줄이 안쪽에 남는 크기를 알려 줍니다.
+
 ## 로프트
 
 {{ui:shape.loft}} 도형은 Fusion의 로프트처럼 아래쪽 윤곽선과 위쪽 윤곽선을 부드럽게 이어 줍니다. 예를 들어 지름이 다른 호스 어댑터, 사각 팬을 원형 덕트에 연결하는 변환관, 위로 갈수록 둥글어지는 받침대 등을 만들 수 있습니다. 양쪽 끝마다 {{ui:prop.loftBottomOutline}} 및 {{ui:prop.loftTopOutline}}에서 {{ui:loft.round}}, {{ui:prop.loftBottomCorner}} 반지름을 가진 {{ui:loft.rectangle}} 또는 변의 수를 정하는 {{ui:loft.polygon}}을 선택하고, 각 끝의 너비와 길이 및 전체 높이를 설정합니다. {{ui:prop.loftOffsetX}} 값과 {{ui:prop.loftOffsetZ}} 값은 위쪽 끝을 옆으로 밀어 비스듬한 전환 형상을 만들며, 아래쪽 끝은 제자리에 고정됩니다.
@@ -264,6 +266,8 @@ SVG 파일에서는 닫힌 윤곽선 하나하나가 공구가 됩니다. {{ui:t
 
 설정 아래 줄에 완성 크기가 표시됩니다. {{ui:toolInsert.ok}} 버튼을 누르면 트레이와 구멍으로 이루어진 그룹이 빌드 플레이트 중앙에 놓입니다. 그룹을 열면 포켓 하나만 더 깊게 하거나, 손가락 홈을 옮기거나, 트레이를 바꿀 수 있습니다. 큰 트레이를 출력하기 전에 화면에서 치수 하나를 실제 공구와 비교해 보세요.
 
+{{ui:toolInsert.base.gridfinity}}에서는 {{ui:toolInsert.magnets}}로 발 아래에 6 × 2 mm 자석용 일반 구멍이 생겨, 자석이 있는 베이스플레이트에 고정됩니다. 완성된 트레이를 바꾸려면 선택한 뒤 속성 패널에서 {{ui:toolInsert.edit}}을 클릭하세요. 만들 때의 설정과 포켓으로 창이 다시 열리고, {{ui:toolInsert.update}}가 그 자리에서 다시 만듭니다. 편집기가 열려 있는 동안에는 사진이 남아 있어 모든 것을 바꿀 수 있습니다. 다시 연 프로젝트에는 포켓만 저장되어 있으므로, 사진을 다시 선택할 때까지 {{ui:toolInsert.clearance}}와 {{ui:toolInsert.smoothing}}은 그대로입니다.
+
 ## Wall-System
 
 IKEA Skådis 타공판에 맞습니다. 5 × 15 mm 슬롯이 40 mm 간격으로 배열되고 판 두께는 약 5 mm입니다. IKEA와 관련이 없습니다.
@@ -278,6 +282,8 @@ IKEA Skådis 타공판에 맞습니다. 5 × 15 mm 슬롯이 40 mm 간격으로 
 
 {{ui:prop.skadisHookStyle}}은 같은 고리에 판 앞쪽 전용 홀더를 더합니다. {{ui:skadis.styleStandard}}은 지금까지와 같은 판만, {{ui:skadis.styleJ}}는 위로 휘는 팔(헤드폰이나 케이블용 {{ui:prop.skadisOpening}} 포함), {{ui:skadis.styleDouble}}는 끝이 올라간 곧은 팔 두 개, {{ui:skadis.styleFork}}는 펜치나 드라이버용 {{ui:prop.skadisForkGap}}을 둔 두 갈래, {{ui:skadis.styleShelf}}은 앞 가장자리가 올라간 작은 선반, {{ui:skadis.stylePins}}는 열쇠용 손잡이 달린 핀 한 줄입니다. {{ui:prop.skadisArm}}(깊이에 포함되며 판 두께는 그대로), {{ui:prop.skadisArmThickness}}, {{ui:prop.skadisTip}}으로 판의 너비와 높이 안에서 부피 큰 물건에 맞출 수 있습니다.
 
+{{ui:prop.skadisSnapLock}}: 걸어 둔 물건을 들어내도 고리가 보드에서 빠지지 않게 하며, 켜기 전에는 꺼져 있습니다. 판 뒷면에서 맨 윗줄 고리마다 그 위에 탄력 있는 혀가 잘려 나오고, 고리가 제자리로 내려오면 혀의 돌기가 슬롯 위쪽 끝에 딸깍 끼워집니다. 고리를 뺄 때는 몸 쪽으로 당기면서 세게 들어 올리세요. 이때 판이 슬롯 전체를 덮으므로 고리는 판에서 9 mm 더 아래에 있고, 판은 너비 11 mm, 높이 26 mm, 두께 4 mm 이상입니다. 이런 고리는 걸려 있는 모습 그대로 세워서, 서포트는 고리 아래에만 두고 출력하세요. 앞면을 바닥에 대고 눕히면 혀가 공중에 출력됩니다. 딸깍 끼워지는 낱개 걸이가 필요하면 {{ui:shape.skadisSnapPeg}}: 이 부품을 쓰세요.
+
 컵, 선반, 상자 등 걸고 싶은 물건을 판 앞면에 붙이고 두 개체를 하나로 그룹화하세요. 타공판에 걸 때는 고리를 슬롯에 곧장 밀어 넣은 뒤 아래로 내리면 고정되고, 들어 올리면 빠집니다. 출력할 때는 고리가 위를 향하도록 판 앞면을 바닥에 눕히고, 판 뒤로 내려가는 고리 걸림 턱 부분에 서포트를 설정하세요.
 
 ### 수납함, 컵, 타공판
@@ -291,6 +297,8 @@ IKEA Skådis 타공판에 맞습니다. 5 × 15 mm 슬롯이 40 mm 간격으로 
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}}, {{ui:prop.skadisNotchRight}}는 수납함이나 컵에 손잡이 홈을 냅니다(켜지 않으면 꺼져 있음). 가장자리에서 아래로 내려가는 바닥이 둥근 U자로, 벽 가운데에 있어 종이나 작은 부품을 꺼내기 쉽습니다. {{ui:prop.skadisNotchWidth}}(20 mm)와 {{ui:prop.skadisNotchDepth}}(15 mm)는 모두에 적용되며 벽 안과 바닥 위에 머뭅니다. 라벨 홀더가 있는 수납함은 앞쪽 홈이 없고, 그 자리에 주머니가 있습니다.
 
 {{ui:prop.skadisHookEveryRow}}: 뒷면의 모든 줄에 단순한 핀 대신 립이 있는 고리가 달려, 크지만 가벼운 상자나 컵도 모든 줄에서 고정되고 아래쪽이 들뜨지 않습니다. 걸 때 모든 립이 함께 보드 뒤로 들어갑니다.
+
+{{ui:prop.skadisHookMarks}}로 뒷면의 어느 슬롯에 고리, 핀, 또는 아무것도 두지 않을지 직접 고를 수 있습니다. 고리판에서도 상자와 컵에서도 같습니다. 켜면 앞에서 본 모든 자리가 격자로 나오고, 맨 윗줄이 위에 있으며, 부품이 갖고 있던 대로 채워져 있습니다. 클릭할 때마다 고리는 핀으로, 핀은 없음으로, 없음은 다시 고리로 바뀝니다. 고리는 보드 뒤에 립이 있어 부품을 지탱하고, 핀은 슬롯에 걸쳐 부품이 기울지 않게 할 뿐입니다. 그러면 너비 아래 줄이 고리, 핀, 빈 자리를 세고, 고리가 하나도 없으면 패널이 알려 줍니다. 부품을 크게 늘리면 새 자리에는 부품이 스스로 둘 것이 들어가고, 끄면 다시 모두 스스로 배치합니다.
 
 {{ui:prop.skadisDividersAcross}}와 {{ui:prop.skadisDividersAlong}}는 {{ui:editor.tool.hollow}}로 속을 비운 상자처럼 상자를 칸으로 나눕니다. 바닥에 방향마다 최대 30개의 벽이 고르게 서며, 가로 칸막이는 뒤에서 앞으로, 세로 칸막이는 옆에서 옆으로 지납니다. 둥근 앞 모서리와 라벨 홀더 주머니를 따라가며, 아래 줄에 칸 수와 크기가 표시됩니다. {{ui:prop.skadisDividerThickness}}는 바꾸지 않으면 1.2 mm이고, {{ui:prop.skadisDividerHeight}}는 낮추지 않으면 테두리까지 올라갑니다. {{ui:prop.skadisDividerInsert}}를 켜면 칸막이가 얇은 바닥과 벽을 가진, 안쪽보다 둘레가 0.25 mm 작은 별도의 꺼낼 수 있는 트레이가 됩니다. 상자 안에 놓이며 {{ui:inspector.separateParts}}로 인쇄용으로 배치됩니다. 손잡이 홈은 트레이 벽도 지나갑니다.
 
@@ -329,6 +337,10 @@ IKEA Skådis 타공판에 맞습니다. 5 × 15 mm 슬롯이 40 mm 간격으로 
 {{ui:shape.skadisTClip}}과 {{ui:shape.skadisTClipSeat}}은 고리 없이 부품을 타공판에 고정합니다. 부품은 서포트 없이 출력되고 4분의 1 바퀴 돌려 뺄 수 있습니다. Line Arc Line의 Skådis T-Clip System(CC BY 4.0)과 tchoupshop의 플러시 클립(CC BY-SA 4.0)을 공개 파일의 치수대로 따르므로, 거기서 출력한 클립과 받침도 맞습니다. 부품을 걸 위치에 원기둥을 구멍으로 써서 28.28 mm 둥근 구멍을 뚫고, 받침을 바닥에 놓으세요. 뒷면은 보드 쪽, 홈은 보드 구멍 위에 세로로 둡니다. 먼저 부품과 구멍을 그룹으로 묶고, 그다음에 받침과 묶으세요. 그렇지 않으면 구멍이 받침까지 깎아냅니다. 클립은 눕혀서 출력하고, 세워서 받침을 지나 보드 구멍에 끼운 뒤 4분의 1 돌리세요. 발은 보드 뒤에 가로로 걸리고 머리가 받침을 조입니다. {{ui:prop.skadisOpenGridType}}에서 {{ui:skadis.tClipStandard}}에는 손으로 돌리는 손잡이가 있고, {{ui:skadis.tClipFlush}}는 받침 안에서 끝나 구멍 밖으로 나오지 않습니다. {{ui:prop.skadisBoard}}가 클립 길이를 정합니다. 도장하지 않은 IKEA 보드는 5 mm, 도장한 보드는 약 5.4 mm입니다.
 
 시트 속성의 {{ui:prop.tClipSeatHole}}를 쓰면 더 쉽습니다. {{ui:prop.tClipSeatWall}}를 그 위치의 부품 두께로 맞추고, 시트 뒷면을 부품 뒷면과 맞춰 놓은 뒤 둘을 한 번 그룹화하세요. 시트가 둥근 구멍을 부품에 스스로 뚫으므로 먼저 구멍을 만들 필요가 없습니다.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}}: 물건을 거는 낱개 걸이입니다. 슬롯에 딸깍 끼워지므로 걸어 둔 물건을 들어내도 보드에서 빠지지 않습니다. 삽입된 그대로 눕혀서 출력하세요. 서포트는 필요 없습니다. 돌기를 아래로 하여 딸깍 소리가 날 때까지 슬롯에 밀어 넣으세요. 위쪽의 얇은 스프링이 걸이를 아래로 누르고 돌기가 보드 뒤로 내려갑니다. 뺄 때는 스프링을 거슬러 세게 들어 올려 당기세요. 팔은 {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}}, {{ui:prop.skadisTip}}로 정합니다. {{ui:prop.skadisBoard}}에는 보드를 잰 값을 넣고, {{ui:prop.skadisClearance}}: 걸이가 흔들리면 작게, 밀어 넣기 어려우면 크게 하세요.
 
 ## VESA 플레이트
 
@@ -425,6 +437,8 @@ PETG로 출력하세요. PLA에서는 분해할 때 링크의 판이 부러집�
 모형용 배터리와 모터 커넥터를 위해 목록에는 {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}}, {{ui:port.mpx}}도 포함되어 있으며, 누운 자세로 플러그보다 사방 약 0.25 mm 넓게 설정되어 플러그가 통과할 수 있습니다(치수는 Amass 및 Multiplex 도면 기준). {{ui:port.dsub9}} 프리셋은 시리얼 포트(RS-232 또는 RS-485) 플러그용 패널 컷아웃으로 양 옆면이 플러그처럼 기울어져 있습니다. 개구부 중간 높이에 24.99 mm 간격으로 지름 3.18 mm 나사 구멍 2개가 함께 따라옵니다. 개구부와 두 나사 구멍이 하나의 그룹으로 묶여 있어 함께 이동하고 회전하며, 벽과 그룹화하면 세 구멍이 한 번에 뚫립니다.
 
 Anderson Powerpole(PP15, PP30, PP45) 커넥터를 위해 목록에는 극 수에 따른 {{ui:port.powerpole1}}부터 {{ui:port.powerpole4}}까지 제공됩니다. 하우징을 나란히 쌓은 규격으로 극당 7.9 mm에 도브테일 혀 여유분과 사방 약 0.25 mm를 더한 치수입니다(Anderson 도면 기준).
+
+오디오와 케이스 앞판용으로 목록에는 {{ui:port.audioJack35}}와 {{ui:port.rca}}가 있습니다. 나사로 고정하는 패널 잭을 위한 6.0 mm와 9.93 mm 원형 구멍입니다(M6 및 3/8-32 나사, Same Sky와 Switchcraft 도면 기준). {{ui:port.toslink}}는 벽 뒤 기판에 있는 Toslink 모듈의 앞부분을 위한 10 × 8.7 mm(Toshiba TORX147)이며, 가운데에서 10 mm 위에 M3 태핑 나사용 3.2 mm 구멍이 있고 D-Sub의 구멍처럼 함께 그룹이 됩니다. {{ui:port.button12}}부터 {{ui:port.button22}}까지는 제조사가 패널 푸시 버튼에 제시하는 원형 구멍으로 12.2, 16.2, 19.2, 22.3 mm입니다.
 
 포트 개구부는 앞을 바라보는 구멍으로 생성됩니다. {{ui:prop.portDepth}} 값을 케이스 벽 두께보다 조금 길게 설정하고, 보드 위의 단자 위치에 맞춘 뒤 상자와 그룹화하세요. 옆면 벽을 뚫으려면 수직축 기준으로 90° 회전하면 됩니다.
 
