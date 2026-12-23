@@ -1,18 +1,19 @@
+import { stepPageScope } from "@/lib/stepPageScope";
 import type { WorkplaneShape } from "@/types/layerling";
 import { importedShapeFromTriangleSoup } from "@/lib/stlImport";
 import { loadBrepWithOcct, occtKernel } from "@/lib/brepKernel";
 
 export async function importedShapeFromStep(fileName: string, buffer: ArrayBuffer): Promise<WorkplaneShape> {
-  const brep = await loadBrepWithOcct();
-  // The read model, its turned and its moved copy - three whole B-reps of the file - go once the file is read: brepjs
-  // lets its shapes go only when the garbage collector finds them, which the kernel's own memory does not prompt
-  // (Antigravity round 24; the export does the same, lib/stepExport.ts). Only in a worker, which runs one job after
-  // another: on the page, the awaits below let other work make kernel shapes in between, and those would go too.
-  const occt = typeof window === "undefined" ? occtKernel() : null;
-  const mark = occt?.checkpoint();
+  const module = await loadBrepWithOcct();
+  const occt = occtKernel();
+  // Workers serialize jobs. On the page a checkpoint could sweep another job's shapes across an await.
+  const page = typeof window !== "undefined" ? stepPageScope(module) : null;
+  const brep = page?.brep ?? module;
+  const mark = page ? undefined : occt?.checkpoint();
   try {
     return await readStep(brep, fileName, buffer);
   } finally {
+    if (page && occt && occtKernel() === occt) page.release();
     if (occt && mark !== undefined && occtKernel() === occt) {
       try {
         occt.releaseSince(mark);

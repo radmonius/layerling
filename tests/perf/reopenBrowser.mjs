@@ -8,8 +8,9 @@ import { once } from "node:events";
 
 const dir = process.argv[2];
 const stepWorker = process.argv[3] === "--step-worker";
-const kernels = stepWorker || process.argv[3] === "--kernels";
-const page = stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
+const stepPage = process.argv[3] === "--step-page";
+const kernels = stepPage || stepWorker || process.argv[3] === "--kernels";
+const page = stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
 const probe = kernels ? (await import("./kernelProbe.mjs")).kernelProbe : null;
 let phasePeak = 0, lastRss = 0;
 const profile = mkdtempSync(join(tmpdir(), "layerling-reopen-"));

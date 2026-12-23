@@ -1,3 +1,4 @@
+import { stepPageScope } from "@/lib/stepPageScope";
 import { flaredHalfExtents } from "@/lib/flaredShapeGeometry";
 import type { OcctKernel, ShapeHandle } from "occt-wasm";
 import type { WorkplaneShape } from "@/types/layerling";
@@ -1667,15 +1668,12 @@ export function encodeStepNonAsciiStrings(step: string): string {
 }
 
 export async function exportShapesToStep(shapes: WorkplaneShape[]): Promise<StepExportResult> {
-  const brep = await loadBrepWithOcct();
-  // Everything the export makes in the kernel - the bodies, the holes, the cuts and joins, the turned copies - goes
-  // when the file is written. brepjs lets its shapes go only when the page's garbage collector finds them, which the
-  // kernel's own memory does not prompt, so a few large exports in a row kept every body of each in the kernel
-  // (Antigravity). The kernel's ids only count up, so a shape brepjs lets go of later finds its slot already empty.
-  // Only in a worker, which runs one job after another: on the page, the awaits below let other work make kernel
-  // shapes in between, and those would go too.
-  const occt = typeof window === "undefined" ? occtKernel() : null;
-  const mark = occt?.checkpoint();
+  const module = await loadBrepWithOcct();
+  const occt = occtKernel();
+  // Workers serialize jobs. On the page a checkpoint could sweep another job's shapes across an await.
+  const page = typeof window !== "undefined" ? stepPageScope(module) : null;
+  const brep = page?.brep ?? module;
+  const mark = page ? undefined : occt?.checkpoint();
   let step: string;
   let exportedCount: number;
   const skipped: SkippedShape[] = [];
@@ -1720,19 +1718,16 @@ export async function exportShapesToStep(shapes: WorkplaneShape[]): Promise<Step
     throwIfKernelBroken(error);
     throw error;
   } finally {
-    if (occt && mark !== undefined && occtKernel() === occt) {
-      releaseKernelSince(occt, mark);
-    } else {
-      const kernelNow = occtKernel();
-      if (kernelNow) {
-        for (const cached of importedStepCache.values()) {
-          if (cached) deleteSolid(cached);
-        }
+    if (occt && occtKernel() === occt) {
+      if (mark !== undefined) releaseKernelSince(occt, mark);
+      else {
+        // The imported STEP cache borrows wrappers from this scope until writing finishes.
+        page?.release();
         const handles: ShapeHandle[] = [];
         for (const cached of energyChainCache.values()) {
           if (!("skip" in cached)) handles.push(cached.handle);
         }
-        if (handles.length) releaseKernelHandles(kernelNow, handles);
+        if (handles.length) releaseKernelHandles(occt, handles);
       }
     }
   }
