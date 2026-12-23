@@ -7,20 +7,26 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 
 const dir = process.argv[2];
+const stepWorker = process.argv[3] === "--step-worker";
+const kernels = stepWorker || process.argv[3] === "--kernels";
+const page = stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
+const probe = kernels ? (await import("./kernelProbe.mjs")).kernelProbe : null;
+let phasePeak = 0, lastRss = 0;
 const profile = mkdtempSync(join(tmpdir(), "layerling-reopen-"));
 let finish, fail, measuring = false, rss = 0;
 const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
 const server = await createServer({
-  configFile: false, publicDir: false, logLevel: "error", define: { "process.env": "{}" },
+  configFile: false, publicDir: kernels ? "apps/web/public" : false, logLevel: "error", define: { "process.env": "{}" },
   resolve: { alias: { "@": resolve("apps/web/src") } },
   server: { host: "127.0.0.1", port: 0, hmr: false },
-  optimizeDeps: { entries: ["tests/perf/reopenPage.ts"] },
+  optimizeDeps: { entries: [`tests/perf/${page}.ts`] },
   plugins: [{
     name: "reopen-measurement",
     enforce: "pre",
     transform(code, id) {
       // Emulate Next.js build ID substitution for both the page and the decompression worker.
       if (id.endsWith("/lib/buildStamp.ts")) return code.replace("process.env.NEXT_PUBLIC_BUILD_ID", JSON.stringify("benchmark"));
+      if (probe) return probe(code, id, stepWorker);
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
         ["expanded", 'raw = parseJsonBytes(files["project.json"]);'],
@@ -36,10 +42,24 @@ const server = await createServer({
     },
     configureServer(s) {
       s.middlewares.use((req, res, next) => {
+        // The staged Manifold glue keeps its current view private. Expose only in this test server.
+        if (kernels && req.url?.split("?")[0] === "/manifold.js") {
+          const glue = readFileSync("apps/web/public/manifold.js", "utf8");
+          const anchor = "HEAPU8=new Uint8Array(b)";
+          if (!glue.includes(anchor)) throw Error("Missing Manifold heap view");
+          res.setHeader("Content-Type", "text/javascript");
+          res.end(glue.replace(anchor, "Module.HEAPU8=" + anchor));
+          return;
+        }
+        if (kernels && req.url?.startsWith("/occt/")) req.url = req.url.split("?")[0];
         if (req.url === "/") {
           res.setHeader("Content-Type", "text/html");
-          res.end(`<script type="module">import("/tests/perf/reopenPage.ts").then(m => m.measure())
+          res.end(`<script type="module">import("/tests/perf/${page}.ts").then(m => m.measure())
             .catch(e => ({error:String(e)+" "+e.stack})).then(data => fetch("/result",{method:"POST",body:JSON.stringify(data)}))</script>`);
+        } else if (kernels && req.url === "/memory") {
+          measuring = true;
+          res.end(JSON.stringify({ phasePeak, lastRss }));
+          phasePeak = lastRss;
         } else if (req.url === "/expected.json" || req.url === "/fixture.lyl") {
           res.end(readFileSync(join(dir, req.url.slice(1))));
           if (req.url === "/fixture.lyl") measuring = true;
@@ -70,7 +90,9 @@ const timer = setInterval(() => {
   const rows = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" }).trim().split("\n")
     .map(line => line.trim().split(/\s+/).map(Number));
   const sum = pid => rows.filter(row => row[1] === pid).reduce((total, [child,, kb]) => total + kb + sum(child), 0);
-  rss = Math.max(rss, (sum(browser.pid) + (rows.find(row => row[0] === browser.pid)?.[2] ?? 0)) * 1024);
+  lastRss = (sum(browser.pid) + (rows.find(row => row[0] === browser.pid)?.[2] ?? 0)) * 1024;
+  phasePeak = Math.max(phasePeak, lastRss);
+  rss = Math.max(rss, lastRss);
 }, 50);
 try {
   const result = JSON.parse(await done);
