@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { Brep } from "@/lib/brepKernel";
-import { stepPageScope } from "@/lib/stepPageScope";
+import { stepHandleScope } from "@/lib/stepHandleScope";
 
 it("tracks only owned results on a frozen module, even with aliases and cleanup exceptions", async () => {
   const borrowed = { delete: vi.fn() };
@@ -15,7 +15,7 @@ it("tracks only owned results on a frozen module, even with aliases and cleanup 
     getSolids: () => [owned, released],
     getKernel: () => borrowed,
   }) as unknown as Brep;
-  const scope = stepPageScope(module);
+  const scope = stepHandleScope(module);
   const input = borrowed as unknown as ReturnType<Brep["box"]>;
   scope.brep.box(1, 1, 1);
   scope.brep.translate(input, [0, 0, 0]);

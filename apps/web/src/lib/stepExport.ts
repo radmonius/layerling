@@ -1,4 +1,4 @@
-import { stepPageScope } from "@/lib/stepPageScope";
+import { stepHandleScope } from "@/lib/stepHandleScope";
 import { flaredHalfExtents } from "@/lib/flaredShapeGeometry";
 import type { OcctKernel, ShapeHandle } from "occt-wasm";
 import type { WorkplaneShape } from "@/types/layerling";
@@ -1671,9 +1671,9 @@ export async function exportShapesToStep(shapes: WorkplaneShape[]): Promise<Step
   const module = await loadBrepWithOcct();
   const occt = occtKernel();
   // Workers serialize jobs. On the page a checkpoint could sweep another job's shapes across an await.
-  const page = typeof window !== "undefined" ? stepPageScope(module) : null;
-  const brep = page?.brep ?? module;
-  const mark = page ? undefined : occt?.checkpoint();
+  const mark = typeof window === "undefined" ? occt?.checkpoint() : undefined;
+  // A checkpoint frees native slots but cannot unregister brepjs wrappers.
+  const { brep, release } = stepHandleScope(module);
   let step: string;
   let exportedCount: number;
   const skipped: SkippedShape[] = [];
@@ -1719,10 +1719,10 @@ export async function exportShapesToStep(shapes: WorkplaneShape[]): Promise<Step
     throw error;
   } finally {
     if (occt && occtKernel() === occt) {
+      release();
       if (mark !== undefined) releaseKernelSince(occt, mark);
       else {
         // The imported STEP cache borrows wrappers from this scope until writing finishes.
-        page?.release();
         const handles: ShapeHandle[] = [];
         for (const cached of energyChainCache.values()) {
           if (!("skip" in cached)) handles.push(cached.handle);

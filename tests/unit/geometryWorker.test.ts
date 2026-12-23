@@ -862,3 +862,36 @@ it("retires the idle worker's last kernel sample exactly once", async () => {
     diagnostics.reset();
   }
 });
+
+it("isolates a cancelled STEP request, recovers both remaining waiters and ignores stale replies", async () => {
+  const jobs = await load();
+  const controller = new AbortController();
+  let delivered = false;
+  void jobs.exportShapesToStepOffThread([], controller.signal).then(() => { delivered = true; });
+  const second = jobs.exportShapesToStepOffThread([]);
+  const third = jobs.exportShapesToStepOffThread([]);
+  const worker = FakeWorker.instances[0];
+  worker.hello();
+  await flush();
+  expect(jobs.geometryWorkerMetrics().workerPending).toBe(3);
+  controller.abort();
+  expect(jobs.geometryWorkerMetrics().workerPending).toBe(2);
+  expect(jobs.releaseIdleGeometryWorker()).toBe(false);
+  expect(worker.terminated).toBe(false);
+  worker.answer(worker.posted[0].requestId, { text: "cancelled" });
+  worker.crash();
+  expect(await (await second).blob.text()).toBe("step");
+  expect(await (await third).blob.text()).toBe("step");
+  expect(page.stepExports).toBe(2);
+  const next = jobs.exportShapesToStepOffThread([]);
+  const replacement = FakeWorker.instances[1];
+  replacement.hello();
+  await flush();
+  const id = replacement.posted[0].requestId;
+  worker.answer(id, { text: "stale" });
+  replacement.answer(id, { text: "new", exportedCount: 1, skipped: [] });
+  expect(await (await next).blob.text()).toBe("new");
+  expect(delivered).toBe(false);
+  expect(jobs.geometryWorkerMetrics().workerPending).toBe(0);
+  expect(jobs.releaseIdleGeometryWorker()).toBe(true);
+});

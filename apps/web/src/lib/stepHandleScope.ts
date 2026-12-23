@@ -11,8 +11,8 @@ const factories = new Set<keyof Brep>([
 
 type Handle = { delete(): void; disposed?: boolean };
 
-/** A separate view per page operation, including across awaits. The module itself can be frozen. */
-export function stepPageScope(module: Brep) {
+/** A separate view per STEP operation, including across awaits. The module itself can be frozen. */
+export function stepHandleScope(module: Brep) {
   const owned = new Set<Handle>();
   const brep = new Proxy({} as Brep, {
     get(_, key: keyof Brep) {
