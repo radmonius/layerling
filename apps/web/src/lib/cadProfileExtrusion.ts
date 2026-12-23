@@ -67,6 +67,7 @@ import { flatSpringProfileLoops } from "@/lib/flatSpringGeometry";
 import { gridfinityHasPieces, gridfinityLabelText, gridfinityPlan } from "@/lib/gridfinityGeometry";
 import { gridfinityLabelGlyphs } from "@/lib/gridfinityLabelText";
 import { keyholeMeasures } from "@/lib/keyholeShape";
+import { arrowOutline } from "@/lib/arrowShape";
 import { knurlCorners, knurlSettings, roundKnurlWave } from "@/lib/knurlGeometry";
 import { bearingMeasures, bearingRingProfiles } from "@/lib/bearingGeometry";
 import { pulleyArcPoint, pulleyMeasures, pulleyRevolutionProfile, pulleyToothArcs } from "@/lib/pulleyGeometry";
@@ -85,7 +86,7 @@ type Point = { x: number; z: number };
 type Arc = { cx: number; cz: number; rx: number; rz: number; start: number; end: number };
 type Corner = { start: Point; end: Point; arc?: Arc };
 
-export const CAD_PROFILE_SHAPE_KINDS = new Set<WorkplaneShape["kind"]>(["polygon", "star", "heart", "crescent", "sector", "slot", "honeycomb", "windowFrame", "vesaPlate", "gear", "pulley", "bearing", "knurl", "dovetail", "teardrop", "keyhole", "port", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "ellipse", "cylinder", "tube", "ring", "halfSphere", "paraboloid", "curvedCone", "head", "sphere", "cone", "pyramid", "trapezohedron", "wedge", "roof", "cove", "roundRoof", "roundedBox", "text", "bentTube", "loft", "spring", "vase"]);
+export const CAD_PROFILE_SHAPE_KINDS = new Set<WorkplaneShape["kind"]>(["polygon", "star", "heart", "crescent", "sector", "slot", "honeycomb", "windowFrame", "vesaPlate", "gear", "pulley", "bearing", "knurl", "dovetail", "teardrop", "keyhole", "arrow", "port", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "ellipse", "cylinder", "tube", "ring", "halfSphere", "paraboloid", "curvedCone", "head", "sphere", "cone", "pyramid", "trapezohedron", "wedge", "roof", "cove", "roundRoof", "roundedBox", "text", "bentTube", "loft", "spring", "vase"]);
 
 function shortestAngleDelta(from: number, to: number) {
   let delta = to - from;
@@ -890,7 +891,7 @@ function trapezohedronProfile(shape: WorkplaneShape, width: number, depth: numbe
 function headLoftProfile(shape: WorkplaneShape, width: number, depth: number): CadModifierProfilePart | null {
   if (!drawnRound(shape.sides, ROUND_FROM_SIDES, Math.floor(roundSideCount(shape.sides, width, depth)), width, depth)) return null;
   const stretch = depth / width;
-  const through = headLoftStations(width, shape.height, shape.headCrown, shape.headJaw, shape.headNeck, shape.headTop)
+  const through = headLoftStations(width, shape.height, shape.headCrown, shape.headJaw, shape.headNeck, shape.headTop, shape.headNeckStraight)
     .map((station) => ({ y: station.y, loops: [ellipseLoop(station.r, station.r * stretch)] }));
   const part: CadModifierProfilePart = {
     kind: "loft", loops: through[0].loops, topLoops: through[through.length - 1].loops, height: shape.height, through, transform: profileTransformForShape(shape),
@@ -1126,7 +1127,8 @@ function bentTubeSweep(shape: WorkplaneShape, width: number, depth: number, desi
     ? ellipseLoop(radius, radius)
     : polygonLoop(bentTubeProfilePoints(kind, radius, settings.quality).map(([a, b]) => ({ x: b, z: a }))));
   // The rectangle is not regular: its corners as the display draws them.
-  const loops = [settings.profile === "rectangle"
+  // The rectangle is not regular, and the U channel and its lid are outlines of their own: their corners as the display draws them.
+  const loops = [settings.profile === "rectangle" || settings.profile === "uChannel"
     ? polygonLoop(bentTubeOuterProfilePoints(settings).map(([a, b]) => ({ x: b, z: a })))
     : section(settings.profile, radii.outer)];
   if (settings.innerProfile !== "none" && radii.inner !== null) loops.push(section(settings.innerProfile, radii.inner));
@@ -1300,6 +1302,11 @@ export function cadProfileForShapeKind(shape: WorkplaneShape, designedRound = fa
       return crescentProfile(width, depth, shape);
     case "sector":
       return { loops: sectorProfileLoops(width, depth, shape) };
+    case "arrow":
+      // The same outline as the display mesh, straight lines and true arcs (lib/arrowShape.ts).
+      return { loops: [loopFromCorners(arrowOutline({ ...shape, width, depth }).map((piece): Corner => (piece.kind === "point"
+        ? { start: { x: piece.x, z: piece.z }, end: { x: piece.x, z: piece.z } }
+        : { start: { x: 0, z: 0 }, end: { x: 0, z: 0 }, arc: { cx: piece.cx, cz: piece.cz, rx: piece.rx, rz: piece.rz, start: piece.start, end: piece.end } })))] };
     case "slot":
       return { loops: slotProfileLoops(width, depth, shape.slotEndRatio) };
     case "honeycomb":
@@ -1468,11 +1475,11 @@ export function cadProfileForShapeKind(shape: WorkplaneShape, designedRound = fa
       return { loops: [{ x: 0, z: 0, segments }], frame: { kind: "revolution", height: shape.height, local: upright(depth / width) } };
     }
     case "head": {
-      // The blank head's half-section (headShape.ts): three quadratic Bezier curves from the neck opening over the
+      // The blank head's half-section (headShape.ts): quadratic Bezier curves from the neck opening over the
       // cheeks and the brow to the crown, turned around the axis and stretched to the depth. Drawn with few sides it
       // is faceted and stays on its display mesh.
       if (!drawnRound(shape.sides, ROUND_FROM_SIDES, Math.floor(roundSideCount(shape.sides, width, depth)), width, depth)) return null;
-      const section = headSection(width, shape.height, shape.headCrown, shape.headJaw, shape.headNeck, shape.headTop);
+      const section = headSection(width, shape.height, shape.headCrown, shape.headJaw, shape.headNeck, shape.headTop, shape.headNeckStraight);
       const segments: CadModifierProfileSegment[] = [
         { kind: "line", x: section.neckRadius, z: 0 },
         ...section.curves.map((curve): CadModifierProfileSegment => ({ kind: "bezier", x: curve.to.x, z: curve.to.z, controls: [curve.control] })),

@@ -149,6 +149,7 @@ Ca să-l deblochezi, fă clic pe lăcătul din colțul lui cât timp este select
 
 ::: icon=refine {{ui:sketch.refine}}
 Fă clic pe o porțiune ca să adaugi un punct.
+=> Unealta rămâne selectată, așa că poți adăuga mai multe puncte unul după altul.
 Cu {{ui:sketch.select}}, un dublu clic pe o linie adaugă și el un punct acolo.
 Fă clic pe un punct ca să-l elimini.
 => layerling unește cei doi vecini ai lui, așa că conturul rămâne închis.
@@ -178,6 +179,7 @@ Pune o imagine șablon sub schiță ca s-o copiezi, vezi [O imagine ca șablon](
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} și {{ui:editor.tool.delete}} lucrează cu punctele, liniile și imaginile selectate, ca în editorul 3D; [[Ctrl]]+[[X]] taie.
 => Geometria lipită și cea duplicată ajunge lângă original, la 10 mm distanță, într-un loc liber unde nu atinge nicio linie existentă, așa că nu se unește niciodată cu ce se află deja acolo.
 => Rămâne selectată, așa că o poți trage direct la locul ei.
+=> Ca să pui o copie unde vrei, selectează mai multe părți, ține apăsat [[Alt]] ([[Option]] pe Mac) și trage una dintre liniile lor sau interiorul cadrului. O singură linie selectată se curbează în schimb la această tragere.
 {{ui:sketch.undo}} și {{ui:sketch.redo}} fac un pas înapoi și din nou înainte.
 :::
 
@@ -391,7 +393,7 @@ Copacul de lângă o casă, o siluetă în fața unui fundal aglomerat – acolo
 | [[Shift]] | la desenare: fixează linia în pași de 15°; la tragere: păstrează mișcarea pe o singură axă |
 | [[X]], [[Y]] | la desenare sau tragere: ține linia sau mutarea pe acea axă; aceeași tastă din nou eliberează |
 | rotița mouse-ului | la desenare sau tragere: puțin mai lung sau mai scurt; cu [[Z]] apăsat: zoom |
-| [[Alt]] | la setarea sau tragerea unui punct: doar pe grilă, fără fixare pe colțuri și mijloace; cu {{ui:sketch.select}}: clic pe un punct comută între colț și punct neted, tragerea unui mâner separă mânerele, tragerea unei linii o îndoaie într-o curbă |
+| [[Alt]] | la setarea sau tragerea unui punct: doar pe grilă, fără fixare pe colțuri și mijloace; cu {{ui:sketch.select}}: clic pe un punct comută între colț și punct neted, tragerea unui mâner separă mânerele, tragerea unei linii o îndoaie într-o curbă, tragerea unei selecții din mai multe părți trage o copie |
 | digit, [[<]], [[Tab]], [[Enter]] | la desenare: tastează și setează lungimea și unghiul următoarei linii |
 | [[1]] până la [[5]] | când nu desenezi: alege {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} sau {{ui:sketch.freehand}}; cu {{ui:sketch.select}} și o selecție, [[1]]–[[3]] fac drept/colț, curbă sau neted |
 | [[6]], [[7]], [[8]] | când nu desenezi: comută {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} și {{ui:sketch.bezierSplit}}; [[8]] separă mânerele punctelor netede selectate |

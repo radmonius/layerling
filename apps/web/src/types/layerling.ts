@@ -44,6 +44,7 @@ export type ShapeKind =
   | "finishingWasher"
   | "teardrop"
   | "keyhole"
+  | "arrow"
   | "port"
   | "loft"
   | "vase"
@@ -72,8 +73,14 @@ export type ShapeKind =
 export type PortProfile = "rounded" | "hdmi" | "miniHdmi" | "microHdmi" | "displayPort" | "miniDisplayPort" | "xt60" | "xt30" | "mt60" | "dsub9";
 
 /** Cross-section of a bent tube; the inner one may also be "none" for a solid tube. */
-export type BentTubeProfile = "round" | "square" | "hexagon" | "octagon" | "rectangle";
-export type BentTubeInnerProfile = Exclude<BentTubeProfile, "rectangle"> | "none";
+export type BentTubeProfile = "round" | "square" | "hexagon" | "octagon" | "rectangle" | "uChannel";
+export type BentTubeInnerProfile = Exclude<BentTubeProfile, "rectangle" | "uChannel"> | "none";
+/**
+ * Bent tube with the U channel profile (Discussion #2929): this tube is the snap-on lid of the channel `of`, laid
+ * upside down for printing; it follows that channel's settings. `play` is the gap in mm between the lid's hooks and
+ * the channel's ridges. A lid copied without its channel has no `of`: it stays as it is.
+ */
+export type BentTubeLid = { of?: string; play: number };
 
 /**
  * One link of a bent tube: a straight run of `length`, then a circular bend of
@@ -169,6 +176,20 @@ export type ShapeCustomization = {
   curvedConeTop?: number;
   /** Curved cone: how far the side bends, -1 inward (a trumpet) to 1 outward (a dome). */
   curvedConeBend?: number;
+  /** Arrow (Discussion #2961): straight, or curved round a circle. */
+  arrowStyle?: "straight" | "curved";
+  /** Arrow: the width of the shaft, mm. */
+  arrowShaft?: number;
+  /** Arrow: the length of the head, mm (along the arc when curved). */
+  arrowHead?: number;
+  /** Curved arrow: the width of the head, mm; a straight one's head is as wide as its box. */
+  arrowHeadWidth?: number;
+  /** Curved arrow: how many degrees of the circle it covers, tip to tip. */
+  arrowAngle?: number;
+  /** Arrow: a head at both ends. */
+  arrowDouble?: boolean;
+  /** Curved arrow: runs anticlockwise, seen from above, instead of clockwise. */
+  arrowReverse?: boolean;
   /** Keyhole (Discussion #2788): the width of the slot for the screw's shank, mm. */
   keyholeShank?: number;
   /** Keyhole: the thickness of the lip the screw's head hooks behind, mm. */
@@ -181,6 +202,12 @@ export type ShapeCustomization = {
   headNeck?: number;
   /** Head: a flat top's diameter as a share of the width; 0 is a round dome. */
   headTop?: number;
+  /**
+   * Head (Discussion #2833): the neck rises straight up from the opening before it widens to the jaw, so Neck width is the
+   * narrowest width of the head. Every new head has it; a head saved before keeps its earlier curve, which narrowed
+   * below the jaw past the opening.
+   */
+  headNeckStraight?: boolean;
   /** Screw boss: what goes into its hole - a heat-set insert, a self-tapping screw, or a hole of one's own. */
   screwBossFastener?: "insert" | "selfTapping" | "custom";
   /** Screw boss: the size from its list (M3, #4-40, ST2.9 ...); the hole follows it unless typed in. */
@@ -485,8 +512,9 @@ export type ShapeCustomization = {
   brickScale?: "normal" | "large" | "mini";
   brickPlay?: number;
   brickArm?: number;
-  /** Grade 1 English Braille (ISO 17049, lib/braille.ts): text, dot/cell/line geometry, optional backing plate. */
+  /** Grade 1 & Grade 2 (UEB) English Braille (ISO 17049, lib/braille.ts): text, grade, dot/cell/line geometry, optional backing plate. */
   brailleText?: string;
+  brailleGrade?: "grade1" | "grade2";
   brailleDotDiameter?: number;
   brailleDotHeight?: number;
   brailleDotSpacing?: number;
@@ -740,11 +768,16 @@ export type ShapeCustomization = {
   /** Skådis fork: the room between its two prongs, in mm. */
   skadisForkGap?: number;
   /**
+   * Skådis hook: a snap lock (Discussion #2921), a springy tongue in the plate over every top hook whose catch clicks
+   * into the slot when the hook drops, so that it is not lifted off by accident; off unless true.
+   */
+  skadisSnapLock?: boolean;
+  /**
    * Skådis: which part the shape is (skadisGeometry.ts): the hook plate ("hook", also when unset), a bin open at the top,
    * a round cup, both with the hooks on their back, the pegboard itself, a flat label for the bin's label holder, or
    * the joiners that hold two boards together, behind their seam or over their edge.
    */
-  skadisPart?: "hook" | "bin" | "cup" | "board" | "label" | "rail" | "railPeg" | "openGrid" | "openGridSnap" | "openGridConnector" | "tClip" | "tClipSeat" | "joiner" | "edgeJoiner";
+  skadisPart?: "hook" | "bin" | "cup" | "board" | "label" | "rail" | "railPeg" | "openGrid" | "openGridSnap" | "openGridConnector" | "tClip" | "tClipSeat" | "joiner" | "edgeJoiner" | "snapPeg";
   /** Skådis bin and cup: the wall's thickness in mm. */
   skadisWall?: number;
   /** Skådis bin: a pocket on the front for a slide-in label, open at the top; off unless true. */
@@ -764,6 +797,13 @@ export type ShapeCustomization = {
    * that a big, light part holds at every row; off unless true.
    */
   skadisHookEveryRow?: boolean;
+  /**
+   * Nordic Hook, Box and Cup: the hooks and pegs on the back placed by hand (skadisGeometry.ts skadisHookCells): the rows
+   * from the top down, split by "/", each a letter per column from the left as seen from the front, "H" a hook with its
+   * lip, "P" a plain peg and "-" nothing, so a part can hang by the slots it is meant to. A place the text does not
+   * reach gets what the part would place itself. Unset, the part places them itself.
+   */
+  skadisHookMarks?: string;
   /** Skådis bin and cup: the grip notches' width and how deep they reach down from the rim, in mm (20 and 15). */
   skadisNotchWidth?: number;
   skadisNotchDepth?: number;
@@ -999,6 +1039,8 @@ export type WorkplaneWorkspaceSettings = {
   background: string;
   /** The workplane's surface colour in the light theme. */
   surfaceColor: string;
+  /** How solid the plate is when looked at from below, in percent of its usual opacity; 100 as from above, 0 only the grid (#2962). */
+  surfaceOpacityBelow: number;
   /** Arrows for the X, Y and Z directions at the corner of the plate. */
   showAxes: boolean;
   /** The design's name and the printer with its build volume, written on the plate (#192). */
@@ -1666,6 +1708,20 @@ export type WorkplaneShape = {
   curvedConeTop?: number;
   /** Curved cone: how far the side bends, -1 inward (a trumpet) to 1 outward (a dome). */
   curvedConeBend?: number;
+  /** Arrow (Discussion #2961): straight, or curved round a circle. */
+  arrowStyle?: "straight" | "curved";
+  /** Arrow: the width of the shaft, mm. */
+  arrowShaft?: number;
+  /** Arrow: the length of the head, mm (along the arc when curved). */
+  arrowHead?: number;
+  /** Curved arrow: the width of the head, mm; a straight one's head is as wide as its box. */
+  arrowHeadWidth?: number;
+  /** Curved arrow: how many degrees of the circle it covers, tip to tip. */
+  arrowAngle?: number;
+  /** Arrow: a head at both ends. */
+  arrowDouble?: boolean;
+  /** Curved arrow: runs anticlockwise, seen from above, instead of clockwise. */
+  arrowReverse?: boolean;
   /** Keyhole (Discussion #2788): the width of the slot for the screw's shank, mm. */
   keyholeShank?: number;
   /** Keyhole: the thickness of the lip the screw's head hooks behind, mm. */
@@ -1678,6 +1734,12 @@ export type WorkplaneShape = {
   headNeck?: number;
   /** Head: a flat top's diameter as a share of the width; 0 is a round dome. */
   headTop?: number;
+  /**
+   * Head (Discussion #2833): the neck rises straight up from the opening before it widens to the jaw, so Neck width is the
+   * narrowest width of the head. Every new head has it; a head saved before keeps its earlier curve, which narrowed
+   * below the jaw past the opening.
+   */
+  headNeckStraight?: boolean;
   /** Screw boss: what goes into its hole - a heat-set insert, a self-tapping screw, or a hole of one's own. */
   screwBossFastener?: "insert" | "selfTapping" | "custom";
   /** Screw boss: the size from its list (M3, #4-40, ST2.9 ...); the hole follows it unless typed in. */
@@ -2039,8 +2101,10 @@ export type WorkplaneShape = {
   brickArm?: number;
   /** Version gate for building bricks created since 1.209.0 (trimmed pinHole/cone exact build and axleHole cutting through the centre stud); missing on older saved designs so released bricks stay bit-identical. */
   brickV2?: true;
-  /** Grade 1 English Braille (ISO 17049, lib/braille.ts): text, dot/cell/line geometry, optional backing plate. */
+  /** Grade 1 & Grade 2 (UEB) English Braille (ISO 17049, lib/braille.ts): text, grade, stored Grade 2 cells, dot/cell/line geometry, optional backing plate. */
   brailleText?: string;
+  brailleGrade?: "grade1" | "grade2";
+  brailleCells?: string;
   brailleDotDiameter?: number;
   brailleDotHeight?: number;
   brailleDotSpacing?: number;
@@ -2319,11 +2383,16 @@ export type WorkplaneShape = {
   /** Skådis fork: the room between its two prongs, in mm. */
   skadisForkGap?: number;
   /**
+   * Skådis hook: a snap lock (Discussion #2921), a springy tongue in the plate over every top hook whose catch clicks
+   * into the slot when the hook drops, so that it is not lifted off by accident; off unless true.
+   */
+  skadisSnapLock?: boolean;
+  /**
    * Skådis: which part the shape is (skadisGeometry.ts): the hook plate ("hook", also when unset), a bin open at the top,
    * a round cup, both with the hooks on their back, the pegboard itself, a flat label for the bin's label holder, or
    * the joiners that hold two boards together, behind their seam or over their edge.
    */
-  skadisPart?: "hook" | "bin" | "cup" | "board" | "label" | "rail" | "railPeg" | "openGrid" | "openGridSnap" | "openGridConnector" | "tClip" | "tClipSeat" | "joiner" | "edgeJoiner";
+  skadisPart?: "hook" | "bin" | "cup" | "board" | "label" | "rail" | "railPeg" | "openGrid" | "openGridSnap" | "openGridConnector" | "tClip" | "tClipSeat" | "joiner" | "edgeJoiner" | "snapPeg";
   /** Skådis bin and cup: the wall's thickness in mm. */
   skadisWall?: number;
   /** Skådis bin: a pocket on the front for a slide-in label, open at the top; off unless true. */
@@ -2343,6 +2412,13 @@ export type WorkplaneShape = {
    * that a big, light part holds at every row; off unless true.
    */
   skadisHookEveryRow?: boolean;
+  /**
+   * Nordic Hook, Box and Cup: the hooks and pegs on the back placed by hand (skadisGeometry.ts skadisHookCells): the rows
+   * from the top down, split by "/", each a letter per column from the left as seen from the front, "H" a hook with its
+   * lip, "P" a plain peg and "-" nothing, so a part can hang by the slots it is meant to. A place the text does not
+   * reach gets what the part would place itself. Unset, the part places them itself.
+   */
+  skadisHookMarks?: string;
   /** Skådis bin and cup: the grip notches' width and how deep they reach down from the rim, in mm (20 and 15). */
   skadisNotchWidth?: number;
   skadisNotchDepth?: number;
@@ -2618,6 +2694,8 @@ export type WorkplaneShape = {
   bentTubeWall?: number;
   bentTubeQuality?: number;
   bentTubeSegments?: BentTubeSegment[];
+  /** Bent tube, U channel profile: the snap-on lid of a channel, which it follows (Discussion #2929). */
+  bentTubeLid?: BentTubeLid;
   text?: string;
   font?: string;
   /** Text only: bend the line along a circle instead of laying it straight. */
@@ -2761,6 +2839,11 @@ export type WorkplaneShape = {
    * against the mesh's middle when it was made.
    */
   energyChainPart?: EnergyChainPartRef;
+  /**
+   * A tool insert (Discussion #2427): the settings and the pockets it was made with, so the properties panel can open
+   * its window again and make it anew where it stands. On the group of the tray and its holes.
+   */
+  toolInsert?: import("@/lib/toolInsert").ToolInsertRecord;
   /**
    * Set on a body made by wrapping around a cylinder (#106): its box is
    * centred on the cylinder's axis, and aligning, snapping and centring use

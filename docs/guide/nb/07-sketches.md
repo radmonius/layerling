@@ -149,6 +149,7 @@ For å låse det opp klikker du på hengelåsen i hjørnet mens det er valgt, el
 
 ::: icon=refine {{ui:sketch.refine}}
 Klikk på et linjestykke for å legge til et punkt.
+=> Verktøyet forblir valgt, så du kan legge til flere punkter etter hverandre.
 Med verktøyet {{ui:sketch.select}} legger et dobbeltklikk på en linje også til et punkt der.
 Klikk på et punkt for å fjerne det.
 => layerling kobler sammen de to nabopunktene, slik at omrisset forblir lukket.
@@ -178,6 +179,7 @@ Legg et malbilde under skissen for å tegne etter det, se [Et bilde som mal](#a-
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} og {{ui:editor.tool.delete}} fungerer på de valgte punktene, linjene og bildene, som i 3D-editoren; [[Ctrl]]+[[X]] klipper ut.
 => Innlimt og duplisert geometri havner ved siden av originalen med 10 mm mellomrom, på en ledig plass der den ikke berører noen eksisterende linje, slik at den aldri blir koblet sammen med det som allerede er der.
 => Den forblir valgt, slik at du kan dra den rett på plass.
+=> Vil du sette en kopi der du vil ha den, velger du flere deler, holder [[Alt]] ([[Option]] på Mac) og drar i en av linjene eller inne i rammen. Én enkelt valgt linje bøyes i stedet av dette draget.
 {{ui:sketch.undo}} og {{ui:sketch.redo}} går ett trinn tilbake og frem igjen.
 :::
 
@@ -391,7 +393,7 @@ Treet ved siden av et hus, en figur foran en urolig bakgrunn – der ingen farge
 | [[Shift]] | mens du tegner: fest linjen i trinn på 15°; mens du drar: hold bevegelsen langs én akse |
 | [[X]], [[Y]] | mens du tegner eller drar: hold linjen eller flyttingen på den aksen; samme tast igjen slipper |
 | musehjul | mens du tegner eller drar: litt lengre eller kortere; med [[Z]] holdt inne: zoom |
-| [[Alt]] | når du setter eller drar et punkt: bare på rutenettet, ingen festing til hjørner og midtpunkter; med {{ui:sketch.select}}: klikk på et punkt bytter mellom hjørne og jevnt punkt, dra i et håndtak deler håndtakene, dra i en linje bøyer den til en kurve |
+| [[Alt]] | når du setter eller drar et punkt: bare på rutenettet, ingen festing til hjørner og midtpunkter; med {{ui:sketch.select}}: klikk på et punkt bytter mellom hjørne og jevnt punkt, dra i et håndtak deler håndtakene, dra i en linje bøyer den til en kurve, dra et utvalg av flere deler for å dra en kopi |
 | tall, [[<]], [[Tab]], [[Enter]] | mens du tegner: skriv inn og angi lengden og vinkelen på neste linje |
 | [[1]] til [[5]] | når du ikke tegner: velg {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} eller {{ui:sketch.freehand}}; med {{ui:sketch.select}} og et utvalg gjør [[1]]–[[3]] rett/hjørne, kurve eller jevn |
 | [[6]], [[7]], [[8]] | når du ikke tegner: slå {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} og {{ui:sketch.bezierSplit}} av og på; [[8]] deler håndtakene på de valgte jevne punktene |

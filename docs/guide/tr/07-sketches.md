@@ -149,6 +149,7 @@ Kilidini açmak için seçiliyken köşesindeki asma kilide tıklayın veya {{ui
 
 ::: icon=refine {{ui:sketch.refine}}
 Bir nokta eklemek için bir bölüme tıklayın.
+=> Araç seçili kalır; böylece art arda birkaç nokta ekleyebilirsiniz.
 {{ui:sketch.select}} ile bir çizgiye çift tıklamak da oraya bir nokta ekler.
 Kaldırmak için bir noktaya tıklayın.
 => layerling iki komşusunu birleştirir, böylece dış hat kapalı kalır.
@@ -178,6 +179,7 @@ Bir şey seçiliyken bu düğme seçimi siler.
 {{ui:editor.tool.copy}}, {{ui:editor.tool.paste}}, {{ui:editor.tool.duplicate}} ve {{ui:editor.tool.delete}}, 3B düzenleyicide olduğu gibi seçili noktalar, çizgiler ve resimler üzerinde çalışır; [[Ctrl]]+[[X]] keser.
 => Yapıştırılan ve çoğaltılan geometri, orijinalinin yanına 10 mm boşlukla, mevcut hiçbir çizgiye dokunmayan boş bir yere konur; böylece orada zaten bulunanlarla asla birleşmez.
 => Seçili kalır, böylece doğrudan yerine sürükleyebilirsiniz.
+=> Bir kopyayı istediğiniz yere koymak için birden çok parça seçin, [[Alt]] (Mac’te [[Option]]) tuşunu basılı tutun ve çizgilerinden birini ya da çerçevelerinin içini sürükleyin. Tek başına seçili bir çizgi ise bu sürüklemeyle bükülür.
 {{ui:sketch.undo}} ve {{ui:sketch.redo}} bir adım geri alır ve tekrar ileri gider.
 :::
 
@@ -391,7 +393,7 @@ Bir evin yanındaki ağaç, karmaşık bir arka plan önündeki bir figür gibi 
 | [[Shift]] | çizim sırasında: çizgiyi 15° adımlarla kilitle; sürükleme sırasında: hareketi tek eksende tut |
 | [[X]], [[Y]] | çizerken veya sürüklerken: çizgiyi veya hareketi o eksende tut; aynı tuş yeniden bırakır |
 | fare tekerleği | çizerken veya sürüklerken: biraz daha uzun veya kısa; [[Z]] basılıyken: yakınlaştırma |
-| [[Alt]] | nokta yerleştirirken veya sürüklerken: yalnızca ızgara üzerinde hareket et, köşe ve orta noktalara yapışma; {{ui:sketch.select}} ile: bir noktaya tıklamak köşe ile yumuşak nokta arasında geçiş yapar, bir tutamağı sürüklemek tutamakları ayırır, bir çizgiyi sürüklemek eğriye büker |
+| [[Alt]] | nokta yerleştirirken veya sürüklerken: yalnızca ızgara üzerinde hareket et, köşe ve orta noktalara yapışma; {{ui:sketch.select}} ile: bir noktaya tıklamak köşe ile yumuşak nokta arasında geçiş yapar, bir tutamağı sürüklemek tutamakları ayırır, bir çizgiyi sürüklemek eğriye büker, birden çok parçadan oluşan seçimi sürüklemek bir kopyasını sürükler |
 | rakam, [[<]], [[Tab]], [[Enter]] | çizim sırasında: bir sonraki çizginin uzunluğunu ve açısını yazıp ayarla |
 | [[1]] – [[5]] | çizim yapılmıyorken: {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} veya {{ui:sketch.freehand}} aracını seç; {{ui:sketch.select}} ve bir seçimle [[1]]–[[3]] düz/köşe, eğri veya yumuşak yapar |
 | [[6]], [[7]], [[8]] | çizim yapılmıyorken: {{ui:sketch.construction}}, {{ui:sketch.fromMiddle}} ve {{ui:sketch.bezierSplit}} seçeneklerini aç/kapat; [[8]], seçili yumuşak noktaların tutamaklarını ayırır |

@@ -25,6 +25,7 @@ import { SAVED_VIEW_KEYS } from "@/lib/designView";
 import * as THREE from "three";
 import type { AppThemePreference, ResolvedAppTheme } from "@/lib/appTheme";
 import { detailFlags, detailItems, detailSnapshot, isDetailLevel, isOwnDetail, setDetail, setDetailLevel, type DetailItem } from "@/lib/detailLevel";
+import { ADAPTER_DEFAULTS, adapterOptionsRefusal, adapterTargets, normalizeAdapterOptions, type AdapterOptions, type AdapterSide } from "@/lib/adapterOptions";
 import { getLanguage, numberLocale, t, tPlural, type MessageKey } from "@/lib/i18n";
 import { guideHref } from "@/lib/guideLinks";
 import { largeMeshWarningTriangles, largestMeshToSimplify } from "@/lib/largeMeshes";
@@ -76,7 +77,7 @@ import type { GridfinityLabelTextControls, IconLayerPatch, IconTagControls, Refe
 import { calibratedReferenceImage, dataUrlByteLength, isReferenceImage, LARGE_REFERENCE_IMAGE_BYTES, newImageSides, referenceImageOpacity, referenceImagePixelDistance, referenceImageShape } from "@/lib/referenceImage";
 import { alignCoordinate, alignedShapesForSelection, middleOnSideAlignmentState } from "@/lib/alignMiddleOnSide";
 import { effectiveMirrorAnchorId, mirroredShapesForSelection } from "@/lib/mirrorPivot";
-import { TOOL_PHOTO_SIDE, toolDrawingFromSvg, toolDrawingPicture, toolInsertShape, toolPhotoSheet } from "@/lib/editorToolInsert";
+import { regeneratedToolInsertShape, TOOL_PHOTO_SIDE, toolDrawingFromSvg, toolDrawingPicture, toolInsertOf, toolInsertShape, toolPhotoSheet } from "@/lib/editorToolInsert";
 import { MAX_PAPER_SIDE, MIN_PAPER_SIDE, PAPER_FORMAT_IDS, normalizePaperFormat, type PaperCorners } from "@/lib/paperPhoto";
 import {
   defaultToolSensitivity,
@@ -117,7 +118,8 @@ import { chainPinPlay, DEFAULT_ENERGY_CHAIN, ENERGY_CHAIN_SIZES, energyChainLeng
 import type { EnergyChainSettings } from "@/types/layerling";
 import { FOLDING_HANDLE_DEFAULTS, FOLDING_HANDLE_LIMITS, FOLDING_HANDLE_MOUNTS, normalizeFoldingHandleSettings, type FoldingHandleSettings } from "@/lib/foldingHandle";
 import { DEFAULT_FAN, FAN_ORDER, MAX_FAN_CLEARANCE, MAX_FAN_REACH, type FanSettings, type FanType } from "@/lib/fans";
-import { portWithScrewHolesGroup } from "@/lib/editorPortScrewHoles";
+import { changedPortOfScrewHoleGroup, portOfScrewHoleGroup, portWithScrewHolesGroup } from "@/lib/editorPortScrewHoles";
+import { isUChannel, newUChannelLid, uChannelLidOf, uChannelLidPlay, withoutShapesAndTheirLids, withUChannelLidFollowing, withUChannelLidsFollowing } from "@/lib/bentTubeLid";
 import { DEFAULT_SBC_BOARD, MAX_SBC_BUTTON_REACH, MAX_SBC_CLEARANCE, MAX_SBC_REACH, MAX_SBC_UP_REACH, MIN_SBC_UP_REACH, SBC_BOARD_ORDER, type SbcBoardSettings, type SbcBoardType } from "@/lib/sbcBoards";
 import { DEFAULT_QR_WIDTH, MAX_QR_HEIGHT, MAX_QR_WIDTH, MIN_QR_ENGRAVED_PLATE_THICKNESS, MIN_QR_HEIGHT, MIN_QR_WIDTH, QR_BYTE_CAPACITY, QR_ERROR_CORRECTIONS, QR_STYLES, normalizeQrSettings, qrByteLength, qrMatrix, qrModuleSize, qrModuleTooSmall, qrTextFits, type QrCodeSettings, type QrErrorCorrection, type QrStyle } from "@/lib/qrCode";
 import { iconSourceFromFile, PICTURE_FILE_ACCEPT, picturePixels, type IconSource } from "@/lib/pictureIcon";
@@ -152,7 +154,7 @@ import type { MagnetPartnerState } from "./workplane/MagnetPocketPanel";
 import { MAGNET_POCKET_DEFAULTS, magnetPocketMeasures, magnetSizeLabel, magnetSizeName, normalizeMagnetPocketSpec, type MagnetPocketSpec } from "@/lib/magnetPocket";
 import { boxNearPoint, findMagnetPartnerSpot, groupMagnetPartner, magnetInsertSpec, makeMagnetPocketHole } from "@/lib/magnetPocketGeometry";
 import { PAINT_VIEW_SIDES, clearPaintedMeshCache, paintBrushStroke, paintedBodyMesh, paintLassoStroke, paintSideLasso, paintStrokeAt, paintSurfaceNormalAt, rebasePaintStrokes, type PaintBrushSample, type PaintLassoView } from "@/lib/paintMesh";
-import { canPaintShape, DEFAULT_PAINT_TOOL, designPaintColors, normalizePaintStroke, normalizePaintTool, paintColors, paintStartColor, PAINT_MAX_STROKES, type PaintStroke, type PaintToolSettings } from "@/lib/paint";
+import { canPaintShape, DEFAULT_PAINT_TOOL, designPaintColors, normalizePaintStroke, normalizePaintTool, paintColors, paintStartColor, paintStrokeCuts, PAINT_MAX_STROKES, type PaintStroke, type PaintToolSettings } from "@/lib/paint";
 import { normalizeHexColor } from "@/lib/coloredImport";
 import { DEFAULT_FACE_TOOL, facesThickness, faceToolSettingsOn, normalizeFaceTool, sameFace, toggledFacePick, type FaceToolPick, type FaceToolSettings } from "@/lib/faceTool";
 import { buildSupportRib, normalizeSupportRib, readSupportRibSettings, supportRibFace, supportRibShape, writeSupportRibSettings, type SupportRibFace, type SupportRibPlan, type SupportRibSettings } from "@/lib/supportRib";
@@ -196,7 +198,7 @@ import { DIVIDERS_WITH_GRID_MESSAGE, shellGridFloor, SHELL_GRID_PLAY, MAX_SHELL_
 import { shellPocketOutlines } from "@/lib/shellWalls";
 import { DEFAULT_SHELL_SHELF_HEIGHT, DEFAULT_SHELL_SHELF_SPACING, clampShellShelfCount, clampShellShelfHeight, clampShellShelfSpacing, clampShellShelfWidth, shellShelfEntry } from "@/lib/shellShelfLimits";
 import { loftShellCavity } from "@/lib/loftShellCavity";
-import { MAX_SHELL_OUTWARD_WALL, SHELL_SIDES, shellInwardThickness, shellMaxThickness, shellOpeningsFor, shellOpenSides } from "@/lib/shellLimits";
+import { CANNOT_HOLLOW_MESSAGE, TOO_THICK_MESSAGE, MAX_SHELL_OUTWARD_WALL, SHELL_SIDES, shellInwardThickness, shellMaxThickness, shellOpeningsFor, shellOpenSides } from "@/lib/shellLimits";
 import { createLatestJobRunner, shellPreviewKey } from "@/lib/shellPreview";
 import { arrayCirclePivot, arrayFitGap, arrayFitShift, arrayFollowingPivot, arrayGridSize, arrayGroupsCopies, arrayLayerLifts, arrayRings, arrayWithFit, arrayWithRingRadius, ringStepDegrees, clampArrayCount, gridOffsets, moveAlongRadius, rotateAroundVertical, rowOffset, singleAxisSpacing, type ArraySettings } from "@/lib/shapeArray";
 import { keepDismissedOverhangs, overhangIdsToMoveBack, printerPresetById, shapeBedFootprint, type BedOverhang } from "@/lib/printBed";
@@ -238,6 +240,7 @@ import { readEdgeModifierSettings, rememberEdgeModifierSetting, startingEdgeModi
 import { getEditorProfile, profileBooleanValue, profileToolVisible } from "@/lib/editorProfile";
 import { simpleModeKeepsTool } from "@/lib/simpleMode";
 import { useSimpleMode } from "@/lib/useSimpleMode";
+import { useFooterRoom } from "@/lib/useFooterRoom";
 import { meshSimplifySourcePositions, simplifiedMeshShape } from "@/lib/simplifiedMeshShape";
 import { CAD_MODIFIER_MAX_SHARP_ANGLE, CAD_WORKER_RESTARTED_MESSAGE, CAD_MODIFIER_REQUEST_TIMEOUT_MS, CAD_MODIFIER_PREPARE_TRIANGLE_LIMIT, cadModifierPrepareTimeoutMs, cadModifierShellTimeoutMs, cadModifierTimeoutMessage, cadModifierSizeRefusal, cadModifierUserErrorMessage, cadModifierWorkerFailureMessage, cadModifierCandidateEdge, cadModifierPresetValues, cadModifierPreviewKey, defaultCadModifierTangentChain, rescueSharpAngleForEdges, selectableCadModifierEdge, type CadModifierRequestPhase } from "@/lib/cadModifierRuntime";
 import { cadFaceWall, toggledFaces } from "@/lib/cadFaceWall";
@@ -254,7 +257,9 @@ import { historyViewMcpCommand } from "./workplane/historyViewMcp";
 import { attachmentsFingerprint } from "@/lib/projectAttachments";
 import { ATTACHMENT_MCP_READ_ACTIONS, attachmentMcpCommand, attachmentMcpList } from "@/lib/projectAttachmentsMcp";
 import { appendEditorHistorySnapshot, boundedEditorHistoryState, canonicalShapeList, continuesKeyRun, type KeyRun, editorHistoryBranch, editorHistoryEntry, editorHistoryForExport, historyPlateChange, historyPlateLayoutChange, historyStateAt, historyWithPlateChangesFolded, historyWithPlateLayoutWritten, historyWithPlatesWritten, historyWithUnfinishedState, hydrateEditorHistoryState, jumpEditorHistoryState, notesForHistoryIndex, projectSceneFingerprint, projectShapesFingerprint, withHistoryPlateChange, workplaneForHistoryIndex, workspaceAcrossHistory, workspaceAcrossHistoryFollow, type EditorHistoryEntry, type EditorHistoryState, type HistoryPlateChange } from "@/lib/editorHistory";
-import { deleteHistoryEntries, formatHistoryBytes, historyFreedBytes, historyIndexAfterDelete, historyStepSizes, largeHistoryNotice, veryLargeHistoryNotice } from "@/lib/historyStepSizes";
+import { readBrowserStorageUse, sameBrowserStorageUse, type BrowserStorageUse } from "@/lib/historyMemoryMeter";
+import { HistoryMemoryMeter } from "./workplane/HistoryMemoryMeter";
+import { deleteHistoryEntries, formatHistoryBytes, historyFreedBytes, historyIndexAfterDelete, historyTotalBytes, largeHistoryNotice, veryLargeHistoryNotice } from "@/lib/historyStepSizes";
 import { snapShapeFootprintToVisibleGrid, visibleGridStep } from "@/lib/gridSnap";
 import { composedShapeRotation, geometryRotationDegreesForShortcut, geometryRotationDelta, rotatedGeometryShapePatch } from "@/lib/geometryRotation";
 import { carryShapePivot, heightPatchKeepingBase, pivotAfterJoin, shapeIsTurned, shapePivotFromWorld, shapePivotWorld, type PivotPoint } from "@/lib/rotationPivot";
@@ -301,7 +306,7 @@ import { nameForNewGroup } from "@/lib/groupName";
 import { maxOf } from "@/lib/meshSurfaceFit";
 import { normalizeVesaCorner, normalizeVesaHole, normalizeVesaSpacing, requestedVesaSpacing, vesaMinSize, DEFAULT_VESA_HOLE } from "@/lib/vesaPlate";
 import { normalizeSkadisBoardPattern, skadisBoardPatternSetting } from "@/lib/skadisBoardPattern";
-import { normalizeSkadisBoard, normalizeSkadisHookStyle, normalizeSkadisPart, skadisArmReach, skadisDepthForPlate, skadisEdgeJoinerDepth, skadisEdgeJoinerPlate, skadisJoinerPlate, skadisPlateThickness, skadisRailSlotSetting } from "@/lib/skadisGeometry";
+import { normalizeSkadisBoard, normalizeSkadisHookStyle, normalizeSkadisPart, skadisArmReach, skadisHookMarksSetting, skadisDepthForPlate, skadisEdgeJoinerDepth, skadisEdgeJoinerPlate, skadisJoinerPlate, skadisPlateThickness, skadisRailSlotSetting } from "@/lib/skadisGeometry";
 import { vesaPlate100Asset, clipboardShape, displayShapeName, hasOwnShapeName, iconTagAsset, qrCodeAsset, toolInsertAsset, makeShapeFromAsset, nameTagAsset, libraryAssetCustomization, libraryAssetTurnX, roofAsset, sbcBoardAsset, fanAsset, foldingHandleAsset, energyChainAsset, wormGearSetAsset, shapeAssetLabel, toolbarShapeAssets } from "@/lib/shapeCatalog";
 import { DEFAULT_GEAR_BACKLASH, wormGearPairPlacement } from "@/lib/gearGeometry";
 import { storeRecentShape } from "@/lib/shapeLibrarySections";
@@ -326,7 +331,7 @@ import { DEFAULT_TAPER_DIMENSION_MAX, DEFAULT_WORKPLANE_WORKSPACE, keyboardNudge
 import { latchBox, latchPartSwitch, latchPlan, normalizeLatchPart } from "@/lib/latchShape";
 import { pipeClampPlan } from "@/lib/pipeClamp";
 import { isLocalHostname } from "@/lib/layerlingMcpLocalRequest";
-import { MCP_GRIDFINITY_SPLIT_NEEDS, mcpFinishingWasherPatch, mcpGearHirthPatch, mcpGridfinityOutlinePatch, mcpGridfinityOverhangPatch, mcpGridfinityLabelWedgePatch, mcpHingeUpdatePatch, mcpKeyholeSettingsPatch, mcpLoftCreatePatch, mcpLoftPatch, mcpGridfinityPatch, mcpFootprintSizePatch, mcpPolygonTrapezohedronPatch, mcpPortClearancePatch, mcpPulleySizePatch, mcpGridfinityPaddingPatch, mcpGridfinitySplitCheck, mcpRibStylePatch, mcpScrewBossPatch, mcpScrewHoleSlotPatch, mcpSkadisUpdatePatch, mcpSnapFitPatch, mcpSpringFormPatch, mcpThreadSizeParams } from "@/lib/mcpShapeSettings";
+import { MCP_GRIDFINITY_SPLIT_NEEDS, mcpArrowStyleChange, mcpFinishingWasherPatch, mcpGearHirthPatch, mcpGridfinityOutlinePatch, mcpGridfinityOverhangPatch, mcpGridfinityLabelWedgePatch, mcpHingeUpdatePatch, mcpKeyholeSettingsPatch, mcpLoftCreatePatch, mcpLoftPatch, mcpGridfinityPatch, mcpFootprintSizePatch, mcpPolygonTrapezohedronPatch, mcpPortClearancePatch, mcpPulleySizePatch, mcpGridfinityPaddingPatch, mcpGridfinitySplitCheck, mcpRibStylePatch, mcpScrewBossPatch, mcpScrewHoleSlotPatch, mcpSkadisSnapLockPatch, mcpSkadisUpdatePatch, mcpSnapFitPatch, mcpSpringFormPatch, mcpThreadSizeParams } from "@/lib/mcpShapeSettings";
 import { pyramidSidesPatch } from "@/lib/pyramidGeometry";
 import { createNoteId, guideLines, isConstructionNote, normalizeNotes, NOTE_COUNT_LIMIT, NOTE_TEXT_LIMIT, referencePoints } from "@/lib/workplaneNotes";
 import { activePlateSpan, GUIDE_LINE_EDGES, guideLinesForBox, type GuideLineEdge, type GuideLineSegment } from "@/lib/guideLines";
@@ -381,8 +386,9 @@ import { cagedLadderUpdatePatch } from "@/lib/cagedLadderEdit";
 import { hingeScaledPatch } from "@/lib/hingeGeometry";
 import { BRICK_KEYS } from "@/lib/brick";
 import { brickCreatePatch, brickUpdatePatch } from "@/lib/brickEdit";
-import { BRAILLE_KEYS } from "@/lib/braille";
-import { brailleCreatePatch, brailleUpdatePatch } from "@/lib/brailleEdit";
+import { BRAILLE_KEYS, normalizeBrailleGrade } from "@/lib/braille";
+import { brailleCreatePatch, brailleUpdatePatch, fillMissingGrade2BrailleCells, hasMissingGrade2BrailleCells, missingGrade2BrailleKey } from "@/lib/brailleEdit";
+import { isLiblouisLoaded, loadLiblouis, onLiblouisReady } from "@/lib/brailleLiblouis";
 import { ENTRY_STAIRS_KEYS } from "@/lib/entryStairs";
 import { entryStairsUpdatePatch } from "@/lib/entryStairsEdit";
 import { GRATING_PLATFORM_KEYS } from "@/lib/gratingPlatform";
@@ -413,12 +419,12 @@ import { type MeshData, type ShapeUpdatePatch, type ManifoldSolid, MIN_SHAPE_DIM
 import { meshFaceComponents as meshFaceComponentsOnGrid, meshPartCount, meshPartCountOfPositions, withCavitiesJoined } from "@/lib/meshPartCount";
 import { weldOnGrid } from "@/lib/gridWeld";
 import { carryPreservedShapeMetadata } from "@/lib/shapeMetadataCarry";
-import { meshOffsetPositionsOffThread, openWallPositionsOffThread, overhangFiguresOffThread, releaseIdleGeometryWorker, splitBoltOffThread, splitShapesByColorsOffThread } from "@/lib/geometryWorker";
+import { meshOffsetPositionsOffThread, sectionShellPositionsOffThread, openWallPositionsOffThread, overhangFiguresOffThread, releaseIdleGeometryWorker, splitBoltOffThread, splitShapesByColorsOffThread } from "@/lib/geometryWorker";
 import { colorSplitRefusalText, colorSplitSource, fitColorPieces } from "@/lib/colorSplitShapes";
 import { COLOR_SPLIT_DEPTH_MAX } from "@/lib/colorSplit";
 import { DEFAULT_SHELL_OPEN_WALL, SHELL_OPEN_WALL_MAX_CELLS, normalizeShellOpenWall, type ShellOpenWall } from "@/lib/shellOpenWall";
 import { MESH_OFFSET_MAX_TRIANGLES, offersMeshFallback, offersMeshOffset } from "@/lib/meshOffset";
-import { buildGroupedShapeOffThread, exportSolidVolumeOffThread, callOffFaceRead, faceReadInWorker, createFaceReadKeeper, faceReadPositionsOffThread, simplifyTrianglePositionsOffThread, splitShapesByPlaneOffThread, previewSplitConnectorsOffThread, previewStretchOffThread, articulateShapesOffThread, lidForShapesOffThread, lidPreviewOffThread, meshExportFileOffThread, lidTopOffThread, lidRoomsOffThread, checkClearanceOffThread, checkPrintOffThread, moldForShapesOffThread, analyseMoldOffThread, forgetMoldMasterOffThread, checkLayersOffThread, subscribeGeometryBusy, warmGeometryWorker } from "@/lib/geometryWorker";
+import { adapterForShapesOffThread, buildGroupedShapeOffThread, exportSolidVolumeOffThread, callOffFaceRead, faceReadInWorker, createFaceReadKeeper, faceReadPositionsOffThread, simplifyTrianglePositionsOffThread, splitShapesByPlaneOffThread, previewSplitConnectorsOffThread, previewStretchOffThread, articulateShapesOffThread, lidForShapesOffThread, lidPreviewOffThread, meshExportFileOffThread, lidTopOffThread, lidRoomsOffThread, checkClearanceOffThread, checkPrintOffThread, moldForShapesOffThread, analyseMoldOffThread, forgetMoldMasterOffThread, checkLayersOffThread, subscribeGeometryBusy, warmGeometryWorker } from "@/lib/geometryWorker";
 import { buildSketchLoftFromSelection, canSketchLoft } from "@/lib/sketchLoft";
 import { alignBounds, sizeAlignmentState, sizedShapesForSelection } from "@/lib/alignSize";
 import { ALIGN_PLATE_ID, alignPlateShape, distributedShapesForSelection, distributionState, type DistributeProblem, type DistributeResult } from "@/lib/alignDistribute";
@@ -429,6 +435,7 @@ import { createKeyRepeatBatch } from "@/lib/keyRepeatBatch";
 import { shapeAxisKeyHeld } from "@/lib/shapeAxisKey";
 import { escapeWasHandled, markEscapeHandled } from "@/lib/escapeHandled";
 import { handleSketchEditorKey } from "@/lib/sketchEditorKeys";
+import { sketchToolAfterInsert } from "@/lib/sketchInsertTool";
 import { sketchEscapeAction } from "@/lib/sketchEscape";
 import { booleanAutomationScene } from "@/lib/editorAutomation";
 import { debugShapeSummary, mcpFacePoint, mcpPivotRequest, mcpPushFaceTargets, compactShapeSummary, mcpGridfinityLabelFont, mcpShapeSummary, mcpSketchFillProfile, mcpTextFont, type McpFacePoint } from "@/lib/editorMcpSummary";
@@ -442,7 +449,7 @@ import { offersTextLayers, textLayerStack, layeredTextShape, nameTagSource, name
 import { groupLinksOf, groupMarksOf } from "@/lib/groupMarks";
 import { blocksToolEnter, editorEditKeysHeld, editorKeysHeld, isNonTextControl, isTypingTarget, keepAltFromBrowser } from "@/lib/editorKeyTargets";
 import { isFocusModeKey, useFocusMode } from "@/lib/focusMode";
-import { isTurntableKey, nextViewMode, useViewMode, viewModeForKey, viewPickOnly, type ViewMode } from "@/lib/viewMode";
+import { isTurntableKey, nextViewMode, useViewMode, viewModeForKey, viewModeSpace, viewPickOnly, type ViewMode } from "@/lib/viewMode";
 import { ViewModeExit } from "@/components/workplane/ViewModeExit";
 import { customShortcutRecording } from "@/lib/customShortcuts";
 import { DEFAULT_KEYRING_DIAMETER } from "@/lib/textGeometry";
@@ -470,6 +477,7 @@ const OffsetPanel = lazyPanel(() => import("./workplane/OffsetPanel").then((modu
 const CutOutPanel = lazyPanel(() => import("./workplane/CutOutPanel").then((module) => module.CutOutPanel));
 const PunchPanel = lazyPanel(() => import("./workplane/PunchPanel").then((module) => module.PunchPanel));
 const CookieCutterPanel = lazyPanel(() => import("./workplane/CookieCutterPanel").then((module) => module.CookieCutterPanel));
+const AdapterPanel = lazyPanel(() => import("./workplane/AdapterPanel").then((module) => module.AdapterPanel));
 const FlexiPanel = lazyPanel(() => import("./workplane/FlexiPanel").then((module) => module.FlexiPanel));
 const LidPanel = lazyPanel(() => import("./workplane/LidPanel").then((module) => module.LidPanel));
 const MoldPanel = lazyPanel(() => import("./workplane/MoldPanel").then((module) => module.MoldPanel));
@@ -608,6 +616,90 @@ function partsRemadeNote(message: string, parts: { remade: number; failed: strin
 /** A surface texture made on a body and not committed yet: the textured body, the gold of its cracks and what the status line says. */
 type SurfaceTextureMade = { textured: WorkplaneShape; gold: WorkplaneShape | null; message: string };
 type LidMade = { body: WorkplaneShape | null; lid: WorkplaneShape; loose: WorkplaneShape[]; onBox: string[]; message: string };
+type LidLooseRole = "hinge-pin" | "hinge-plugs" | "latch" | "tether" | "gasket";
+const LID_LOOSE_ROLE_RE = /-(hinge-pin|hinge-plugs|latch|tether|gasket)(?=-|$)/g;
+
+/** Which loose part of a lid an id names, from the suffixes `lidShapes` gives them; null for custom or older ids. */
+export function lidLoosePartRole(id: string): LidLooseRole | null {
+  let found: LidLooseRole | null = null;
+  for (const match of id.matchAll(LID_LOOSE_ROLE_RE)) {
+    const token = match[1] as LidLooseRole;
+    if (token === "gasket" && /^-?(groove|rim)(?=-|$)/.test(id.slice((match.index ?? 0) + match[0].length))) continue;
+    found = token;
+  }
+  return found;
+}
+
+/**
+ * Matches a remade lid's loose parts to the previous lid's loose-part ids by role first so adding or removing a
+ * pin, plugs, clips, tether or gasket beside another loose part never swaps their ids. Old ids with no known role
+ * still match unmatched parts in order as a legacy fallback.
+ */
+export function remadeLidLoosePartIds(loose: readonly WorkplaneShape[], oldPartIds: readonly string[] | undefined): Map<string, string> {
+  const previous = oldPartIds ?? [];
+  const used = new Set<number>();
+  const ids = new Map<string, string>();
+  const oldRoles = previous.map(lidLoosePartRole);
+  for (const part of loose) {
+    const role = lidLoosePartRole(part.id);
+    if (!role) continue;
+    const match = oldRoles.findIndex((candidate, index) => !used.has(index) && candidate === role);
+    if (match >= 0) {
+      used.add(match);
+      ids.set(part.id, previous[match]);
+    }
+  }
+  for (const part of loose) {
+    if (ids.has(part.id)) continue;
+    const role = lidLoosePartRole(part.id);
+    const fallback = oldRoles.findIndex((candidate, index) => !used.has(index) && (candidate === null || candidate === role));
+    if (fallback >= 0) {
+      used.add(fallback);
+      ids.set(part.id, previous[fallback]);
+    } else {
+      ids.set(part.id, part.id);
+    }
+  }
+  return ids;
+}
+
+/** Whether a lid's effective options turn the lid 180° with its hinge (matching `makeLid` and `lidPanelAsk`). */
+export function remadeLidTurns(given: Partial<Record<keyof LidOptions, unknown>>): boolean {
+  const asked = lidPanelAsk(normalizeLidOptions(given));
+  return lidTurnsWithHinge(asked.hinge, asked.hingeSide, asked.stackTop);
+}
+
+function lidFootprintsOverlapXZ(
+  a: { minX: number; maxX: number; minZ: number; maxZ: number },
+  b: { minX: number; maxX: number; minZ: number; maxZ: number },
+) {
+  return a.minX < b.maxX - 1e-3 && a.maxX > b.minX + 1e-3 && a.minZ < b.maxZ - 1e-3 && a.maxZ > b.minZ + 1e-3;
+}
+
+/**
+ * Places a remade lid's loose parts: parts printed on the box (`onBox`) stay on the box, other parts turn around the
+ * lid's centre with any manual yaw difference, and a gasket ring stays beyond the lid (`shifted`) whenever turning it
+ * around the lid would swing it onto the box (matching `makeLid`'s exemption for `gasket.ring`).
+ */
+export function remadeLidLooseParts(
+  planned: readonly WorkplaneShape[],
+  shifted: readonly WorkplaneShape[],
+  onBox: ReadonlySet<string>,
+  place: { x: number; z: number },
+  deltaDegrees: number,
+  boxBounds: { minX: number; maxX: number; minZ: number; maxZ: number } | null,
+): WorkplaneShape[] {
+  const turned = Math.abs(deltaDegrees % 360) > 1e-9 ? lidPartsTurned(shifted, { x: place.x, z: place.z }, deltaDegrees) : [...shifted];
+  return turned.map((part, index) => {
+    if (onBox.has(part.id)) return { ...planned[index], id: part.id };
+    if (boxBounds && lidLoosePartRole(planned[index].id) === "gasket"
+      && lidFootprintsOverlapXZ(shapeBedFootprint(part), boxBounds)
+      && !lidFootprintsOverlapXZ(shapeBedFootprint(shifted[index]), boxBounds)) {
+      return shifted[index];
+    }
+    return part;
+  });
+}
 
 type WithoutRequestId<T> = T extends unknown ? Omit<T, "requestId"> : never;
 type CadModifierWorkerPayload = WithoutRequestId<CadModifierWorkerRequest>;
@@ -2960,8 +3052,9 @@ const importedPartCounts = new WeakMap<object, number>();
 // fonts or the kernel arrived it stands in for itself.
 const builtPartCounts: Array<{ shape: WorkplaneShape; count: number; fontState: string }> = [];
 
-function builtPartFontState(shape: WorkplaneShape) {
-  return shape.kind === "text" ? `${fontChangeCount()}:${loadedManifoldRuntime() ? 1 : 0}` : "";
+export function builtPartFontState(shape: WorkplaneShape) {
+  if (shape.kind === "text") return `${fontChangeCount()}:${loadedManifoldRuntime() ? 1 : 0}`;
+  return shape.kind === "pictureFrame" ? `${loadedManifoldRuntime() ? 1 : 0}` : "";
 }
 
 /** Stand-ins for "no edges", the same arrays at every render, so the workplane does not draw the edge lines again for nothing. */
@@ -3536,6 +3629,7 @@ function withSelectionPivot(shape: WorkplaneShape, pivot: PivotPoint | null): Wo
 
 /** Where the cookie cutter panel keeps its settings for the next cutter (#982). */
 const COOKIE_CUTTER_SETTINGS_STORAGE_KEY = "layerling.cookieCutterSettings";
+const ADAPTER_SETTINGS_STORAGE_KEY = "layerling.adapterSettings";
 
 /** The shapes a hole pattern can repeat as its own shape (#1235): every other object of the scene that is a body or a hole. */
 function holePatternCustomChoices(shapes: readonly WorkplaneShape[], sourceId: string) {
@@ -3889,6 +3983,8 @@ export function LayerlingEditor({
   const [iconTagPanelOpen, setIconTagPanelOpen] = useState(false);
   const [qrCodePanelOpen, setQrCodePanelOpen] = useState(false);
   const [toolInsertPanelOpen, setToolInsertPanelOpen] = useState(false);
+  // The tool insert the window was opened again for from its properties panel (Discussion #2427); null makes a new one.
+  const [toolInsertEditId, setToolInsertEditId] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // The list of updates over the design (#1530), so it can be read while a new tool is tried.
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
@@ -3901,9 +3997,9 @@ export function LayerlingEditor({
     });
   }, []);
   useEffect(() => {
-    // Shift+F1 from anywhere in the editor, also while a field has the focus.
+    // Shift+F1 from anywhere in the editor, also while a field has the focus; not in presentation mode where it hides the popup and blocks clicks.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "F1" || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || editorKeysHeld()) return;
+      if (event.key !== "F1" || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || editorEditKeysHeld()) return;
       event.preventDefault();
       toggleInteractiveHelp();
     };
@@ -4412,9 +4508,10 @@ export function LayerlingEditor({
   }, []);
   // Preview and presentation (Discussion #2858): the screen for the model for a while, by Ctrl+Alt+P and Ctrl+Alt+F.
   const viewMode = useViewMode();
+  const footerRoom = useFooterRoom();
   const viewModeRef = useRef(viewMode.mode);
   viewModeRef.current = viewMode.mode;
-  /** Whether a view can come now: in the 3D view only, not in a sketch, where its own bars are the drawing's tools. */
+  /** Whether a view can come now: in the 3D view or in an open sketch (Discussion #2954), not behind the start page. */
   const viewModeAllowedRef = useRef(true);
   const setViewModeRef = useRef<(next: ViewMode | null) => ViewMode | null>(viewMode.set);
   setViewModeRef.current = (next) => (next !== null && !viewModeAllowedRef.current ? viewModeRef.current : viewMode.set(next));
@@ -4428,7 +4525,7 @@ export function LayerlingEditor({
       // A field that takes text keeps its keys (AltGr signs among them); Esc still ends a view there.
       const typing = isTypingTarget(event.target) && !isNonTextControl(event.target);
       const asked = typing ? null : viewModeForKey(event);
-      // Taken only where a view can come or is on: in a sketch the key stays the sketch's.
+      // Taken only where a view can come or is on.
       if (asked && (viewModeAllowedRef.current || viewModeRef.current)) {
         event.preventDefault();
         event.stopPropagation();
@@ -4436,7 +4533,8 @@ export function LayerlingEditor({
         return;
       }
       // T in the presentation starts or stops the turntable; outside it the key stays the editor's.
-      if (viewModeRef.current === "presentation" && !typing && isTurntableKey(event)) {
+      // Not in a sketch, which is flat.
+      if (viewModeRef.current === "presentation" && !sketchActiveRef.current && !typing && isTurntableKey(event)) {
         event.preventDefault();
         event.stopPropagation();
         if (!event.repeat) setTurntable((on) => !on);
@@ -4445,8 +4543,13 @@ export function LayerlingEditor({
       // Esc ends a view first, before it cancels what the view keeps (a tool's panel stays in the preview).
       // In a field, or while an input method composes, Esc is the field's (it puts the value back or leaves the field).
       if (event.key === "Escape" && viewModeRef.current && !typing && !event.isComposing) {
+        // In a sketch's preview one goes on drawing: Esc first ends the line, the tool and the selection there, and
+        // the view only when nothing of that is left (the sketch's own escape below, Discussion #2954).
+        if (sketchActiveRef.current && viewModeRef.current === "preview") return;
         event.preventDefault();
-        event.stopPropagation();
+        // The sketch listens on the window as well: its crop, mirror or line stays for afterwards.
+        if (sketchActiveRef.current) event.stopImmediatePropagation();
+        else event.stopPropagation();
         setViewModeRef.current(null);
       }
     };
@@ -4457,15 +4560,17 @@ export function LayerlingEditor({
   // For the History view, which must not open or jump under an open sketch (Antigravity round 32).
   const sketchActiveRef = useRef(false);
   sketchActiveRef.current = sketchActive;
-  viewModeAllowedRef.current = editorOpen && toolbarMode === "geometry" && !sketchActive;
-  // A sketch that starts ends the view: its tools sit in the bars the view takes away. So does the way to the start
-  // page, where the editor stays behind it and its keys and button are out of reach (Antigravity, review of #2858).
+  const viewSpace = viewModeSpace(editorOpen, toolbarMode, sketchActive);
+  viewModeAllowedRef.current = viewSpace !== null;
+  // A view belongs to where it was switched on: a sketch that starts or ends ends it, as its tools sit in the bars the
+  // view takes away. So does the way to the start page, where the editor stays behind it and its keys and button are
+  // out of reach (Antigravity, review of #2858).
   const setViewMode = viewMode.set;
   /** The presentation hides what the editor keeps for afterwards: the selection, an open tool's picks and previews. */
   const presentationOn = viewMode.mode === "presentation";
   useEffect(() => {
-    if (!viewModeAllowedRef.current && viewModeRef.current) setViewMode(null);
-  }, [editorOpen, toolbarMode, sketchActive, setViewMode]);
+    if (viewModeRef.current) setViewMode(null);
+  }, [viewSpace, setViewMode]);
   // The presentation shows the model alone: no workplane, no selection. The workplane comes back as it was; one on a face
   // is hidden where the viewport is given it, so placing or changing it meanwhile keeps it hidden (Antigravity, round 2).
   // The selection stays, only the viewport is not given it, so it and an open tool come back afterwards; the editing keys
@@ -4481,7 +4586,7 @@ export function LayerlingEditor({
     };
   }, [turntable]);
   useEffect(() => {
-    if (viewMode.mode !== "presentation") return;
+    if (viewMode.mode !== "presentation" || sketchActiveRef.current) return;
     const display = window.layerlingWorkplaneDisplay;
     const shown = display?.().visible ?? true;
     display?.(false);
@@ -4598,6 +4703,7 @@ export function LayerlingEditor({
   const cableGridRef = useRef<{ key: string; grid: CableGrid | null; triangles: ArrayLike<number> } | null>(null);
   /** The cookie cutter's panel (#982): what it is made from and the settings it is built with, kept for the next cutter. */
   const [cookieCutterTool, setCookieCutterTool] = useState<(CookieCutterSettings & { targetIds: string[]; busy: boolean; error: string | null }) | null>(null);
+  const [adapterTool, setAdapterTool] = useState<{ settings: AdapterOptions; targetIds: string[]; busy: boolean; error: string | null } | null>(null);
   const [simplifyToolId, setSimplifyToolId] = useState<string | null>(null);
   // "Keep overlapping bodies as they are" in the export window (#2489): off for every design that is opened, as a
   // file made so is not one to print.
@@ -4617,6 +4723,16 @@ export function LayerlingEditor({
   useEffect(() => onCustomFontsChanged(() => setCustomFontRound((round) => round + 1)), []);
   // A text with a fill mode draws plain until the 2D kernel is there, then again properly (#215).
   useEffect(() => onManifoldReady(() => setCustomFontRound((round) => round + 1)), []);
+  // Grade 2 braille (Discussion #2947): redraw previews when liblouis finishes loading, and preload it as soon as
+  // Grade 2 is the workspace default so new Braille shapes carry their cells immediately on creation.
+  useEffect(() => onLiblouisReady(() => setCustomFontRound((round) => round + 1)), []);
+  useEffect(() => {
+    if (workspaceSettings.shapeCustomizations.braille?.brailleGrade === "grade2" && !isLiblouisLoaded()) {
+      void loadLiblouis().catch(() => {
+        // Load failure is surfaced when placing, editing or exporting a Grade 2 Braille shape.
+      });
+    }
+  }, [workspaceSettings.shapeCustomizations.braille?.brailleGrade]);
   const edgeModifierRef = useRef<EdgeModifierSession | null>(null);
   // "Edit" on a stored fillet or chamfer (#227): the body is taken back first, then the tool opens with these.
   const edgeEditRequestRef = useRef<{ shapeId: string; historyLength: number; preset: { kind: CadModifierKind; amount: number; chamferAngle: number; endAmount?: number | null; concave?: boolean; outward?: boolean; edgeIds: number[] }; relay?: EdgeTreatmentHistoryEntry[]; relayPoseTarget?: WorkplaneShape } | null>(null);
@@ -5296,7 +5412,10 @@ export function LayerlingEditor({
   }, []);
   // A shape on the pointer and a tool that waits for a click cannot share the
   // click: the one taken up last wins and puts the other one down.
+  const brailleCruiseReqRef = useRef(0);
   const startCruise = useCallback((asset: ShapeAsset) => {
+    brailleCruiseReqRef.current += 1;
+    const brailleCruiseReq = brailleCruiseReqRef.current;
     // The icon tag, the QR code and the SBC board are not carried, so this is where they are put in (#1170).
     if (asset.id === iconTagAsset.id || asset.id === qrCodeAsset.id || asset.id === toolInsertAsset.id || asset.id === sbcBoardAsset.id || asset.id === fanAsset.id || asset.id === foldingHandleAsset.id || asset.id === energyChainAsset.id) storeRecentShape(asset.id);
     // The icon tag has no shape to carry: it starts from an SVG file, in its own window.
@@ -5317,6 +5436,7 @@ export function LayerlingEditor({
     if (asset.id === toolInsertAsset.id) {
       setIconTagPanelOpen(false);
       setQrCodePanelOpen(false);
+      setToolInsertEditId(null);
       setToolInsertPanelOpen(true);
       return;
     }
@@ -5347,9 +5467,23 @@ export function LayerlingEditor({
     setPivotPickMode(false);
     setLayFlatPickMode(false);
     setAlignFramePickMode(false);
+    if (asset.kind === "braille" && normalizeBrailleGrade(workspaceSettingsRef.current.shapeCustomizations.braille?.brailleGrade) === "grade2" && !isLiblouisLoaded()) {
+      void loadLiblouis().then(
+        () => {
+          if (geometryAbortRef.current?.signal.aborted || brailleCruiseReqRef.current !== brailleCruiseReq) return;
+          setCruiseAsset(asset);
+        },
+        () => {
+          if (geometryAbortRef.current?.signal.aborted || brailleCruiseReqRef.current !== brailleCruiseReq) return;
+          setNotice(t("braille.grade2LoadError"), true);
+        },
+      );
+      return;
+    }
     setCruiseAsset(asset);
-  }, [closeSplit, invalidateCadModifierSession]);
+  }, [closeSplit, invalidateCadModifierSession, setNotice]);
   const stopCruise = useCallback(() => {
+    brailleCruiseReqRef.current += 1;
     if (!cruiseAssetRef.current && !sketchCruisePrimitiveRef.current) return;
     setCruiseAsset(null);
     setSketchCruisePrimitive(null);
@@ -5359,14 +5493,14 @@ export function LayerlingEditor({
   // panel would collide with it refuse instead of flashing shut or killing in-flight work (GP23-04 / Audit gp24-07).
   const busyBodyPanel = Boolean(
     shellTool?.busy || lidTool?.busy || moldTool?.busy || flexiTool?.busy || cableTool?.busy
-    || cookieCutterTool?.busy || cutOutTool?.busy || punchTool?.busy || deleteFaceTool?.busy,
+    || cookieCutterTool?.busy || adapterTool?.busy || cutOutTool?.busy || punchTool?.busy || deleteFaceTool?.busy,
   );
   const busyBodyPanelRef = useRef(busyBodyPanel);
   busyBodyPanelRef.current = busyBodyPanel;
   // Closes every conflicting idle tool before starting `except`, so two floating panels cannot stay open at once
   // and no panel's mutual-exclusion guard closes a tool right after it opens (Audit gp24-07).
   const closeConflictingTools = useCallback((
-    except: "shell" | "lid" | "mold" | "flexi" | "cookie" | "cable" | "edgeModifier" | "split" | "align" | "mirror" | "pivot" | "alignFrame" | "array" | "scalePercent" | "simplify",
+    except: "shell" | "lid" | "mold" | "flexi" | "cookie" | "adapter" | "cable" | "edgeModifier" | "split" | "align" | "mirror" | "pivot" | "alignFrame" | "array" | "scalePercent" | "simplify",
   ) => {
     if (except !== "edgeModifier" && edgeModifierRef.current) invalidateCadModifierSession();
     if (except !== "split") closeSplit();
@@ -5376,6 +5510,7 @@ export function LayerlingEditor({
     if (except !== "mold") setMoldTool((current) => (current && !current.busy ? null : current));
     if (except !== "flexi") setFlexiTool((current) => (current && !current.busy ? null : current));
     if (except !== "cookie") setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    if (except !== "adapter") setAdapterTool((current) => (current && !current.busy ? null : current));
     if (except !== "cable") setCableTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
@@ -6139,20 +6274,20 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherForArray = Boolean(
       layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || lidTool || moldTool || flexiTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || lidTool || moldTool || flexiTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     if (arrayTool && otherForArray) setArrayTool(null);
     const otherForScale = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || lidTool || moldTool || flexiTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || lidTool || moldTool || flexiTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     if (scalePercentTool && otherForScale) {
       setScalePercentTool(null);
       setScalePercentError(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   const toggleArrayTool = useCallback(() => {
     if (arrayTool) {
@@ -6463,6 +6598,58 @@ export function LayerlingEditor({
     if (limitChanged) syncProjectShapes(shapesRef.current, true);
   }, [pruneOpenGroupHistory, syncProjectShapes, workspaceSettings.historyLimit]);
 
+  // Grade 2 braille (Discussion #2947): if a project introduces a Grade 2 braille shape without stored cells
+  // (e.g. a hand-edited .lyl, top-level or inside a group), load liblouis on demand and backfill brailleCells in place without adding an undo step.
+  const brailleBackfillFailedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hasMissingGrade2BrailleCells(shapes)) {
+      brailleBackfillFailedKeyRef.current = null;
+      return;
+    }
+    const missingKey = missingGrade2BrailleKey(shapes);
+    if (brailleBackfillFailedKeyRef.current === missingKey) return;
+    let cancelled = false;
+    void loadLiblouis()
+      .then(() => {
+        if (cancelled) return;
+        brailleBackfillFailedKeyRef.current = null;
+        const nextShapes = fillMissingGrade2BrailleCells(shapesRef.current, canonicalizeShape);
+        if (nextShapes === shapesRef.current) return;
+        shapesRef.current = nextShapes;
+        setShapes(nextShapes);
+        let historyChanged = false;
+        const nextHistory = historyRef.current.map((entry) => {
+          const patchedShapes = fillMissingGrade2BrailleCells(entry.shapes, canonicalizeShape);
+          if (patchedShapes === entry.shapes) return entry;
+          historyChanged = true;
+          const rebuilt = editorHistoryEntry(patchedShapes, entry.selectedIds, entry.notes, entry.placementWorkplane);
+          const openLevels = openGroupHistoryRef.current.get(entry.fingerprint);
+          if (openLevels && rebuilt.fingerprint !== entry.fingerprint) {
+            openGroupHistoryRef.current.set(rebuilt.fingerprint, openLevels);
+          }
+          return {
+            ...rebuilt,
+            ...(entry.plateChange ? { plateChange: entry.plateChange } : {}),
+            ...(entry.at !== undefined ? { at: entry.at } : {}),
+          };
+        });
+        if (historyChanged) {
+          historyRef.current = nextHistory;
+          pruneOpenGroupHistory(nextHistory);
+          setHistory(nextHistory);
+        }
+        syncProjectShapes(nextShapes, false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        brailleBackfillFailedKeyRef.current = missingKey;
+        setNotice(t("braille.grade2LoadError"), true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pruneOpenGroupHistory, setNotice, shapes, syncProjectShapes]);
+
   // The step the design last took, and when: a message that comes with it offers to take it back (see the status message).
   const lastHistoryChangeRef = useRef<{ at: number; index: number } | null>(null);
   const appendHistoryEntry = useCallback((entry: EditorHistoryEntry, replaceCurrent = false) => {
@@ -6490,7 +6677,18 @@ export function LayerlingEditor({
     return result.changed;
   }, [pruneOpenGroupHistory, setOpenGroupHistoryFor]);
 
+  /** The shapes as a drag found them, from its end until its step is written: the U channels' lids follow then (#2929). */
+  const lidFollowStartRef = useRef<WorkplaneShape[] | null>(null);
   const finalizeInteractionHistory = useCallback(() => {
+    const lidStart = lidFollowStartRef.current;
+    lidFollowStartRef.current = null;
+    if (lidStart && interactionHistoryChangedRef.current) {
+      const followed = withUChannelLidsFollowing(lidStart, shapesRef.current);
+      if (followed !== shapesRef.current) {
+        shapesRef.current = followed;
+        setShapes(followed);
+      }
+    }
     const startFingerprint = interactionHistoryStartRef.current;
     const hadChanges = interactionHistoryChangedRef.current;
     interactionHistoryStartRef.current = "";
@@ -6572,6 +6770,7 @@ export function LayerlingEditor({
       projectInteractionActiveRef.current = false;
       // Only Esc during the interaction reads where it began: kept past its end, the scene of then held every mesh
       // since replaced (a simplified mesh, the texture before) and the history relief or a deleted step freed nothing.
+      lidFollowStartRef.current = interactionStartShapesRef.current?.some((shape) => shape.bentTubeLid) ? interactionStartShapesRef.current : null;
       interactionStartShapesRef.current = null;
       setProjectInteractionActive((current) => (current ? false : current));
       if (interactionHistoryTimerRef.current !== null) {
@@ -6688,9 +6887,12 @@ export function LayerlingEditor({
   }, []);
 
   const commitShapes = useCallback(
-    (next: WorkplaneShape[], nextSelection: string | string[] | null = renderedSelectionRef.current, message?: string, keyRunKey?: string, amendNewest = false, plateChange?: HistoryPlateChange) => {
+    (asked: WorkplaneShape[], nextSelection: string | string[] | null = renderedSelectionRef.current, message?: string, keyRunKey?: string, amendNewest = false, plateChange?: HistoryPlateChange) => {
+      // Whatever changed a U channel, its lid follows in the same step (Discussion #2929).
+      const next = withUChannelLidsFollowing(lidFollowStartRef.current ?? shapesRef.current, asked);
       const canonicalNext = checkShapeCommitAllowed(next);
       if (!canonicalNext) return false;
+      lidFollowStartRef.current = null;
       dropPendingInteractionHistory();
       flushPendingNoteCommitRef.current();
       const requestedSelection = Array.isArray(nextSelection) ? nextSelection : nextSelection ? [nextSelection] : [];
@@ -7327,7 +7529,9 @@ export function LayerlingEditor({
     setCutOutTool(null);
     setPunchTool(null);
     cookieCutterRunRef.current += 1;
+    adapterRunRef.current += 1;
     setCookieCutterTool(null);
+    setAdapterTool(null);
     setStencilBridgeTool(null);
     setPaintTool(null);
     deleteFaceRunRef.current += 1;
@@ -8264,16 +8468,23 @@ export function LayerlingEditor({
     setNotice(t("status.sketchCut"));
   }, [deleteSelectedSketchEntity, sketchProfile, sketchSelection]);
 
-  const insertSketchCopy = useCallback((source: SketchClipboard, message: string) => {
+  const insertSketchCopy = useCallback((source: SketchClipboard, message: string, at?: { x: number; z: number }) => {
     const { width, depth } = workspaceSettingsRef.current;
     const plate = { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 };
-    const offset = freeSketchPasteOffset(sketchProfile, source, plate);
+    const offset = at ?? freeSketchPasteOffset(sketchProfile, source, plate);
     const pasted = pasteSketchClipboard(sketchProfile, source, offset, createLocalId);
     // Turned away: nothing was added, so nothing new is selected (Antigravity round 38).
     if (!commitSketchProfile(pasted.profile, message)) return;
     setSketchActivePointId(null);
-    setSketchSelection({ kind: "multiple", pointIds: pasted.pointIds, segmentIds: pasted.segmentIds, imageIds: pasted.imageIds });
+    // A lone picture is selected as one, so its settings show for the copy as they did for the original.
+    const loneImage = pasted.imageIds.length === 1 && !pasted.pointIds.length && !pasted.segmentIds.length ? pasted.imageIds[0] : null;
+    setSketchSelection(loneImage ? { kind: "image", id: loneImage } : { kind: "multiple", pointIds: pasted.pointIds, segmentIds: pasted.segmentIds, imageIds: pasted.imageIds });
   }, [commitSketchProfile, sketchProfile]);
+
+  // Alt and a drag (Discussion #2951): the copy lands where it was let go.
+  const dropSketchCopy = useCallback((source: SketchClipboard, offset: { x: number; z: number }) => {
+    insertSketchCopy(source, t("status.sketchDuplicated"), offset);
+  }, [insertSketchCopy]);
 
   const pasteSketchSelection = useCallback(() => {
     if (!sketchClipboard) {
@@ -8524,7 +8735,7 @@ export function LayerlingEditor({
     // Turned away (a locked outline): the new point is not there to select (Antigravity round 38).
     if (result.inserted && !commitSketchProfile(result.profile, t("status.sketchPointInserted"))) return;
     setSketchSelection({ kind: "point", id: result.pointId });
-    setSketchTool("select");
+    setSketchTool(sketchToolAfterInsert);
   }, [commitSketchProfile, sketchProfile]);
 
   /** Rounds or chamfers one corner or several at once; the number of corners goes into the message. */
@@ -8968,6 +9179,7 @@ export function LayerlingEditor({
 
   const addShape = useCallback(
     (asset: ShapeAsset, point?: PlacementPoint, onFace?: PlacementWorkplane, sunk?: boolean) => {
+      brailleCruiseReqRef.current += 1;
       setCruiseAsset(null);
       // Put in from the library, by a click, a drag or set down where it was carried: "Recently used" (#1170).
       storeRecentShape(asset.id);
@@ -8986,6 +9198,7 @@ export function LayerlingEditor({
       if (asset.id === toolInsertAsset.id) {
         setIconTagPanelOpen(false);
         setQrCodePanelOpen(false);
+        setToolInsertEditId(null);
         setToolInsertPanelOpen(true);
         return;
       }
@@ -9069,17 +9282,35 @@ export function LayerlingEditor({
       }
       // The saved defaults of the kind, and where they say nothing, the printer's play (printerPlay.ts).
       // The roof (#1931) takes the polygon's defaults with three sides and is set down lying on one flat side.
-      const shape = makeShapeFromAsset(asset, undefined, withArchPartScale(asset.kind, libraryAssetCustomization(asset, withPrinterPlay(asset.kind, workspaceSettingsRef.current.shapeCustomizations[asset.kind], getPrinterPlay()))));
+      const customization = withArchPartScale(asset.kind, libraryAssetCustomization(asset, withPrinterPlay(asset.kind, workspaceSettingsRef.current.shapeCustomizations[asset.kind], getPrinterPlay())));
       // Dropped on a body's face, the shape lies on that face; otherwise on the current workplane.
       const workplane = onFace ?? placementWorkplane;
-      const nextShape = prepareNewShape(asset, {
-        ...shape,
-        // Put in without a spot, it lands on the active build plate (#456).
-        ...placementPatchForNewShape(shape, workplane, point ?? buildPlates.newShapeOrigin(workplane), sunk && onFace !== undefined, libraryAssetTurnX(asset)),
-      });
-      commitShapes([...shapes, nextShape], nextShape.id, t("status.shapeAdded", { name: shapeAssetLabel(asset) }));
+      const placeMadeShape = (base: WorkplaneShape, currentShapes: WorkplaneShape[]) => {
+        const nextShape = prepareNewShape(asset, {
+          ...base,
+          // Put in without a spot, it lands on the active build plate (#456).
+          ...placementPatchForNewShape(base, workplane, point ?? buildPlates.newShapeOrigin(workplane), sunk && onFace !== undefined, libraryAssetTurnX(asset)),
+        });
+        commitShapes([...currentShapes, nextShape], nextShape.id, t("status.shapeAdded", { name: shapeAssetLabel(asset) }));
+      };
+      if (asset.kind === "braille" && normalizeBrailleGrade(customization?.brailleGrade) === "grade2" && !isLiblouisLoaded()) {
+        void loadLiblouis().then(
+          () => {
+            if (geometryAbortRef.current?.signal.aborted) return;
+            const shape = makeShapeFromAsset(asset, undefined, customization);
+            placeMadeShape(shape, shapesRef.current);
+          },
+          () => {
+            if (geometryAbortRef.current?.signal.aborted) return;
+            setNotice(t("braille.grade2LoadError"), true);
+          },
+        );
+        return;
+      }
+      const shape = makeShapeFromAsset(asset, undefined, customization);
+      placeMadeShape(shape, shapes);
     },
-    [buildPlates, commitShapes, placementWorkplane, shapes],
+    [buildPlates, commitShapes, placementWorkplane, setNotice, shapes],
   );
 
   /** Sets the parts picked up with C down on the face (or the workplane) that was clicked, as one step. */
@@ -9315,7 +9546,7 @@ export function LayerlingEditor({
       }
       const applyPatch = (current: WorkplaneShape[]) => {
         let changed = false;
-        const next = current.map((shape) => {
+        let next = current.map((shape) => {
           if (shape.id !== id) {
             return shape;
           }
@@ -9327,6 +9558,8 @@ export function LayerlingEditor({
           changed = true;
           return canonical;
         });
+        // A U channel's lid follows the channel's settings (Discussion #2929), in the same step.
+        if (changed) next = withUChannelLidFollowing(next, id);
         return { changed, next };
       };
 
@@ -9477,10 +9710,11 @@ export function LayerlingEditor({
     }
     if (refuseBodyLockedSelection()) return;
     const selected = new Set(selectedIds);
+    const remaining = withoutShapesAndTheirLids(shapes, selected);
     commitShapes(
-      shapes.filter((shape) => !selected.has(shape.id)),
+      remaining,
       [],
-      tPlural(selected.size, "status.deletedOne", "status.deletedMany"),
+      tPlural(shapes.length - remaining.length, "status.deletedOne", "status.deletedMany"),
     );
   }, [refuseLockedSelection, commitShapes, hasSelection, selectedIds, shapes, refuseBodyLockedSelection]);
 
@@ -9963,19 +10197,19 @@ export function LayerlingEditor({
   const openHistoryView = useCallback(() => {
     if (projectInteractionActiveRef.current || sketchActiveRef.current) {
       setNotice(t("status.finishBeforeHistory"));
-      return;
+      return false;
     }
     // A group being built again by Done waits for it (Antigravity round 38).
     if (openGroupBusyRef.current) {
       setNotice(t("group.busy"));
-      return;
+      return false;
     }
     flushLiveKeyRunRef.current();
     flushPendingInteractionHistory();
     flushPendingNoteCommitRef.current();
     if (historyRef.current.length <= 1) {
       setNotice(t("status.historyViewEmpty"));
-      return;
+      return false;
     }
     if (cruiseAssetRef.current) setCruiseAsset(null);
     // A selection picked up with C would be set down on a face of the state shown (Antigravity round 38).
@@ -10016,6 +10250,8 @@ export function LayerlingEditor({
     setCutOutTool(null);
     setPunchTool(null);
     setCookieCutterTool(null);
+    adapterRunRef.current += 1;
+    setAdapterTool(null);
     setStencilBridgeTool(null);
     setPaintTool(null);
     // Delete faces, a split and the edge tool stood over the state shown as well; the toolbar's History button waits
@@ -10040,13 +10276,21 @@ export function LayerlingEditor({
     setFaceSketchPick(false);
     setWorkplaneMode(false);
     setTopPanel(null);
+    // Clicking the memory bar or a notice on the Sketch tab (with no sketch open) would otherwise lock the editor without rendering HistoryViewOverlay.
+    setToolbarMode("geometry");
     setHistoryViewIndex(historyIndexRef.current);
     setNotice(t("status.historyViewOpened"), true);
+    return true;
   }, [closeSplit, flushPendingInteractionHistory, invalidateCadModifierSession]);
   openHistoryStepListRef.current = () => {
-    requestHistoryStepList();
-    openHistoryView();
+    if (openHistoryView()) requestHistoryStepList();
   };
+  // The memory bar's click: the same list of steps with their sizes as the large-history note's button. Already looking
+  // back, the view stays at the step shown: opening it again would jump the slider back to the current state.
+  const showHistorySteps = useCallback(() => {
+    if (historyViewStateRef.current) return;
+    openHistoryStepListRef.current();
+  }, []);
 
   // A history grown large is said once per design, a few seconds after the last step so it does not cover that step's
   // own message, with a button to the steps and their sizes (Discussion #2253). A message that stays (an error, a
@@ -10058,12 +10302,47 @@ export function LayerlingEditor({
   const firstLargeNoticeTextRef = useRef<string | null>(null);
   const noticeTextRef = useRef<string | null>(null);
   noticeTextRef.current = notice ? String(notice) : null;
+  // The memory bar in the footer (Facebook, 16.12.2026) takes the same figure, and the browser's storage for the site
+  // beside it: the case where deleting the history frees nothing. It follows every change of the history a second
+  // later, in the history view too (steps deleted there make it lighter at once), and the notes below take the figure
+  // it counted for the same history instead of counting again.
+  const [historyBytes, setHistoryBytes] = useState(0);
+  const [browserStorage, setBrowserStorage] = useState<BrowserStorageUse | null>(null);
+  const historyBytesCountRef = useRef<{ entries: readonly EditorHistoryEntry[]; total: number } | null>(null);
+  const historyBytesProjectRef = useRef<string | undefined>(projectId);
+  const countHistoryBytes = useCallback(() => {
+    const entries = historyRef.current;
+    const counted = historyBytesCountRef.current;
+    if (counted && counted.entries === entries) return counted.total;
+    const total = historyTotalBytes(entries);
+    historyBytesCountRef.current = { entries, total };
+    return total;
+  }, []);
+  useEffect(() => {
+    if (historyBytesProjectRef.current !== projectId) {
+      historyBytesProjectRef.current = projectId;
+      historyBytesCountRef.current = null;
+      setHistoryBytes(0);
+    }
+    // A slow answer to an earlier question must not overwrite a newer one.
+    let outdated = false;
+    const timer = window.setTimeout(() => {
+      setHistoryBytes(countHistoryBytes());
+      void readBrowserStorageUse().then((use) => {
+        if (use && !outdated) setBrowserStorage((current) => (sameBrowserStorageUse(current, use) ? current : use));
+      });
+    }, 1000);
+    return () => {
+      outdated = true;
+      window.clearTimeout(timer);
+    };
+  }, [countHistoryBytes, history, projectId]);
   useEffect(() => {
     if (historyViewIndex !== null) return;
     const timer = window.setTimeout(() => {
       const key = projectId ?? null;
       if (largeHistoryShownRef.current.projectId !== key) largeHistoryShownRef.current = { projectId: key, shown: false, veryShown: false };
-      const total = historyStepSizes(historyRef.current).total;
+      const total = countHistoryBytes();
       const next = largeHistoryNotice(total, largeHistoryShownRef.current.shown);
       const nextVery = veryLargeHistoryNotice(total, largeHistoryShownRef.current.veryShown);
       if (next === "rearm") largeHistoryShownRef.current.shown = false;
@@ -10082,7 +10361,7 @@ export function LayerlingEditor({
       });
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, [history, historyViewIndex, projectId, setNotice]);
+  }, [countHistoryBytes, history, historyViewIndex, projectId, setNotice]);
 
   const closeHistoryView = useCallback(() => {
     setHistoryViewIndex(null);
@@ -10854,7 +11133,10 @@ export function LayerlingEditor({
         const fitNote = fitted?.status === "done" && fitted.cut > 0
           ? ` ${splitFitNotice(madeParts, session.fitBed, withClosedHolesNote(t("status.splitColorsFitted", { count: fitted.cut }), fitted.closedHoles), session.connectors, fitted.connectors, workspaceSettingsRef.current)}`
           // splitFitNotice names the pieces still over the plate; with nothing cut, the unfit ones are named here.
-          : fitted?.status === "done" && fitted.unfit.length ? ` ${t("status.splitColorsUnfit", { names: fitted.unfit.join(", ") })}` : "";
+          : fitted?.status === "done" && fitted.unfit.length ? ` ${t("status.splitColorsUnfit", { names: fitted.unfit.join(", ") })}`
+          // Connectors chosen, but every piece fit the plate: nothing was cut, so there are none, and the note says why
+          // (they go only into the cuts that make a piece fit, never between two colours; Discussion #2833).
+          : fitted?.status === "done" && session.connectors.kind !== "none" ? ` ${t("status.splitColorsNoCuts")}` : "";
         commitShapes(nextShapes, nextSelection, `${done}${fine}${fitNote}`);
         return;
       }
@@ -11637,6 +11919,9 @@ export function LayerlingEditor({
     return laid as WorkplaneShape;
   }, [edgeTreatedShape, prepareCadModifierForMcp]);
 
+  /** Meshes the kernel gave up hollowing, which are hollowed level by level at once from then on. */
+  const kernelCannotHollowRef = useRef(new WeakSet<object>());
+
   /*
    * Aushoehlen laeuft ueber denselben Weg wie Fase und Rundung: der Koerper
    * geht als CAD-Teile an den Arbeiter, zurueck kommt ein exakter Koerper samt
@@ -11668,9 +11953,36 @@ export function LayerlingEditor({
     const standing = watched ? shapesRef.current.find((candidate) => candidate.id === watched.id) : undefined;
     const sourceFingerprint = watched ? projectShapesFingerprint([standing?.groupedShapes?.length && !watched.groupedShapes?.length ? standing : watched]) : "";
     const sourceProjectId = projectInfoRef.current.projectId;
+    const feature = { kind: offset ? "offset" as const : "shell" as const, amount: thickness, edgeCount: 0, openings, ...(edges === "sharp" ? { shellEdges: edges } : {}), ...(stack > 0 && !offset ? { shellStack: stack } : {}), ...(stackFoot ? { shellStackFoot: stackFoot } : {}), ...(grid ? { shellGrid: grid } : {}), ...(dividers ? { shellDividers: dividers } : {}), ...(shelf && shelf.width > 0 ? { shellShelf: shelf.width, shellShelfHeight: shelf.height, ...(shelf.slope ? { shellShelfSlope: true } : {}), ...((shelf.count ?? 1) > 1 ? { shellShelfCount: shelf.count, shellShelfSpacing: shelf.spacing } : {}) } : {}), ...(floor !== null ? { shellFloor: floor } : {}), ...(outward ? { shellOutward: true } : {}), ...(offset?.shrink ? { offsetShrink: true } : {}), ...(offset?.sideways ? { offsetSideways: true } : {}) } satisfies NonNullable<WorkplaneShape["edgeTreatments"]>[number];
+    /*
+     * A mesh whose slanted triangles the kernel cannot move inward at any wall (an adapter, a hull round a gear) is
+     * hollowed level by level instead (lib/sectionShell.ts). Only the plain hollowing: what is built into a box needs the
+     * kernel. Null where the body is not one outline from one flat end to the other: the kernel's message stands then.
+     */
+    const byLevels = !offset && !outward && !stack && !grid && !dividers && !shelf && offersMeshOffset(shape) && !shape.cadBrep;
+    const hollowByLevels = async () => {
+      const made = await sectionShellPositionsOffThread(shape, thickness, shellOpenSides(openings), edges, floor);
+      if ("tooThick" in made) throw new Error(TOO_THICK_MESSAGE);
+      const meshed = "positions" in made ? splitShapeFromWorldPositions(shape, made.positions, shape.id, shape.name) : null;
+      if (!meshed) return null;
+      const current = watched ? shapesRef.current.find((candidate) => candidate.id === watched.id) : undefined;
+      if (projectInfoRef.current.projectId !== sourceProjectId || (watched && (!current || projectShapesFingerprint([current]) !== sourceFingerprint))) {
+        throw new Error("The object or project changed while it was being hollowed; try again");
+      }
+      // The mesh keeps how the body looks, its paint and the point it turns about, as the kernel's way does.
+      const plain = carryPreservedShapeMetadata(shape, canonicalizeShape(carryShapePivot(shape, meshed)));
+      const hollow = shape.paint?.length && canPaintShape(plain) ? { ...plain, paint: rebasePaintStrokes(shape.paint, shape, plain) } : plain;
+      return shapeWithEdgeTreatmentRecord(bakedEdgeTreatmentPreview(hollow, shape), shape, feature, true, Date.now());
+    };
+    // Tried once with the kernel, which takes seconds to give up; after that each wall and opening goes this way at once.
+    // A mesh too dense for the kernel (a curved adapter) goes this way straight off.
+    if (byLevels && shape.importedMesh && (kernelCannotHollowRef.current.has(shape.importedMesh) || meshForShape(shape).faces.length > CAD_MODIFIER_PREPARE_TRIANGLE_LIMIT)) {
+      const hollow = await hollowByLevels();
+      if (hollow) return hollow;
+    }
     const { response, sourceParts, prepareTimeoutMs } = await prepareCadModifierForMcp(shape, 25);
     const loftCavity = offset || outward ? null : loftShellCavity(shape, thickness);
-    const previewResponse = await postCadModifierRequestAsync({
+    const asked = postCadModifierRequestAsync({
       type: "preview",
       kind: offset ? "offset" : "shell",
       edgeIds: [],
@@ -11693,6 +12005,16 @@ export function LayerlingEditor({
       minDeflection: shape.cadMeshDeflection,
       sessionId: response.requestId,
     }, [], cadModifierShellTimeoutMs(prepareTimeoutMs));
+    const previewResponse = await asked.catch(async (error: unknown) => {
+      // "Too thick" too: on such a mesh the kernel often manages a hair-thin wall and nothing more.
+      const cannot = error instanceof Error && [CANNOT_HOLLOW_MESSAGE, TOO_THICK_MESSAGE, "Timed out waiting for the CAD worker"].some((message) => error.message.includes(message));
+      if (!cannot || !byLevels || !shape.importedMesh) throw error;
+      const hollow = await hollowByLevels();
+      if (!hollow) throw error;
+      kernelCannotHollowRef.current.add(shape.importedMesh);
+      return hollow;
+    });
+    if ("kind" in previewResponse) return previewResponse;
     if (previewResponse.type !== "preview") {
       throw new Error("The CAD worker did not return a hollowed body");
     }
@@ -11705,7 +12027,6 @@ export function LayerlingEditor({
       cadDisplayEdges: cadDisplayEdgesForShape(rawPreview, previewResponse.displayEdges),
       cadDisplayEdgesVersion: 2 as const,
     });
-    const feature = { kind: offset ? "offset" as const : "shell" as const, amount: thickness, edgeCount: 0, openings, ...(edges === "sharp" ? { shellEdges: edges } : {}), ...(stack > 0 && !offset ? { shellStack: stack } : {}), ...(stackFoot ? { shellStackFoot: stackFoot } : {}), ...(grid ? { shellGrid: grid } : {}), ...(dividers ? { shellDividers: dividers } : {}), ...(shelf && shelf.width > 0 ? { shellShelf: shelf.width, shellShelfHeight: shelf.height, ...(shelf.slope ? { shellShelfSlope: true } : {}), ...((shelf.count ?? 1) > 1 ? { shellShelfCount: shelf.count, shellShelfSpacing: shelf.spacing } : {}) } : {}), ...(floor !== null ? { shellFloor: floor } : {}), ...(outward ? { shellOutward: true } : {}), ...(offset?.shrink ? { offsetShrink: true } : {}), ...(offset?.sideways ? { offsetSideways: true } : {}) } satisfies NonNullable<WorkplaneShape["edgeTreatments"]>[number];
     const session: EdgeModifierSession = {
       kind: offset ? "offset" : "shell",
       edges: response.edges,
@@ -11938,12 +12259,13 @@ export function LayerlingEditor({
    * The body tools whose panels and previews stood over one body at once (Hollow, Lid, Mold, Flexi, Cookie cutter, Cable
    * channel): starting one closes the others, each unless it is at work (Antigravity round 35).
    */
-  const closeOtherBodyTools = useCallback((except: "shell" | "lid" | "mold" | "flexi" | "cookie" | "cable" | "cutOut" | "punch") => {
+  const closeOtherBodyTools = useCallback((except: "shell" | "lid" | "mold" | "flexi" | "cookie" | "adapter" | "cable" | "cutOut" | "punch") => {
     if (except !== "shell") setShellTool((current) => (current && !current.busy ? null : current));
     if (except !== "lid") setLidTool((current) => (current && !current.busy ? null : current));
     if (except !== "mold") setMoldTool((current) => (current && !current.busy ? null : current));
     if (except !== "flexi") setFlexiTool((current) => (current && !current.busy ? null : current));
     if (except !== "cookie") setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    if (except !== "adapter") setAdapterTool((current) => (current && !current.busy ? null : current));
     if (except !== "cable") setCableTool((current) => (current && !current.busy ? null : current));
     if (except !== "cutOut") setCutOutTool((current) => (current && !current.busy ? null : current));
     if (except !== "punch") setPunchTool((current) => (current && !current.busy ? null : current));
@@ -12086,7 +12408,7 @@ export function LayerlingEditor({
       setNotice(t("status.cutOutSelectTwo"));
       return;
     }
-    if (punchTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
+    if (punchTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
       setNotice(t("status.faceToolOtherTool"));
       return;
     }
@@ -12118,7 +12440,7 @@ export function LayerlingEditor({
     closeOtherBodyTools("cutOut");
     setDeleteFaceTool((current) => (current && !current.busy ? null : current));
     setCutOutTool({ partId: part.id, hostId: host.id, clearance: 0, keepBoth: false, busy: false, error: null });
-  }, [cableTool?.busy, closeOtherBodyTools, closeSplit, cookieCutterTool?.busy, cutOutTool, deleteFaceTool?.busy, edgeModifier, flexiTool?.busy, invalidateCadModifierSession, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, selectedShapes, shellTool?.busy, refuseBodyLockedSelection, stopCruise]);
+  }, [adapterTool?.busy, cableTool?.busy, closeOtherBodyTools, closeSplit, cookieCutterTool?.busy, cutOutTool, deleteFaceTool?.busy, edgeModifier, flexiTool?.busy, invalidateCadModifierSession, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, selectedShapes, shellTool?.busy, refuseBodyLockedSelection, stopCruise]);
 
   const applyCutOutTool = useCallback(() => {
     if (!cutOutTool || cutOutTool.busy) return;
@@ -12158,12 +12480,12 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || punchTool || flexiTool || lidTool || moldTool || cookieCutterTool || cableTool || shellTool
+      || splitSession || punchTool || flexiTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || shellTool
       || deleteFaceTool || edgeModifier || simplifyToolId || holePatternTool || faceTool || supportRibTool
       || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     setCutOutTool((current) => current && !current.busy && (otherToolOpen || !(selectedIds.length === 2 && selectedIds.includes(current.partId) && selectedIds.includes(current.hostId)) || toolTargetsGone([current.partId, current.hostId], shapes, true)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool?.busy, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool?.busy, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /**
    * Punch (#703): the outline of `punch` seen along `axis`, grown by `clearance`, cut straight through `target` as a
@@ -12219,7 +12541,7 @@ export function LayerlingEditor({
       setNotice(t("status.punchSelectTwo"));
       return;
     }
-    if (cutOutTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
+    if (cutOutTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
       setNotice(t("status.faceToolOtherTool"));
       return;
     }
@@ -12250,11 +12572,12 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setCableTool((current) => (current && !current.busy ? null : current));
     setShellTool((current) => (current && !current.busy ? null : current));
     setDeleteFaceTool((current) => (current && !current.busy ? null : current));
     setPunchTool({ punchId: punch.id, targetId: target.id, axis: punchAxisBetween(meshForShape(punch), meshForShape(target)), clearance: 0, busy: false, error: null });
-  }, [cableTool?.busy, closeSplit, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool?.busy, edgeModifier, flexiTool?.busy, invalidateCadModifierSession, lidTool?.busy, moldTool?.busy, punchTool, refuseLockedSelection, selectedIds, selectedShapes, shellTool?.busy, refuseBodyLockedSelection, stopCruise]);
+  }, [adapterTool?.busy, cableTool?.busy, closeSplit, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool?.busy, edgeModifier, flexiTool?.busy, invalidateCadModifierSession, lidTool?.busy, moldTool?.busy, punchTool, refuseLockedSelection, selectedIds, selectedShapes, shellTool?.busy, refuseBodyLockedSelection, stopCruise]);
 
   const applyPunchTool = useCallback(() => {
     if (!punchTool || punchTool.busy) return;
@@ -12284,12 +12607,12 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || cutOutTool || flexiTool || lidTool || moldTool || cookieCutterTool || cableTool || shellTool
+      || splitSession || cutOutTool || flexiTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || shellTool
       || deleteFaceTool || edgeModifier || simplifyToolId || holePatternTool || faceTool || supportRibTool
       || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     setPunchTool((current) => current && !current.busy && (otherToolOpen || !(selectedIds.length === 2 && selectedIds.includes(current.punchId) && selectedIds.includes(current.targetId)) || toolTargetsGone([current.punchId, current.targetId], shapes, true)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool?.busy, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool?.busy, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /**
    * Flexi joints from the selection (Liane's mail, 29.10.2026): the solids joined and the holes among them cut away, then cut
@@ -12413,12 +12736,12 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || lidTool || moldTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || lidTool || moldTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     const eligible = selectedShapes.filter((shape) => !isNonSolidShape(shape) && !shape.hidden);
     setFlexiTool((current) => current && !current.busy && (otherToolOpen || !(eligible.length === current.targetIds.length && current.targetIds.every((id) => eligible.some((shape) => shape.id === id))) || toolTargetsGone(current.targetIds, shapes, true)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool?.busy, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedShapes, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool?.busy, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedShapes, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /**
    * The mesh lid built again as an exact body (#1154), so its edges round like any other: for one body the CAD kernel
@@ -12430,7 +12753,7 @@ export function LayerlingEditor({
     // screwed on or in, a bayonet's slots or a slide-in lid's tongues; nor a stacking top's foot and tray.
     // Nor the holes for screws in the corners, which go through the plate (Discussion #1938).
     // Nor lids split over the compartments, which the exact lid would make one.
-    if (targets.length !== 1 || targets[0].hole || magnets?.posts.length || options.cornerScrews || options.stackTop || options.hinge || options.latches > 0 || options.clickBumps || options.handle === "tab" || options.type === "screw" || options.type === "screwIn" || options.type === "bayonet" || lidSlides(options) || options.split !== "none") return null;
+    if (targets.length !== 1 || targets[0].hole || magnets?.posts.length || options.cornerScrews || options.stackTop || options.hinge || options.latches > 0 || options.clickBumps || options.gasket || options.handle === "tab" || options.type === "screw" || options.type === "screwIn" || options.type === "bayonet" || lidSlides(options) || options.split !== "none") return null;
     const pocketDepth = magnetPocketDepth(options);
     const request: CadLidRequest = {
       type: options.type,
@@ -12582,7 +12905,7 @@ export function LayerlingEditor({
     const options = normalizeLidOptions(given, lidDefaults(getPrinterPlay()));
     // The pockets, the hinge's knuckles, the click bumps' dimples, a finger notch, a screw lid's thread (outside or in the
     // opening) a bayonet's lugs and a slide-in lid's grooves go into the body, so it must be free to change and one body.
-    const changesBody = options.magnets || options.cornerScrews || options.hinge || options.latches > 0 || options.clickBumps || options.handle === "notch" || options.type === "screw" || options.type === "screwIn" || options.type === "bayonet" || lidSlides(options);
+    const changesBody = options.magnets || options.cornerScrews || options.hinge || options.latches > 0 || options.clickBumps || options.gasket || options.handle === "notch" || options.type === "screw" || options.type === "screwIn" || options.type === "bayonet" || lidSlides(options);
     if (changesBody && targets.some((shape) => bodyLocked(shape))) return fail(bodyLockRefusalMessage(targets));
     if (changesBody && targets.some((shape) => shape.groupOperation === "bundle")) return fail(t("lid.error.magnetsBundle"));
     const sourceFingerprint = projectShapesFingerprint(shapesRef.current);
@@ -12605,8 +12928,8 @@ export function LayerlingEditor({
     setNotice(t("lid.working"), true);
     // A body that has magnets' pockets or screws' holes from an earlier lid (Discussion #1985): the new lid's magnets or
     // screws take their place, posts and all. A lid that brings none leaves the body as it is, and is worked out as if
-    // the pockets were closed: they are no openings for its lip to go into.
-    const replacesCorners = options.magnets || options.cornerScrews;
+    // the pockets were closed: they are no openings for its lip to go into. A gasket's groove goes the same way.
+    const replacesCorners = options.magnets || options.cornerScrews || options.gasket;
     const rebuildGroup = rebuildStretchedGroupRef.current;
     const withoutCorners = rebuildGroup ? await lidTargetsWithoutCorners(targets, replacesCorners ? "all" : "pockets", rebuildGroup) : { targets };
     if ("failure" in withoutCorners) return fail(withoutCorners.failure);
@@ -12719,12 +13042,18 @@ export function LayerlingEditor({
       ...(result.grip ? [t("status.lidGrip", { count: result.grip.count, width: lidLen(result.grip.width), depth: lidLen(result.grip.depth) })] : []),
       ...(labelled ? [t(options.labelSide === "inside" && !options.stackTop ? "status.lidLabelsInside" : "status.lidLabelsOutside", { count: labelled })] : []),
       // Split over the compartments: how many lids, and with hinges that one pin goes through them all.
-      ...(result.lids && result.lids > 1 ? [t(hinge ? "status.lidSplitHinge" : "status.lidSplit", { count: result.lids })] : []),
+      // Double doors (Discussion #2907): two lids, each with its own hinge and pin on its side.
+      ...(result.lids && result.lids > 1 ? [t(options.split === "doors" ? "status.lidDoors" : hinge ? "status.lidSplitHinge" : "status.lidSplit", { count: result.lids })] : []),
     ];
+    const gasket = result.gasket;
+    if (gasket) {
+      extras.push(t("status.lidGasket", { width: lidLen2(gasket.width), height: lidLen2(gasket.height) }));
+      if (gasket.rim) extras.push(t("status.lidGasketRim"));
+    }
     const withExtras = (message: string) => [message, ...extras].join(" ");
     const handle = result.handle?.style ?? "none";
     // The click bumps' dimples and the finger notch are cut into the body as the magnets' pockets are.
-    const bodyCuts = [...(result.clickBumps ? [result.clickBumps.dimples] : []), ...(result.handle?.notch ? [result.handle.notch] : [])];
+    const bodyCuts = [...(result.clickBumps ? [result.clickBumps.dimples] : []), ...(result.handle?.notch ? [result.handle.notch] : []), ...(gasket ? [gasket.groove] : [])];
     const millimetres = (value: number) => lidLen(value);
     const screwAnswer = screw ? {
       pitch: screw.pitch, turns: Math.round(screw.turns * 1000) / 1000, depth: Math.round(screw.depth * 1000) / 1000, diameter: Math.round(screw.diameter * 1000) / 1000,
@@ -12805,7 +13134,7 @@ export function LayerlingEditor({
     // A lone box's pins go on the group made of it and the lid's parts, not on the box inside it (Discussion #2464); a box taken out of an old lid group keeps its own;
     // of several bodies each keeps its own inside the group, and one lid group whose magnets are remade keeps its own. Pins shared by a selection named the old ids: they go.
     const singleBox = targets.length === 1 && !targets[0].hole && bodyTargets.length === 1 && !bodyTargets[0].hole && bodyTargets[0].id === targets[0].id;
-    const grouped = await groupedWithMagnets(bodyTargets.map((shape) => (shape.pinnedSelections || (singleBox && shape.pinnedSizes) ? { ...shape, pinnedSizes: singleBox ? undefined : shape.pinnedSizes, pinnedSelections: undefined } : shape)), { posts: [...posts, ...(hinge ? [hinge.knuckles] : []), ...(latch ? [latch.body] : []), ...boltLabels, ...(screwThread ? [screwThread] : []), ...(bayonet ? [bayonet.lugs] : []), ...(tether ? [tether.bead] : [])], pockets }, (shapes) => buildGroupedShapeOffThread(shapes, workspaceSettingsRef.current.booleanTriangleLimit, geometryAbortRef.current?.signal));
+    const grouped = await groupedWithMagnets(bodyTargets.map((shape) => (shape.pinnedSelections || (singleBox && shape.pinnedSizes) ? { ...shape, pinnedSizes: singleBox ? undefined : shape.pinnedSizes, pinnedSelections: undefined } : shape)), { posts: [...posts, ...(hinge ? [hinge.knuckles] : []), ...(latch ? [latch.body] : []), ...boltLabels, ...(screwThread ? [screwThread] : []), ...(bayonet ? [bayonet.lugs] : []), ...(tether ? [tether.bead] : []), ...(gasket?.rim ? [gasket.rim] : [])], pockets }, (shapes) => buildGroupedShapeOffThread(shapes, workspaceSettingsRef.current.booleanTriangleLimit, geometryAbortRef.current?.signal));
     if (changed()) return fail(t("lid.error.changed"));
     if (!grouped.group) return fail(grouped.failureNotice || t(screw ? "lid.error.screwKernel" : bayonet ? "lid.error.bayonetKernel" : slide ? "lid.error.slideKernel" : hinge ? "lid.error.hingeKernel" : result.magnets ? "lid.error.magnetsKernel" : "lid.error.cutsKernel"));
     const boxSource = targets.find((shape) => !shape.hole);
@@ -12866,13 +13195,14 @@ export function LayerlingEditor({
         ? t(posts.length ? "status.lidMadeMagnetsPosts" : "status.lidMadeMagnets", { type, count: magnetCount })
         : t(options.stackTop ? "status.lidMadeUpright" : "status.lidMade", { type });
     // A pin printed apart, end plugs and a tether are bodies of their own beside the lid.
-    let loose = [...(hinge?.pin ? [hinge.pin] : []), ...(hinge?.plugs ? [hinge.plugs] : []), ...(latch?.clips ? [latch.clips] : []), ...(tether ? [tether.part] : [])];
+    let loose = [...(hinge?.pin ? [hinge.pin] : []), ...(hinge?.plugs ? [hinge.plugs] : []), ...(latch?.clips ? [latch.clips] : []), ...(tether ? [tether.part] : []), ...(gasket ? [gasket.ring] : [])];
     // Latches' bolts, bars and levers are printed on the box, not beside the lid (PR #2340).
     const onBox = new Set(latch?.clips && lidLatchOnBox(latch.style) ? [latch.clips.id] : []);
     // A lid hinged at the back or the front turned half round with what is printed on it or beside it (Discussion #2308),
-    // so its hinge lies on the same side as the box's; a stacking top prints upright and is not turned.
+    // so its hinge lies on the same side as the box's; a stacking top prints upright and is not turned. A gasket lies
+    // beyond the lid and stays there: turned with it, it would come to lie on the box.
     if (hinge && lidTurnsWithHinge(options.hinge, options.hingeSide, options.stackTop)) {
-      ({ lid, loose } = lidTurnedWithHinge(lid, loose, (part) => onBox.has(part.id)));
+      ({ lid, loose } = lidTurnedWithHinge(lid, loose, (part) => onBox.has(part.id) || part.id === gasket?.ring.id));
     }
     lid = linked(lid, body, loose);
     if (into) into({ body, lid, loose, onBox: [...onBox], message: withClosedHolesNote(withExtras(message), grouped.closedHoles) });
@@ -12883,7 +13213,7 @@ export function LayerlingEditor({
       let said = withClosedHolesNote(withExtras(message), grouped.closedHoles);
       // Posts for the magnets now stand in the box's corners, or the lid's lip goes deeper than an ordinary one: the box's
       // loose insert is cut again, clear of them.
-      if ((posts.length || options.depth > LID_DEFAULTS.depth) && targets.length === 1 && moved.some((shape) => shape.insertFor?.body === body.id)) {
+      if ((posts.length || gasket?.rim || options.depth > LID_DEFAULTS.depth) && targets.length === 1 && moved.some((shape) => shape.insertFor?.body === body.id)) {
         const again = await withInsertRemade(list, { ...targets[0], id: body.id });
         if (changed()) return fail(t("lid.error.changed"));
         if (again.insert === "remade") {
@@ -12910,6 +13240,10 @@ export function LayerlingEditor({
       ...(tether ? { tether: { partId: tether.part.id, strap: tether.strap, neckRing: Math.round(tether.neckRing * 1000) / 1000, capRing: Math.round(tether.capRing * 1000) / 1000 } } : {}),
       ...(flipTopAnswer ? { flipTop: flipTopAnswer } : {}),
       ...(gripAnswer ? { grip: gripAnswer } : {}),
+      ...(gasket ? { gasket: {
+        ringId: gasket.ring.id, ringWidth: Math.round(gasket.width * 1000) / 1000, ringHeight: Math.round(gasket.height * 1000) / 1000, ringLength: Math.round(gasket.length * 10) / 10,
+        grooveWidth: options.gasketWidth, grooveDepth: options.gasketDepth, rimThickened: Math.round(gasket.added * 100) / 100,
+      } } : {}),
       ...(slide ? { slide: { side: slide.side, grooveDepth: Math.round(slide.depth * 1000) / 1000, wall: Math.round(slide.wall * 1000) / 1000, ...(slide.frame > 0 ? { frame: slide.frame } : {}) } } : {}),
     };
   }, [commitShapes, exactLid, lidGeometryTargets, selectedShapes, withInsertRemade]);
@@ -12956,27 +13290,24 @@ export function LayerlingEditor({
         continue;
       }
       // Where the old lid lies, turned as it was turned; after a resize, beside the box again where the box now stands there.
-      const place = lidPlaceAgain(old, { x: plan.lid.x, z: plan.lid.z, elevation: plan.lid.elevation, width: shapeWidth(plan.lid), depth: shapeDepth(plan.lid) }, boundsForShapes([body]), how.clear === true);
+      const boxBounds = boundsForShapes([body]);
+      const place = lidPlaceAgain(old, { x: plan.lid.x, z: plan.lid.z, elevation: plan.lid.elevation, width: shapeWidth(plan.lid), depth: shapeDepth(plan.lid) }, boxBounds, how.clear === true);
       const dx = place.x - plan.lid.x;
       const dz = place.z - plan.lid.z;
       const dy = (place.elevation ?? 0) - (plan.lid.elevation ?? 0);
-      // The loose parts take the old ones' ids, so what Make lid answers names them as they are in the design.
-      const ids = new Map(plan.loose.map((part, index) => [part.id, link.parts?.[index] ?? part.id]));
+      // The loose parts take the old ones' ids by role, so adding or removing a pin/clips/gasket never swaps ids.
+      const ids = remadeLidLoosePartIds(plan.loose, link.parts);
       const onBox = new Set(plan.onBox.map((id) => ids.get(id) ?? id));
       const shifted = plan.loose.map((part) => ({ ...part, id: ids.get(part.id) ?? part.id, x: part.x + dx, z: part.z + dz, elevation: (part.elevation ?? 0) + dy }));
       // Only a turn made by hand carries over (PR #2340): where the old lid was turned half round with its hinge and the
       // new one is not, or the other way round (Discussion #2308), the old one's turn is taken with that half turn undone
       // or added, as the new lid already is turned with its hinge or not.
-      const turns = (given: Partial<Record<keyof LidOptions, unknown>>) => {
-        const asked = normalizeLidOptions(given);
-        return lidTurnsWithHinge(asked.hinge, asked.hingeSide, asked.stackTop);
-      };
-      const facing = turns(link.options) !== turns(options) ? lidPartsTurned([old], { x: old.x, z: old.z }, 180)[0] : old;
+      const facing = remadeLidTurns(link.options) !== remadeLidTurns(options) ? lidPartsTurned([old], { x: old.x, z: old.z }, 180)[0] : old;
       // The lid takes that turn: where it differs from the new one's only about the vertical, its loose parts beside it
-      // turn round it by as much; those printed on the box (`lidLatchOnBox`) stay with the box.
+      // turn round it by as much; those printed on the box (`lidLatchOnBox`) stay with the box, and a gasket ring stays
+      // beyond the lid when turning would land it on the box.
       const aboutVertical = Math.abs((facing.rotationX ?? 0) - (plan.lid.rotationX ?? 0)) < 1e-6 && Math.abs((facing.rotationZ ?? 0) - (plan.lid.rotationZ ?? 0)) < 1e-6;
-      const turned = aboutVertical ? lidPartsTurned(shifted, { x: place.x, z: place.z }, (facing.rotation ?? 0) - (plan.lid.rotation ?? 0)) : shifted;
-      const loose = turned.map((part, index) => (onBox.has(part.id) ? { ...plan.loose[index], id: part.id } : part));
+      const loose = remadeLidLooseParts(plan.loose, shifted, onBox, place, aboutVertical ? (facing.rotation ?? 0) - (plan.lid.rotation ?? 0) : 0, boxBounds);
       const lid: WorkplaneShape = canonicalizeShape(carryPreservedShapeMetadata(old, {
         ...plan.lid, id: old.id, name: old.name, color: old.color, ...place, rotation: facing.rotation, rotationX: facing.rotationX, rotationZ: facing.rotationZ,
         mirrorX: old.mirrorX, mirrorY: old.mirrorY, mirrorZ: old.mirrorZ, ...(old.locked ? { locked: old.locked } : {}),
@@ -13065,6 +13396,7 @@ export function LayerlingEditor({
       ...(made.hinge ? { hinge: { ...made.hinge, pinId: id(made.hinge.pinId) ?? null, plugsId: id(made.hinge.plugsId) ?? null } } : {}),
       ...(made.latches?.clipsId ? { latches: { ...made.latches, clipsId: id(made.latches.clipsId)! } } : {}),
       ...(made.tether ? { tether: { ...made.tether, partId: id(made.tether.partId)! } } : {}),
+      ...(made.gasket ? { gasket: { ...made.gasket, ringId: id(made.gasket.ringId)! } } : {}),
     };
   }, [commitShapes, makeLid, withPartsRemade]);
 
@@ -13183,7 +13515,7 @@ export function LayerlingEditor({
           // box with a loose insert taken with its dividers fixed.
           const asked = normalizeLidOptions(options, lidDefaults(getPrinterPlay()));
           const rebuildGroup = rebuildStretchedGroupRef.current;
-          const without = rebuildGroup ? await lidTargetsWithoutCorners(targets, asked.magnets || asked.cornerScrews ? "all" : "pockets", rebuildGroup) : { targets };
+          const without = rebuildGroup ? await lidTargetsWithoutCorners(targets, asked.magnets || asked.cornerScrews || asked.gasket ? "all" : "pockets", rebuildGroup) : { targets };
           if (stop()) return;
           if ("failure" in without) return done(null, without.failure);
           const geometry = await lidGeometryTargets(without.targets);
@@ -13195,7 +13527,7 @@ export function LayerlingEditor({
             if (!result.hinge || !lidTurnsWithHinge(asked.hinge, asked.hingeSide, asked.stackTop)) return done(parts, null);
             const clips = result.latch?.clips && lidLatchOnBox(result.latch.style) ? result.latch.clips : null;
             const beside = parts.filter((part) => part.role === "loose").map((part) => part.shape);
-            const turned = lidTurnedWithHinge(result.lid, beside, (shape) => shape === clips);
+            const turned = lidTurnedWithHinge(result.lid, beside, (shape) => shape === clips || shape === result.gasket?.ring);
             let next = 0;
             return done(parts.map((part) => part.role === "lid" ? { ...part, shape: turned.lid } : part.role === "loose" ? { ...part, shape: turned.loose[next++] } : part), null);
           }
@@ -13417,21 +13749,21 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     setMoldTool((current) => current && !current.busy && (otherToolOpen || !(selectedIds.length === current.targetIds.length && current.targetIds.every((id) => selectedIds.includes(id))) || toolTargetsGone(current.targetIds, shapes, false)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool?.busy, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool?.busy, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   // The panel belongs to the bodies it was opened for; another selection or conflicting tool closes it.
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || moldTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || moldTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     setLidTool((current) => current && !current.busy && (otherToolOpen || !(selectedIds.length === current.targetIds.length && current.targetIds.every((id) => selectedIds.includes(id))) || toolTargetsGone(current.targetIds, shapes, false)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool?.busy, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool?.busy, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /**
    * The search for a cable channel through `target`; the body's grid is kept while the body stays as it is. Holes of
@@ -13606,11 +13938,11 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || moldTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || moldTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     setCableTool((current) => current && !current.busy && (otherToolOpen || !(selectedIds.length === 1 && selectedIds[0] === current.targetId) || toolTargetsGone([current.targetId], shapes, true)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool?.busy, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [adapterTool, alignFramePickMode, alignMode, arrayTool, cableTool?.busy, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   const cableErrorMessage = (error: CableChannelError) => t(({
     noBody: "cable.error.noBody",
@@ -14027,11 +14359,11 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || lidTool || moldTool || flexiTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || simplifyToolId || lidTool || moldTool || flexiTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     setShellTool((current) => current && !current.busy && (otherToolOpen || toolTargetsGone(selectedIds, shapes, true)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellToolBusy, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellToolBusy, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /*
    * Ein ausgehoehlter Koerper wird nach dem Groesse-Aendern neu ausgehoehlt:
@@ -15320,7 +15652,7 @@ export function LayerlingEditor({
       return;
     }
     if (refuseLockedSelection()) return;
-    if (punchTool?.busy || cutOutTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
+    if (punchTool?.busy || cutOutTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
       setNotice(t("status.faceToolOtherTool"));
       return;
     }
@@ -15348,6 +15680,7 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setCableTool((current) => (current && !current.busy ? null : current));
     setShellTool((current) => (current && !current.busy ? null : current));
     setDeleteFaceTool((current) => (current && !current.busy ? null : current));
@@ -15358,7 +15691,7 @@ export function LayerlingEditor({
     setThreadInsertTool(null);
     setLayFlatPickMode(true);
     setNotice(t("status.layFlatStart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, closeSplit, edgeModifier, hasSelection, invalidateCadModifierSession, layFlatPickMode, shellTool?.busy, stopCruise]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, deleteFaceTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, closeSplit, edgeModifier, hasSelection, invalidateCadModifierSession, layFlatPickMode, shellTool?.busy, stopCruise]);
 
   const layFlatOnFace = useCallback((pick: LayFlatPick | null) => {
     setLayFlatPickMode(false);
@@ -15380,13 +15713,13 @@ export function LayerlingEditor({
     if (
       !hasSelection
       || mateTool || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || holePatternTool || faceTool
       || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool
     ) {
       setLayFlatPickMode(false);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, hasSelection, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, hasSelection, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   const toggleMateFaces = useCallback(() => {
     if (mateTool) {
@@ -15400,7 +15733,7 @@ export function LayerlingEditor({
       setNotice(t("status.mateSelectOne"));
       return;
     }
-    if (punchTool?.busy || cutOutTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
+    if (punchTool?.busy || cutOutTool?.busy || flexiTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || shellTool?.busy || deleteFaceTool?.busy) {
       setNotice(t("status.faceToolOtherTool"));
       return;
     }
@@ -15433,13 +15766,14 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setShellTool((current) => (current && !current.busy ? null : current));
     setDeleteFaceTool((current) => (current && !current.busy ? null : current));
     // The cable channel's end picks take the same face clicks: it gives way (Antigravity round 34).
     setCableTool((current) => (current && !current.busy ? null : current));
     setMateTool({ sourceId: source.id, step: "source", source: null, target: null, sourcePoint: null, targetPoint: null, mode: "against", gap: 0, center: false, axes: ALL_MATE_AXES, pair: 1, pivot: null, axisPoint: null });
     setNotice(t("status.mateStart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, closeSplit, edgeModifier, invalidateCadModifierSession, mateTool, selectedShapes, shellTool?.busy, stopCruise]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, deleteFaceTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, closeSplit, edgeModifier, invalidateCadModifierSession, mateTool, selectedShapes, shellTool?.busy, stopCruise]);
 
   const pickMateFace = useCallback((pick: LayFlatPick | null) => {
     if (!mateTool || mateTool.step === "ready") return;
@@ -15545,11 +15879,11 @@ export function LayerlingEditor({
     if (
       selectedIds.length !== 1 || selectedIds[0] !== mateTool.sourceId || !live || live.locked || live.hidden || (mateTool.target && (!liveTarget || liveTarget.hidden))
       || layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || holePatternTool || faceTool
       || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool
     ) setMateTool(null);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   // The thread insert tool (PR #1828): a hole for a heat-set insert, with a check of the wall and the depth.
   const magnetTool = threadInsertTool?.kind === "magnet";
@@ -15635,7 +15969,7 @@ export function LayerlingEditor({
     }
     if (
       edgeModifier || holePatternTool || faceTool || shellTool || deleteFaceTool || splitSession || simplifyToolId
-      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
+      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
     ) {
       setNotice(t("threadInsert.status.otherTool"));
       return;
@@ -15657,6 +15991,7 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
@@ -15668,7 +16003,7 @@ export function LayerlingEditor({
     setNotice(t(source
       ? kind === "magnet" ? "magnetPocket.status.pick" : "threadInsert.status.pick"
       : kind === "magnet" ? "magnetPocket.status.pickPart" : "threadInsert.status.pickPart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, threadInsertTool, closeThreadInsert, refuseBodyLockedSelection, selectedShapes, edgeModifier, holePatternTool, faceTool, shellTool, deleteFaceTool, splitSession, simplifyToolId, stopCruise]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, threadInsertTool, closeThreadInsert, refuseBodyLockedSelection, selectedShapes, edgeModifier, holePatternTool, faceTool, shellTool, deleteFaceTool, splitSession, simplifyToolId, stopCruise]);
 
   // The purple mark: the middle of the picked face, a place to start from.
   const threadInsertCenter = useMemo(() => (threadInsertTool?.face ? threadInsertSurfaceCenter(threadInsertTool.face) : null), [threadInsertTool?.face]);
@@ -15969,7 +16304,7 @@ export function LayerlingEditor({
     if (
       !threadInsertTool.busy && (
         mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
-        || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+        || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
         || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || holePatternTool || faceTool || supportRibTool
         || stencilBridgeTool || paintTool
       )
@@ -15994,7 +16329,7 @@ export function LayerlingEditor({
       selectedIds.length !== 1 || selectedIds[0] !== threadInsertTool.sourceId
       || (!threadInsertTool.busy && toolTargetsGone([threadInsertTool.sourceId], shapes, true))
     ) closeThreadInsert();
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, closeThreadInsert, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, selectedShapes, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]); // eslint-disable-line react-hooks/exhaustive-deps -- setNotice is stable
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, closeThreadInsert, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, selectedShapes, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]); // eslint-disable-line react-hooks/exhaustive-deps -- setNotice is stable
 
   // "Hole pattern" (#223): pick a flat face of the selected body, set the holes, create them as holes grouped with the body.
   const toggleHolePattern = useCallback(() => {
@@ -16016,7 +16351,7 @@ export function LayerlingEditor({
     }
     if (
       edgeModifier || shellTool || deleteFaceTool || splitSession || simplifyToolId
-      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
+      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
     ) {
       setNotice(t("status.holePatternOtherTool"));
       return;
@@ -16042,6 +16377,7 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
@@ -16058,7 +16394,7 @@ export function LayerlingEditor({
     }
     setHolePatternTool({ sourceId: source.id, step: "pick", face: null, settings: initialSettings, busy: false });
     setNotice(t("status.holePatternStart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, deleteFaceTool, edgeModifier, holePatternTool, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise, refuseBodyLockedSelection]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, deleteFaceTool, edgeModifier, holePatternTool, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise, refuseBodyLockedSelection]);
 
   const pickHolePatternFace = useCallback(async (pick: LayFlatPick | null) => {
     if (!holePatternTool || holePatternTool.step !== "pick") return;
@@ -16232,7 +16568,7 @@ export function LayerlingEditor({
       selectedIds.length !== 1
       || selectedIds[0] !== holePatternTool.sourceId
       || mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool
       // Locked, hidden or removed while open (Antigravity round 37); while it works, Apply checks the design itself.
       || (!holePatternTool.busy && toolTargetsGone([holePatternTool.sourceId], shapes, true))
@@ -16240,7 +16576,7 @@ export function LayerlingEditor({
       holePatternPickRunRef.current += 1;
       setHolePatternTool(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   // A click still waiting when the pick step ends stops waiting.
   useEffect(() => {
@@ -16268,7 +16604,7 @@ export function LayerlingEditor({
     }
     if (
       edgeModifier || shellTool || deleteFaceTool || splitSession || simplifyToolId
-      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
+      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
     ) {
       setNotice(t("status.paintOtherTool"));
       return;
@@ -16297,6 +16633,7 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
@@ -16307,7 +16644,7 @@ export function LayerlingEditor({
     setNotice(t("status.paintStart"));
     // The kernel cuts circles and lassos in: asked for now, it is there by the first stroke.
     void getManifoldRuntime().catch(() => null);
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool, edgeModifier, flexiTool?.busy, lidTool?.busy, moldTool?.busy, paintTool, punchTool?.busy, refuseLockedSelection, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, deleteFaceTool, edgeModifier, flexiTool?.busy, lidTool?.busy, moldTool?.busy, paintTool, punchTool?.busy, refuseLockedSelection, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise]);
 
   const changePaintSettings = useCallback((patch: Partial<PaintToolSettings>) => {
     setPaintTool((current) => {
@@ -16436,12 +16773,12 @@ export function LayerlingEditor({
       || selectedIds.length !== 1 || selectedIds[0] !== paintTool.sourceId
       || mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
       || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || threadInsertTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId
     ) {
       setPaintTool(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /** The colours the panel offers: those of the design's bodies and of their paint, the one chosen now included. */
   const paintPalette = useMemo(() => {
@@ -16471,7 +16808,7 @@ export function LayerlingEditor({
     }
     if (
       edgeModifier || shellTool || deleteFaceTool || splitSession || simplifyToolId
-      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
+      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
     ) {
       setNotice(t("status.faceToolOtherTool"));
       return;
@@ -16497,6 +16834,7 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
@@ -16506,7 +16844,7 @@ export function LayerlingEditor({
     setCableTool((current) => (current && !current.busy ? null : current));
     setFaceTool({ sourceId: source.id, faces: [], fingerprint: "", settings: DEFAULT_FACE_TOOL, busy: false });
     setNotice(t("status.faceToolStart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, deleteFaceTool, edgeModifier, faceTool, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise, refuseBodyLockedSelection]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, deleteFaceTool, edgeModifier, faceTool, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise, refuseBodyLockedSelection]);
 
   const pickFaceToolFace = useCallback(async (pick: LayFlatPick | null) => {
     if (!faceTool || faceTool.busy) return;
@@ -16677,14 +17015,14 @@ export function LayerlingEditor({
       selectedIds.length !== 1
       || selectedIds[0] !== faceTool.sourceId
       || mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || holePatternTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool
       || (!faceTool.busy && toolTargetsGone([faceTool.sourceId], shapes, true))
     ) {
       faceToolPickRunRef.current += 1;
       setFaceTool(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   useEffect(() => {
     if (!faceTool) faceToolPickAbortRef.current?.abort();
@@ -16711,7 +17049,7 @@ export function LayerlingEditor({
     }
     if (
       edgeModifier || shellTool || deleteFaceTool || splitSession || simplifyToolId
-      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
+      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
     ) {
       setNotice(t("status.faceToolOtherTool"));
       return;
@@ -16737,6 +17075,7 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
@@ -16745,7 +17084,7 @@ export function LayerlingEditor({
     setCableTool((current) => (current && !current.busy ? null : current));
     setSupportRibTool({ sourceId: source.id, step: "pick", face: null, settings: readSupportRibSettings(readPrintCheckSettings().nozzle), busy: false });
     setNotice(t("status.supportRibStart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool, edgeModifier, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseBodyLockedSelection, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise, supportRibTool]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, deleteFaceTool, edgeModifier, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseBodyLockedSelection, selectedShapes, shellTool, simplifyToolId, splitSession, stopCruise, supportRibTool]);
 
   const pickSupportRibFace = useCallback(async (pick: LayFlatPick | null) => {
     if (!supportRibTool || supportRibTool.step !== "pick") return;
@@ -16892,14 +17231,14 @@ export function LayerlingEditor({
       selectedIds.length !== 1
       || selectedIds[0] !== supportRibTool.sourceId
       || mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || holePatternTool || faceTool || stencilBridgeTool || paintTool || threadInsertTool
       || (!supportRibTool.busy && toolTargetsGone([supportRibTool.sourceId], shapes, true))
     ) {
       supportRibPickRunRef.current += 1;
       setSupportRibTool(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   useEffect(() => {
     if (supportRibTool?.step !== "pick") supportRibPickAbortRef.current?.abort();
@@ -16925,7 +17264,7 @@ export function LayerlingEditor({
     }
     if (
       edgeModifier || shellTool || deleteFaceTool || splitSession || simplifyToolId
-      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
+      || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy
     ) {
       setNotice(t("status.faceToolOtherTool"));
       return;
@@ -16952,13 +17291,14 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setCableTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
     setStencilBridgeTool({ sourceIds: selectedShapes.map((shape) => shape.id), settings: readStencilBridgeToolSettings(), busy: false });
     setNotice(t("status.stencilBridgesStart"));
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, deleteFaceTool, edgeModifier, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseBodyLockedSelection, selectedShapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, stopCruise]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, deleteFaceTool, edgeModifier, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseBodyLockedSelection, selectedShapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, stopCruise]);
 
   const changeStencilBridgeSettings = useCallback((patch: Partial<StencilBridgeToolSettings>) => {
     setStencilBridgeTool((current) => {
@@ -17084,14 +17424,14 @@ export function LayerlingEditor({
       selectedIds.length !== stencilBridgeTool.sourceIds.length
       || stencilBridgeTool.sourceIds.some((id) => !selected.has(id))
       || mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || deleteFaceTool || edgeModifier || splitSession || simplifyToolId || holePatternTool || faceTool || supportRibTool || paintTool || threadInsertTool
       // A body locked, hidden or removed while the panel is open (Antigravity round 36).
       || (!stencilBridgeTool.busy && toolTargetsGone(stencilBridgeTool.sourceIds, shapes, true))
     ) {
       setStencilBridgeTool(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   // The worker reads the body's faces for picking; the tool starts empty and fills in when they come.
   // `error`: a refusal that is still to be read stays in the panel while the faces come again.
@@ -17127,7 +17467,7 @@ export function LayerlingEditor({
       setNotice(t("status.bundleNotOneBody"));
       return;
     }
-    if (shellTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy) {
+    if (shellTool?.busy || lidTool?.busy || moldTool?.busy || cookieCutterTool?.busy || adapterTool?.busy || cableTool?.busy || flexiTool?.busy || cutOutTool?.busy || punchTool?.busy) {
       setNotice(t("status.faceToolOtherTool"));
       return;
     }
@@ -17159,12 +17499,13 @@ export function LayerlingEditor({
     setLidTool((current) => (current && !current.busy ? null : current));
     setMoldTool((current) => (current && !current.busy ? null : current));
     setCookieCutterTool((current) => (current && !current.busy ? null : current));
+    setAdapterTool((current) => (current && !current.busy ? null : current));
     setFlexiTool((current) => (current && !current.busy ? null : current));
     setCutOutTool((current) => (current && !current.busy ? null : current));
     setPunchTool((current) => (current && !current.busy ? null : current));
     setPaintTool(null);
     readDeleteFaces(selectedShape);
-  }, [cableTool?.busy, cookieCutterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, closeSplit, deleteFaceTool, edgeModifier, invalidateCadModifierSession, readDeleteFaces, selectedShape, selectedShapes.length, shellTool?.busy, stopCruise, refuseBodyLockedSelection]);
+  }, [cableTool?.busy, cookieCutterTool?.busy, adapterTool?.busy, cutOutTool?.busy, flexiTool?.busy, lidTool?.busy, moldTool?.busy, punchTool?.busy, refuseLockedSelection, closeSplit, deleteFaceTool, edgeModifier, invalidateCadModifierSession, readDeleteFaces, selectedShape, selectedShapes.length, shellTool?.busy, stopCruise, refuseBodyLockedSelection]);
 
   const toggleDeleteFace = useCallback((faceId: number, wall: boolean) => {
     setDeleteFaceTool((current) => {
@@ -17215,13 +17556,13 @@ export function LayerlingEditor({
       selectedIds.length !== 1
       || selectedIds[0] !== deleteFaceTool.shapeId
       || mateTool || layFlatPickMode || alignMode || mirrorMode || alignFramePickMode || pivotPickMode || arrayTool || scalePercentTool
-      || shellTool || lidTool || moldTool || cookieCutterTool || cableTool || flexiTool || cutOutTool || punchTool
+      || shellTool || lidTool || moldTool || cookieCutterTool || adapterTool || cableTool || flexiTool || cutOutTool || punchTool
       || edgeModifier || splitSession || simplifyToolId || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool
     ) {
       deleteFaceRunRef.current += 1;
       setDeleteFaceTool(null);
     }
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedIds, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   // Undo, a nudge or a treatment taken back in the panel changes the body under the picked faces:
   // its faces are read again and the picks start over, a moment later so a held arrow key reads
@@ -17657,15 +17998,50 @@ export function LayerlingEditor({
   }, [selectionLocked, refuseLockedSelection, commitShapes, selectedIds, selectedShapes, activeRotationPivot]);
 
   /**
-   * A socket with screw holes (D-Sub 9) chosen for an opening: the opening takes it, and it and its
-   * two screw holes become one group in its place, selected, in one step to undo.
+   * A socket with screw holes (D-Sub 9, Toslink) chosen for an opening: the opening takes it, and it and its
+   * screw holes become one group in its place, selected, in one step to undo.
    */
   const choosePortPresetWithScrewHoles = useCallback((patch: Partial<WorkplaneShape>) => {
-    const port = selectedShapes.length === 1 ? selectedShape : null;
-    if (!port || bodyLocked(port) || !shapesRef.current.some((shape) => shape.id === port.id)) return;
-    const group = portWithScrewHolesGroup(canonicalizeShape({ ...port, ...patch }));
-    if (!group) return;
-    commitShapes(shapesRef.current.map((shape) => (shape.id === port.id ? group : shape)), group.id, t("status.portScrewHolesAdded"));
+    // As it is now, not as last drawn: a slider being dragged sends one change after the other.
+    const port = selectedShapes.length === 1 ? shapesRef.current.find((shape) => shape.id === selectedShape?.id) : undefined;
+    if (!port || bodyLocked(port)) return;
+    // The socket's group (D-Sub 9, Toslink) selected: its panel shows the opening's settings (#2950), and a change
+    // builds it again - with the new socket's screw holes, or as the opening alone. An opening that just left its
+    // group during a drag, its panel not yet redrawn, takes the next value here too. Either way it keeps its id,
+    // so the selection, a note on it and a slider being dragged stay on it.
+    const opening = port.kind === "port" ? canonicalizeShape({ ...port, ...patch }) : null;
+    const group = opening ? portWithScrewHolesGroup(opening) : null;
+    const changed = !opening ? changedPortOfScrewHoleGroup(port, patch) : group ? canonicalizeShape({ ...group, id: port.id }) : opening;
+    if (!changed) return;
+    const next = shapesRef.current.map((shape) => (shape.id === port.id ? changed : shape));
+    // While a value is dragged or typed it is one step to undo, written when it ends, as with updateShape.
+    if (projectInteractionActiveRef.current) {
+      interactionHistoryChangedRef.current = true;
+      shapesRef.current = next;
+      setShapes(next);
+      return;
+    }
+    commitShapes(next, changed.id, group ? t("status.portScrewHolesAdded") : undefined);
+  }, [commitShapes, selectedShape, selectedShapes.length]);
+
+  /**
+   * The U channel's lid switch (Discussion #2929): on a channel it lays a lid in front of it, upside down for printing,
+   * with the printer's play, or takes the lid away; on a lid it takes the lid away and selects its channel.
+   */
+  const setUChannelLid = useCallback((on: boolean) => {
+    const target = selectedShapes.length === 1 ? selectedShape : null;
+    if (!target || !(isUChannel(target) || target.bentTubeLid) || bodyLocked(target)) return;
+    const shapes = shapesRef.current;
+    const channel = target.bentTubeLid ? shapes.find((shape) => shape.id === target.bentTubeLid?.of) ?? null : target;
+    const lid = target.bentTubeLid ? target : channel ? uChannelLidOf(channel, shapes) : null;
+    if (on) {
+      if (!channel || !isUChannel(channel) || lid) return;
+      const made = newUChannelLid(channel, uChannelLidPlay(getPrinterPlay()));
+      commitShapes([...shapes, made], [channel.id], t("status.uChannelLidAdded"));
+      return;
+    }
+    if (!lid || bodyLocked(lid)) return;
+    commitShapes(shapes.filter((shape) => shape.id !== lid.id), channel ? [channel.id] : [], t("status.uChannelLidRemoved"));
   }, [commitShapes, selectedShape, selectedShapes.length]);
 
   /**
@@ -17771,7 +18147,7 @@ export function LayerlingEditor({
   // Another tool opens its panel where this one stands, and what it applies changes the design anyway: the check gives way,
   // and does not open over it.
   const otherToolPanelOpen = Boolean(
-    historyViewIndex !== null || arrayTool || scalePercentTool || simplifyToolId || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || mateTool || cookieCutterTool || flexiTool
+    historyViewIndex !== null || arrayTool || scalePercentTool || simplifyToolId || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || mateTool || cookieCutterTool || adapterTool || flexiTool
     || lidTool || moldTool || cableTool || cutOutTool || punchTool || shellTool || deleteFaceTool || splitSession || edgeModifier,
   );
   /**
@@ -18499,12 +18875,144 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || moldTool || cableTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || moldTool || cableTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     const eligible = selectedShapes.filter((shape) => !isNonSolidShape(shape) && !shape.hidden);
     setCookieCutterTool((current) => current && !current.busy && (otherToolOpen || !(eligible.length === current.targetIds.length && current.targetIds.every((id) => eligible.some((shape) => shape.id === id))) || toolTargetsGone(current.targetIds, shapes, true)) ? null : current);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool?.busy, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedShapes, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool?.busy, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedShapes, shapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+
+  /**
+   * An adapter between two bodies: a body of its own from the end of the one to the end of the other. Both stay as they are,
+   * locked ones too. The same code the MCP action uses.
+   */
+  const makeAdapter = useCallback(async (given: unknown, targets: readonly WorkplaneShape[], stillWanted?: () => boolean) => {
+    const fail = (message: string) => {
+      setNotice(message, true);
+      return { ok: false as const, message };
+    };
+    const bodies = adapterTargets(targets);
+    if (bodies.length !== 2) return fail(t("adapter.error.needsTwo"));
+    const sourceFingerprint = projectShapesFingerprint(bodies);
+    const sourceProjectId = projectInfoRef.current.projectId;
+    const result = await adapterForShapesOffThread(bodies, normalizeAdapterOptions(given));
+    if (stillWanted && !stillWanted()) return { ok: false as const, message: "" };
+    const live = bodies.map((shape) => shapesRef.current.find((current) => current.id === shape.id));
+    if (projectInfoRef.current.projectId !== sourceProjectId || live.some((shape) => !shape) || projectShapesFingerprint(live as WorkplaneShape[]) !== sourceFingerprint) {
+      return fail(t("status.adapterChanged"));
+    }
+    if (!result.adapter) return fail(result.error);
+    const adapter = withSelectionPivot(result.adapter, activeRotationPivot);
+    commitShapes([...shapesRef.current, adapter], adapter.id, t("status.adapterMade"));
+    return { ok: true as const, id: adapter.id, sides: result.sides, openings: result.openings };
+  }, [activeRotationPivot, commitShapes]);
+
+  const adapterRunRef = useRef(0);
+
+  const startAdapterTool = useCallback(() => {
+    if (adapterTool) {
+      adapterRunRef.current += 1;
+      setAdapterTool(null);
+      return;
+    }
+    const targets = adapterTargets(selectedShapes);
+    if (targets.length !== 2) {
+      setNotice(t("adapter.error.needsTwo"));
+      return;
+    }
+    if (busyBodyPanel) {
+      setNotice(t("status.faceToolOtherTool"));
+      return;
+    }
+    closeConflictingTools("adapter");
+    closeOtherBodyTools("adapter");
+    let settings = ADAPTER_DEFAULTS;
+    try {
+      // The sides belong to the bodies they were picked for; each pair starts with the ends found for it.
+      settings = { ...normalizeAdapterOptions(JSON.parse(window.localStorage.getItem(ADAPTER_SETTINGS_STORAGE_KEY) ?? "null")), sideA: "auto", sideB: "auto" };
+    } catch {
+      // Nothing kept that can be read: the defaults.
+    }
+    setAdapterTool({ settings, targetIds: targets.map((shape) => shape.id), busy: false, error: null });
+  }, [adapterTool, busyBodyPanel, closeConflictingTools, closeOtherBodyTools, selectedShapes]);
+
+  const applyAdapterTool = useCallback(() => {
+    if (!adapterTool || adapterTool.busy) return;
+    const { settings, targetIds } = adapterTool;
+    const targets = targetIds.map((id) => shapesRef.current.find((shape) => shape.id === id)).filter((shape): shape is WorkplaneShape => Boolean(shape));
+    if (targets.length !== 2) {
+      setAdapterTool(null);
+      return;
+    }
+    try {
+      window.localStorage.setItem(ADAPTER_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Not kept for next time, but made all the same.
+    }
+    const run = ++adapterRunRef.current;
+    setAdapterTool((current) => current ? { ...current, busy: true, error: null } : current);
+    void makeAdapter(settings, targets, () => adapterRunRef.current === run).then((result) => {
+      if (adapterRunRef.current !== run) return;
+      if (result.ok) setAdapterTool(null);
+      else setAdapterTool((current) => current ? { ...current, busy: false, error: result.message } : current);
+    }).catch((error: unknown) => {
+      if (adapterRunRef.current !== run) return;
+      // The worker died or a step threw: the panel must not stay busy for good.
+      const message = error instanceof Error ? localizedError(error.message) : String(error);
+      setAdapterTool((current) => current ? { ...current, busy: false, error: message } : current);
+      setNotice(message, true);
+    });
+  }, [adapterTool, makeAdapter]);
+
+  const adapterToolOpen = Boolean(adapterTool);
+  useEffect(() => {
+    if (!adapterToolOpen) adapterRunRef.current += 1;
+  }, [adapterToolOpen]);
+  // The panel belongs to the two bodies it was opened for; another selection or conflicting tool closes it.
+  useEffect(() => {
+    const otherToolOpen = Boolean(
+      layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
+      || splitSession || edgeModifier || simplifyToolId || shellTool || flexiTool || lidTool || moldTool || cableTool || cookieCutterTool
+      || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
+    );
+    const eligible = adapterTargets(selectedShapes);
+    setAdapterTool((current) => current && !current.busy && (otherToolOpen || eligible.length !== 2 || !current.targetIds.every((id) => eligible.some((shape) => shape.id === id))) ? null : current);
+  }, [adapterTool?.busy, alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, selectedShapes, shellTool, simplifyToolId, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+
+  // The adapter as it would come out, drawn grey between the two bodies while the panel is open, the way the lid's preview
+  // is: worked out off the page a moment after the last change, a newer change calling the older off.
+  const [adapterPreview, setAdapterPreview] = useState<{ parts: LidPreviewPart[] | null; working: boolean; note: string | null; sides: [AdapterSide, AdapterSide] | null } | null>(null);
+  const adapterPreviewKey = useMemo(() => {
+    if (!adapterTool || adapterTool.busy) return null;
+    const targets = adapterTool.targetIds.map((id) => shapes.find((shape) => shape.id === id)).filter((shape): shape is WorkplaneShape => Boolean(shape));
+    if (targets.length !== 2) return null;
+    // The bodies themselves are part of the key: moved or resized with the panel open, the preview follows.
+    return JSON.stringify({ targetIds: adapterTool.targetIds, settings: adapterTool.settings, bodies: projectShapesFingerprint(targets) });
+  }, [adapterTool, shapes]);
+  useEffect(() => {
+    if (!adapterPreviewKey) {
+      setAdapterPreview(null);
+      return;
+    }
+    const { targetIds, settings } = JSON.parse(adapterPreviewKey) as { targetIds: string[]; settings: AdapterOptions };
+    const controller = new AbortController();
+    setAdapterPreview((last) => ({ parts: last?.parts ?? null, working: true, note: null, sides: last?.sides ?? null }));
+    const timer = window.setTimeout(() => {
+      const targets = targetIds.map((id) => shapesRef.current.find((shape) => shape.id === id)).filter((shape): shape is WorkplaneShape => Boolean(shape));
+      adapterForShapesOffThread(targets, settings, controller.signal, true).then((result) => {
+        if (controller.signal.aborted) return;
+        setAdapterPreview(result.adapter
+          ? { parts: [{ shape: result.adapter, role: "lid" }], working: false, note: null, sides: result.sides }
+          : { parts: null, working: false, note: result.error, sides: null });
+      }).catch(() => {
+        if (!controller.signal.aborted) setAdapterPreview({ parts: null, working: false, note: t("adapter.error.kernel"), sides: null });
+      });
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [adapterPreviewKey]);
 
   // Each step answers with what happened, so the buttons can show it and MCP can pass it on.
   const refuseOpenGroupStep = useCallback((message: string): OpenGroupOutcome => {
@@ -20118,6 +20626,7 @@ export function LayerlingEditor({
       toolInsertCreateRunRef.current += 1;
       toolInsertAbortRef.current?.abort();
       toolInsertAbortRef.current = null;
+      setToolInsertEditId(null);
     }
   }, [toolInsertPanelOpen]);
   useEffect(() => () => {
@@ -20169,7 +20678,65 @@ export function LayerlingEditor({
     const [shape] = ontoActivePlate([built]);
     commitShapes([...shapesRef.current, shape], [shape.id], t("status.toolInsertAdded"));
     setToolInsertPanelOpen(false);
+    return shape.id;
   }, [commitShapes, ontoActivePlate]);
+
+  /**
+   * The tool insert window's button when it was opened again for an insert (Discussion #2427): the insert made anew with
+   * the settings and pockets as they are now, where the old one stands. If the insert was changed or removed meanwhile,
+   * nothing is replaced and the window says so.
+   */
+  const updateToolInsert = useCallback(async (outline: PocketOutline, settings: ToolInsertSettings) => {
+    const current = toolInsertEditId ? shapesRef.current.find((shape) => shape.id === toolInsertEditId) : undefined;
+    if (!current || !toolInsertOf(current)) throw new Error(t("toolInsert.editGone"));
+    if (bodyLocked(current)) throw new Error(bodyLockRefusalMessage([current]));
+    const sourceFingerprint = projectShapesFingerprint([current]);
+    const sourceProjectId = projectInfoRef.current.projectId;
+    const run = ++toolInsertCreateRunRef.current;
+    toolInsertAbortRef.current?.abort();
+    const controller = new AbortController();
+    toolInsertAbortRef.current = controller;
+    let next: WorkplaneShape;
+    try {
+      next = await regeneratedToolInsertShape(current, outline, settings, workspaceSettingsRef.current.booleanTriangleLimit, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted || toolInsertCreateRunRef.current !== run) return;
+      throw error;
+    } finally {
+      if (toolInsertAbortRef.current === controller) toolInsertAbortRef.current = null;
+    }
+    if (controller.signal.aborted || toolInsertCreateRunRef.current !== run || projectInfoRef.current.projectId !== sourceProjectId || historyViewStateRef.current) return;
+    const target = shapesRef.current.find((shape) => shape.id === current.id);
+    if (!target || projectShapesFingerprint([target]) !== sourceFingerprint) throw new Error(t("toolInsert.editGone"));
+    if (bodyLocked(target)) throw new Error(bodyLockRefusalMessage([target]));
+    if (!commitShapes(shapesRef.current.map((shape) => (shape.id === current.id ? next : shape)), [next.id], t("status.toolInsertUpdated"))) return;
+    setToolInsertPanelOpen(false);
+    return next.id;
+  }, [commitShapes, toolInsertEditId]);
+
+  // The insert the window is open for, as it was made; null for a new one.
+  const toolInsertEditing = useMemo(() => {
+    if (!toolInsertPanelOpen || !toolInsertEditId) return null;
+    const record = toolInsertOf(shapes.find((shape) => shape.id === toolInsertEditId));
+    return record ? { id: toolInsertEditId, record } : null;
+  }, [shapes, toolInsertEditId, toolInsertPanelOpen]);
+
+  // The tool insert card in the properties panel: "Change settings" opens the window again for the selected insert.
+  const toolInsertControls = useMemo(() => {
+    const record = selectedShapes.length === 1 && !bodyLocked(selectedShape) ? toolInsertOf(selectedShape) : null;
+    if (!record || !selectedShape) return null;
+    const id = selectedShape.id;
+    return {
+      settings: record.settings,
+      pockets: record.pockets.rings.length,
+      onEdit: () => {
+        setIconTagPanelOpen(false);
+        setQrCodePanelOpen(false);
+        setToolInsertEditId(id);
+        setToolInsertPanelOpen(true);
+      },
+    };
+  }, [selectedShape, selectedShapes.length]);
 
   /** The QR code card's "Make again": the selected code with a new text, where it stood and as wide as it is. */
   const regenerateSelectedQrCode = useCallback(async (text: string) => {
@@ -20539,11 +21106,11 @@ export function LayerlingEditor({
   useEffect(() => {
     const otherToolOpen = Boolean(
       layFlatPickMode || alignMode || mirrorMode || pivotPickMode || alignFramePickMode || arrayTool || scalePercentTool
-      || splitSession || edgeModifier || shellTool || flexiTool || lidTool || moldTool || cableTool || cookieCutterTool
+      || splitSession || edgeModifier || shellTool || flexiTool || lidTool || moldTool || cableTool || cookieCutterTool || adapterTool
       || cutOutTool || punchTool || deleteFaceTool || holePatternTool || faceTool || supportRibTool || stencilBridgeTool || paintTool || threadInsertTool || mateTool,
     );
     if (simplifyToolId && (!simplifyToolShape || otherToolOpen)) setSimplifyToolId(null);
-  }, [alignFramePickMode, alignMode, arrayTool, cableTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, shellTool, simplifyToolId, simplifyToolShape, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
+  }, [alignFramePickMode, alignMode, arrayTool, cableTool, adapterTool, cookieCutterTool, cutOutTool, deleteFaceTool, edgeModifier, faceTool, flexiTool, holePatternTool, layFlatPickMode, lidTool, mateTool, mirrorMode, moldTool, paintTool, pivotPickMode, punchTool, scalePercentTool, shellTool, simplifyToolId, simplifyToolShape, splitSession, stencilBridgeTool, supportRibTool, threadInsertTool]);
 
   /** Puts a font of one's own on every selected text and on the letters of every selected bin with a text, as one step. */
   const applyCustomFontToSelection = useCallback((fontId: string) => {
@@ -21390,9 +21957,13 @@ export function LayerlingEditor({
         if (deleted.length === 0) throw new Error("No matching objects to delete");
         // A locked object stays, as the editor's Delete leaves it.
         if (deleted.some((shape) => bodyLocked(shape))) throw new Error("Unlock the objects before deleting them");
-        commitShapes(currentShapes().filter((shape) => !ids.has(shape.id)), [], tPlural(deleted.length, "status.mcpDeletedOne", "status.mcpDeletedMany"));
+        // A U channel's lid goes with it, and is named in the answer.
+        const remaining = withoutShapesAndTheirLids(currentShapes(), ids);
+        const kept = new Set(remaining.map((shape) => shape.id));
+        const gone = currentShapes().filter((shape) => !kept.has(shape.id));
+        commitShapes(remaining, [], tPlural(gone.length, "status.mcpDeletedOne", "status.mcpDeletedMany"));
         selectedIdsRef.current = [];
-        return { deletedIds: deleted.map((shape) => shape.id), deletedCount: deleted.length };
+        return { deletedIds: gone.map((shape) => shape.id), deletedCount: gone.length };
       }
 
       if (command.action === "move_object") {
@@ -21455,6 +22026,7 @@ export function LayerlingEditor({
         // A size on its own is a profiled tube's size across flats: a hexagon is wider than deep (#2556).
         // The flat rectangle is the bent tube's (a ribbon slot); a straight tube gets one by its width and depth.
         if ((kind === "tube" || kind === "ring") && params.bentTubeProfile === "rectangle") throw new Error("bentTubeProfile rectangle is for a bent tube: give a straight tube the square profile and its width and depth");
+        if ((kind === "tube" || kind === "ring") && params.bentTubeProfile === "uChannel") throw new Error("bentTubeProfile uChannel is for a bent tube: a straight tube has no open side");
         const sizedTubeProfile = (kind === "tube" || kind === "ring") && params.width === undefined && params.depth === undefined && mcpOptionalNumber(params.size) !== undefined
           ? tubeProfilesOf({ bentTubeProfile: params.bentTubeProfile as WorkplaneShape["bentTubeProfile"] }).profile : undefined;
         const sizedTubeBox = sizedTubeProfile ? tubeProfileFootprint(sizedTubeProfile, mcpOptionalNumber(params.size)!) : undefined;
@@ -21556,6 +22128,8 @@ export function LayerlingEditor({
             const pattern = skadisBoardPatternSetting(params.skadisBoardPattern, shape.skadisPart);
             shape = { ...shape, skadisBoardPattern: pattern, skadisPatternRib: pattern ? shape.skadisPatternRib : undefined };
           }
+          // Hooks and pegs placed by hand: a text that is no marks is refused, not quietly left to the part.
+          if (shape.kind === "skadis" && params.skadisHookMarks !== undefined) shape = { ...shape, skadisHookMarks: skadisHookMarksSetting(params.skadisHookMarks, shape.skadisPart) };
           if (shape.kind === "cove" && params.coveLand !== undefined) shape = { ...shape, coveLand: mcpCoveLand(params.coveLand, shapeWidth(shape), shape.height) };
           if (shape.kind === "cove" && params.coveRadius !== undefined) shape = { ...shape, coveRadius: mcpCoveRadius(params.coveRadius, shapeWidth(shape), shape.height, shape.coveLand ?? 0) };
           if (typeof params.tubeBoreHole === "boolean" && (shape.kind === "tube" || shape.kind === "ring" || shape.kind === "bentTube" || (shape.kind === "skadis" && shape.skadisPart === "tClipSeat"))) shape = { ...shape, tubeBoreHole: params.tubeBoreHole || undefined };
@@ -21593,6 +22167,13 @@ export function LayerlingEditor({
           if (shape.kind === "brick") shape = { ...shape, ...brickCreatePatch(shape, { width: requestedWidth, depth: requestedDepth, height: requestedHeight }) };
           // Braille keeps ISO 17049 dots untouched; an optional size adjusts plate width, depth or thickness independently.
           if (shape.kind === "braille") {
+            if (normalizeBrailleGrade(shape.brailleGrade) === "grade2") {
+              const brailleProjectId = projectInfoRef.current.projectId;
+              await loadLiblouis();
+              if (projectInfoRef.current.projectId !== brailleProjectId) {
+                throw new Error("The project changed while creating the shape");
+              }
+            }
             shape = {
               ...shape,
               ...brailleCreatePatch(shape, {
@@ -21696,9 +22277,9 @@ export function LayerlingEditor({
           shape = canonicalizeShape({ ...shape, ...restingPatchWithOwnTurn(shape, { x, z }, elevation, libraryAssetTurnX(roofAsset), mcpNumber(params.rotation, 0), mcpNumber(params.rotationZ, 0)) });
         }
         const committedShape = canonicalizeShape(bakeShapeTransformIntoMesh(shape));
-        // A D-Sub opening comes grouped with its two screw holes, as the editor's socket list makes it; portScrewHoles false leaves them out.
+        // A D-Sub or Toslink opening comes grouped with its screw holes, as the editor's socket list makes it; portScrewHoles false leaves them out.
         const withScrewHoles = committedShape.kind === "port" && params.portScrewHoles !== false ? portWithScrewHolesGroup(committedShape) : null;
-        if (committedShape.kind === "port" && params.portScrewHoles === true && !withScrewHoles) throw new Error("portScrewHoles needs a port opening whose socket has screw holes (portPreset dsub9)");
+        if (committedShape.kind === "port" && params.portScrewHoles === true && !withScrewHoles) throw new Error("portScrewHoles needs a port opening whose socket has screw holes (portPreset dsub9 or toslink)");
         if (params.gridfinityKeys === true && gridfinitySwallowtailKeyCount({ ...committedShape, depth: shapeDepth(committedShape) }) === 0) throw new Error(MCP_GRIDFINITY_KEYS_NEEDS);
         if (params.gridfinityClips === true && !(committedShape.kind === "gridfinity" && gridfinityPlan({ ...committedShape, depth: shapeDepth(committedShape) }).clipNotches)) throw new Error(MCP_GRIDFINITY_CLIPS_NEEDS);
         if (params.gridfinityLabels === true && !(committedShape.kind === "gridfinity" && gridfinitySwapLabels({ ...committedShape, depth: shapeDepth(committedShape) }).length)) throw new Error(MCP_GRIDFINITY_LABELS_NEEDS);
@@ -21938,6 +22519,9 @@ export function LayerlingEditor({
         // Merkmalsfeld: Seitenzahl, Kegelradien, Zahnrad, Gewinde, Feder,
         // Beschriftung. Was die Art gar nicht kennt, faellt dabei weg.
         const shapeParams = target.kind === "thread" ? mcpThreadSizeParams(params, threadSettings(target).profile, threadSettings(target).taper, threadStandardSize(threadSettings(target))) : params;
+        if ((params.portClearance !== undefined || params.portProfile !== undefined) && portOfScrewHoleGroup(target)) {
+          throw new Error("This port opening is grouped with its screw holes: ungroup it first (ungroup_objects), then change portClearance or portProfile on the opening.");
+        }
         const settings = mcpShapeCustomization(target.kind, shapeParams);
         (Object.keys(settings) as (keyof ShapeCustomization)[]).forEach((key) => {
           const value = settings[key];
@@ -21975,6 +22559,8 @@ export function LayerlingEditor({
           // A rib width without a pattern (a solid board or another part) is not kept.
           delete patch.skadisPatternRib;
         }
+        // Hooks and pegs placed by hand: checked the same way; "" gives the placing back to the part.
+        if (target.kind === "skadis" && params.skadisHookMarks !== undefined) patch.skadisHookMarks = skadisHookMarksSetting(params.skadisHookMarks, patch.skadisPart ?? target.skadisPart);
         if (target.kind === "skadis") Object.assign(patch, mcpSkadisUpdatePatch(target, patch, params));
         // A rounded box with a radius of its own at each corner is built from those: one radius set here takes their
         // place, or the body would not change.
@@ -22000,6 +22586,9 @@ export function LayerlingEditor({
         }
         if (target.kind === "keyhole") {
           Object.assign(patch, mcpKeyholeSettingsPatch(target, patch));
+        }
+        if (target.kind === "arrow") {
+          Object.assign(patch, mcpArrowStyleChange(target, patch));
         }
         // The bore for a motor shaft (Discussion #2436): "round" clears the form, which the settings above leave
         // out, and a new form without a width starts from its own, as in the properties.
@@ -22095,6 +22684,8 @@ export function LayerlingEditor({
           const nextDepth = skadisDepthForPlate(plate, withSettings.skadisClearance ?? 0.2, skadisArmReach({ skadisPart: undefined, skadisHookStyle: style, skadisArm: withSettings.skadisArm }));
           Object.assign(patch, typeof params.skadisHookStyle === "string" ? { skadisHookStyle: style === "standard" ? undefined : style } : {}, typeof params.depth === "number" || typeof params.size === "number" ? {} : { depth: nextDepth, size: resizedShapeSize(shapeWidth(withSettings), nextDepth) });
         }
+        // With the snap lock the hook grows to the size its tongue needs, and a turned one keeps its lowest point.
+        if (target.kind === "skadis") Object.assign(patch, mcpSkadisSnapLockPatch(target, patch));
         // A joiner's board changed without a depth: the plate keeps its thickness and the depth follows, as in the
         // inspector; otherwise the plate would shrink unseen (Wall-System joiner by @marcus040473, PR #2551; round 32).
         if (target.kind === "skadis" && normalizeSkadisPart(target.skadisPart) === "joiner" && typeof params.skadisBoard === "number" && typeof params.depth !== "number" && typeof params.size !== "number") {
@@ -22168,6 +22759,17 @@ export function LayerlingEditor({
           // braillePlateWidth/Depth 0 resets that axis back to automatic (grid + 2 * brailleMargin); normalizeShapeCustomizations maps 0 to undefined and omits it above.
           if (params.braillePlateWidth === 0) patch.braillePlateWidth = undefined;
           if (params.braillePlateDepth === 0) patch.braillePlateDepth = undefined;
+          if (normalizeBrailleGrade(patch.brailleGrade ?? target.brailleGrade) === "grade2") {
+            const brailleProjectId = projectInfoRef.current.projectId;
+            await loadLiblouis();
+            if (projectInfoRef.current.projectId !== brailleProjectId) {
+              throw new Error("The project changed while updating the object");
+            }
+            const liveBraille = findShape(target.id);
+            if (!liveBraille || (liveBraille.locked && params.locked !== false)) {
+              throw new Error("The object changed while updating");
+            }
+          }
           // Braille: normalizes settings and updates its box; optional size changes plate width, depth or thickness independently.
           Object.assign(patch, brailleUpdatePatch(target, patch));
         }
@@ -22189,6 +22791,7 @@ export function LayerlingEditor({
         Object.assign(patch, mcpGridfinityOutlinePatch({ ...target, ...patch }, params));
         if ((target.kind === "tube" || target.kind === "ring") && (params.bentTubeProfile !== undefined || params.bentTubeInnerProfile !== undefined)) {
           if (params.bentTubeProfile === "rectangle") throw new Error("bentTubeProfile rectangle is for a bent tube: give a straight tube the square profile and its width and depth");
+          if (params.bentTubeProfile === "uChannel") throw new Error("bentTubeProfile uChannel is for a bent tube: a straight tube has no open side");
           const prev = tubeProfilesOf(target);
           const next = tubeProfilesOf({ ...target, ...patch });
           if (patch.bentTubeProfile === "round") patch.bentTubeProfile = undefined;
@@ -22464,7 +23067,9 @@ export function LayerlingEditor({
         }
         const committedNextShapes = sketchProfileReplaced
           ? currentShapes().map((shape) => (shape.id === target.id ? updated : shape))
-          : nextShapes;
+          : withUChannelLidsFollowing(currentShapes(), nextShapes);
+        // A U channel's lid follows it, and one changed itself goes back to its channel's measure (Discussion #2929).
+        updated = committedNextShapes.find((shape) => shape.id === target.id) ?? updated;
         const labelled = gridfinityLabelsToFollow(new Map(currentShapes().map((shape) => [shape.id, shape])), committedNextShapes);
         const historyFingerprintBefore = historyRef.current[historyIndexRef.current]?.fingerprint;
         const syncStepAdded = () => historyRef.current[historyIndexRef.current]?.fingerprint !== historyFingerprintBefore;
@@ -23308,7 +23913,7 @@ export function LayerlingEditor({
           strokes: strokes.length,
           colors: paintColors(painted),
           skipped,
-          ...(laid ? { cut: laid.cut || !strokes.some((stroke) => stroke.mode !== "fill" && stroke.mode !== "gaps"), paintedFaces: laid.colors.filter(Boolean).length } : {}),
+          ...(laid ? { cut: laid.cut || !strokes.some(paintStrokeCuts), paintedFaces: laid.colors.filter(Boolean).length } : {}),
         };
       }
 
@@ -23884,6 +24489,7 @@ export function LayerlingEditor({
         for (const [key, min, max] of ranges) if (params[key] !== undefined && !inRange(params[key], min, max)) throw new Error(`${key} must be ${min} to ${max}`);
         if (params.base !== undefined && params.base !== "box" && params.base !== "gridfinity") throw new Error("base must be box or gridfinity");
         if (params.gripShape !== undefined && params.gripShape !== "straight" && params.gripShape !== "round") throw new Error("gripShape must be straight or round");
+        if (params.magnets !== undefined && typeof params.magnets !== "boolean") throw new Error("magnets must be true or false");
         if ((params.width === undefined) !== (params.depth === undefined)) throw new Error("width and depth go together: give both for a box of a set size, or neither");
         const hasSvg = typeof params.svg === "string" && params.svg.trim() !== "";
         const hasPhoto = typeof params.base64 === "string" && params.base64 !== "";
@@ -23933,6 +24539,7 @@ export function LayerlingEditor({
           ...(typeof params.cornerRadius === "number" ? { cornerRadius: params.cornerRadius } : {}),
           ...(typeof params.gripDiameter === "number" ? { gripDiameter: params.gripDiameter } : {}),
           ...(params.gripShape === "round" ? { gripShape: "round" as const } : {}),
+          ...(params.magnets === true ? { magnets: true } : {}),
         });
         const outline = pocketOutline(toolField(picture, draft.sensitivity), draft.clearance, draft.smoothing);
         const plan = toolInsertPlan(draft, outline.box);
@@ -24329,6 +24936,19 @@ export function LayerlingEditor({
         return { object: cutter ? mcpShapeSummary(cutter) : { id: result.id }, ...(result.edgeLeftOut ? { note: "The outline could not take the cutting edge; the wall has a flat top." } : {}) };
       }
 
+      if (command.action === "make_adapter") {
+        // In the order the ids were given: sideA is the first one's.
+        const targets = mcpObjectIds(params.ids).map((id) => currentShapes().find((shape) => shape.id === id)).filter((shape): shape is WorkplaneShape => Boolean(shape));
+        if (targets.length !== 2 || targets[0] === targets[1]) throw new Error("Pass the ids of the two bodies to make an adapter between");
+        if (adapterTargets(targets).length !== 2) throw new Error("An adapter goes between two visible solid or hole bodies; show hidden ones first, and leave rulers out");
+        const refusal = adapterOptionsRefusal(params);
+        if (refusal) throw new Error(refusal);
+        const result = await makeAdapter({ inside: params.inside, wall: params.wall, smooth: params.smooth, reach: params.reach, sideA: params.sideA, sideB: params.sideB }, targets);
+        if (!result.ok) throw new Error(result.message);
+        const adapter = currentShapes().find((shape) => shape.id === result.id);
+        return { object: adapter ? mcpShapeSummary(adapter) : { id: result.id }, sides: result.sides, openings: result.openings };
+      }
+
       if (command.action === "flexi_joints") {
         const ids = new Set(mcpObjectIds(params.ids));
         const targets = currentShapes().filter((shape) => ids.has(shape.id));
@@ -24505,6 +25125,10 @@ export function LayerlingEditor({
             sliderPlay: params.sliderPlay,
             latchLabel: params.latchLabel,
             stackTop: params.stackTop,
+            gasket: params.gasket,
+            gasketWidth: params.gasketWidth,
+            gasketDepth: params.gasketDepth,
+            gasketRise: params.gasketRise,
             leaveOpenings: params.leaveOpenings,
             centreOnPlate: params.centreOnPlate,
             labelSide: params.labelSide,
@@ -24566,6 +25190,11 @@ export function LayerlingEditor({
           ...("flipTop" in result && result.flipTop ? { flipTop: result.flipTop } : {}),
           ...("grip" in result && result.grip ? { grip: result.grip } : {}),
           ...("slide" in result && result.slide ? { slide: result.slide } : {}),
+          ...("gasket" in result && result.gasket ? { gasket: (() => {
+            const { ringId, ...measures } = result.gasket;
+            const ring = currentShapes().find((shape) => shape.id === ringId);
+            return { part: ring ? mcpShapeSummary(ring) : { id: ringId }, ...measures };
+          })() } : {}),
           ...fitted,
         };
       }
@@ -25249,7 +25878,8 @@ export function LayerlingEditor({
           const fine = made.fine.length ? ` ${t("status.splitColorsFine")}` : "";
           const fitNote = plate && fitted?.status === "done" && fitted.cut > 0
             ? ` ${splitFitNotice(madeParts, plate.bed, withClosedHolesNote(t("status.splitColorsFitted", { count: fitted.cut }), fitted.closedHoles), connectors, fitted.connectors, workspaceSettingsRef.current)}`
-            : fitted?.status === "done" && fitted.unfit.length ? ` ${t("status.splitColorsUnfit", { names: fitted.unfit.join(", ") })}` : "";
+            : fitted?.status === "done" && fitted.unfit.length ? ` ${t("status.splitColorsUnfit", { names: fitted.unfit.join(", ") })}`
+            : fitted?.status === "done" && connectors.kind !== "none" ? ` ${t("status.splitColorsNoCuts")}` : "";
           commitShapes(replaceInFolders(currentShapes(), replacements), madeParts.map((shape) => shape.id), `${t("status.splitColorsDone", { count: made.parts.length })}${fine}${fitNote}`);
           const overBed = plate ? splitFitPiecesOverBed(madeParts, plate.bed) : [];
           return {
@@ -25266,6 +25896,8 @@ export function LayerlingEditor({
               allFit: overBed.length === 0,
               ...(overBed.length ? { overBed: overBed.map((part) => ({ id: part.id, name: part.name })) } : {}),
               ...(fitted.cut > 0 ? connectorAnswer(fitted.connectors) : {}),
+              // Connectors asked for, but no piece needed a cut: say why there are none (Discussion #2833).
+              ...(fitted.cut === 0 && !fitted.unfit.length && connectors.kind !== "none" ? { connectorsNote: "Every piece fits the plate, so nothing was cut and no connectors were made: connectors go only into the cuts that make a piece fit the plate, never between two colours." } : {}),
             } : {}),
             objects: madeParts.map(committedSummary),
           };
@@ -26223,10 +26855,11 @@ export function LayerlingEditor({
       if (command.action === "view_mode") {
         const asked = params.mode;
         if (asked !== undefined && asked !== "preview" && asked !== "presentation" && asked !== "off") throw new Error('mode must be "preview", "presentation" or "off"');
-        if (asked !== undefined && asked !== "off" && !viewModeAllowedRef.current) throw new Error("The preview and the presentation come in the 3D view only, not in a sketch.");
+        if (asked !== undefined && asked !== "off" && !viewModeAllowedRef.current) throw new Error("The preview and the presentation come in the 3D view or in an open sketch, not on the start page.");
         if (params.turntable !== undefined && typeof params.turntable !== "boolean") throw new Error("turntable must be true or false");
         // Checked before the view changes, so a refused call leaves the editor as it was (Antigravity, review of the turntable).
         const askedMode = asked === undefined ? viewModeRef.current : asked === "off" ? null : asked;
+        if (params.turntable === true && sketchActiveRef.current) throw new Error("The turntable turns in the presentation of the 3D view only; a sketch is flat.");
         if (params.turntable === true && askedMode !== "presentation") throw new Error("The turntable turns in the presentation only: ask for mode presentation as well.");
         const mode = asked === undefined ? viewModeRef.current : setViewModeRef.current(askedMode);
         let turning = mode === "presentation" && turntableRef.current;
@@ -26760,7 +27393,16 @@ export function LayerlingEditor({
         // ids are a selection, written as the export window writes one: only the loose holes that reach it, and the lot
         // moved onto the first plate when it all stands on a later one (Antigravity round 35).
         const scoped = ids.length ? selectionExportShapes(plateSettings, chosen, all) : chosen;
-        const { visible, hiddenNote } = visibleExportShapes(scoped);
+        const { visible: rawVisible, hiddenNote } = visibleExportShapes(scoped);
+        let visible = rawVisible;
+        if (hasMissingGrade2BrailleCells(visible)) {
+          try {
+            await loadLiblouis();
+            visible = fillMissingGrade2BrailleCells(visible);
+          } catch {
+            throw new Error(t("braille.grade2LoadError"));
+          }
+        }
         if (!visible.some((shape) => !shape.hole && !isNonSolidShape(shape))) throw new Error(t(hiddenNote ? "status.exportOnlyHidden" : "status.addSolidBeforeExport"));
         const liveProjectName = projectInfoRef.current.projectName;
         if (format === "step") {
@@ -27477,7 +28119,18 @@ export function LayerlingEditor({
     const selectionScoped = source.selection;
     // Ausgeblendetes bleibt draussen, wie bei vergleichbaren Programmen: ein beiseitegelegtes
     // Teil soll nicht unbemerkt mitgedruckt werden (Discussion #80).
-    const { visible: sourceShapes, hiddenNote } = visibleExportShapes(source.shapes);
+    const { visible: rawSourceShapes, hiddenNote } = visibleExportShapes(source.shapes);
+    let sourceShapes = rawSourceShapes;
+    if (hasMissingGrade2BrailleCells(sourceShapes)) {
+      try {
+        await loadLiblouis();
+        sourceShapes = fillMissingGrade2BrailleCells(sourceShapes);
+      } catch {
+        if (plateRun) plateRun.failed = true;
+        setNotice(t("braille.grade2LoadError"), true);
+        return;
+      }
+    }
     const exportable = sourceShapes.filter((shape) => !shape.hole && !isNonSolidShape(shape));
     if (exportable.length === 0) {
       setNotice(hiddenNote ? t("status.exportOnlyHidden") : selectionScoped ? t("status.selectSolidBeforeExport") : t("status.addSolidBeforeExport"));
@@ -27718,7 +28371,16 @@ export function LayerlingEditor({
     const scopedShapes = source.selection
       ? [...source.shapes, ...allShapes.filter((shape) => shape.hole && !source.shapes.some((selected) => selected.id === shape.id))]
       : source.shapes;
-    const { visible, hiddenNote } = visibleExportShapes(scopedShapes);
+    const { visible: rawVisible, hiddenNote } = visibleExportShapes(scopedShapes);
+    let visible = rawVisible;
+    if (hasMissingGrade2BrailleCells(visible)) {
+      try {
+        await loadLiblouis();
+        visible = fillMissingGrade2BrailleCells(visible);
+      } catch {
+        throw new Error(t("braille.grade2LoadError"));
+      }
+    }
     if (!visible.some((shape) => !shape.hole && !isNonSolidShape(shape))) return { drawing: null, hiddenNote };
     const { generateDrawing } = await import("@/lib/drawingExport");
     const { solids, meshes: cutMeshes, cut, holeCutsFailed } = await exportBodiesWithLooseHoles(visible);
@@ -27776,7 +28438,17 @@ export function LayerlingEditor({
     if (stepExporting || stepExportRunningRef.current) {
       return;
     }
-    const { visible: sourceShapes, hiddenNote } = visibleExportShapes(exportSource().shapes);
+    const { visible: rawSourceShapes, hiddenNote } = visibleExportShapes(exportSource().shapes);
+    let sourceShapes = rawSourceShapes;
+    if (hasMissingGrade2BrailleCells(sourceShapes)) {
+      try {
+        await loadLiblouis();
+        sourceShapes = fillMissingGrade2BrailleCells(sourceShapes);
+      } catch {
+        setNotice(t("braille.grade2LoadError"), true);
+        return;
+      }
+    }
     if (sourceShapes.length === 0 && hiddenNote) {
       setNotice(t("status.exportOnlyHidden"));
       return;
@@ -29159,6 +29831,9 @@ export function LayerlingEditor({
               setNotice("");
             } else if (sketchEscapeAction(sketchTool) === "selectTool") {
               setActiveSketchTool("select");
+            } else if (!sketchSelection && viewModeRef.current === "preview") {
+              // Nothing left to put down: the preview ends (Discussion #2954).
+              setViewModeRef.current(null);
             } else {
               setSketchActivePointId(null);
               setSketchSelection(null);
@@ -29327,6 +30002,7 @@ export function LayerlingEditor({
           : punchTool ? (punchTool.busy ? atWork : () => setPunchTool(null))
           : flexiTool ? (flexiTool.busy ? atWork : () => setFlexiTool(null))
           : cookieCutterTool ? (cookieCutterTool.busy ? atWork : () => setCookieCutterTool(null))
+          : adapterTool ? (adapterTool.busy ? atWork : () => setAdapterTool(null))
           // The icon tag, QR code and tool insert windows close too, as their x does (Antigravity round 32).
           : iconTagPanelOpen ? () => setIconTagPanelOpen(false)
           : qrCodePanelOpen ? () => setQrCodePanelOpen(false)
@@ -29627,7 +30303,7 @@ export function LayerlingEditor({
     closeHistoryView,
     closeClearanceCheck,
     closePrintCheck,
-    lidTool, moldTool, shellTool, cableTool, cutOutTool, punchTool, flexiTool, cookieCutterTool, iconTagPanelOpen, qrCodePanelOpen, toolInsertPanelOpen, threadInsertTool,
+    lidTool, moldTool, shellTool, cableTool, cutOutTool, punchTool, flexiTool, cookieCutterTool, adapterTool, iconTagPanelOpen, qrCodePanelOpen, toolInsertPanelOpen, threadInsertTool,
     closeThreadInsert, layerCheckTool, closeLayerCheck, fontManagerOpen, topPanel, alignMode, mirrorMode, multiSelect,
     historyView.openPickedGroup,
     historyViewIndex,
@@ -30008,6 +30684,12 @@ export function LayerlingEditor({
     setTopPanel((panel) => (panel === "import" ? null : panel));
   }, [simpleMode, closeSplit, closeClearanceCheck, closeLayerCheck]);
 
+  // In the middle of the footer. The focus mode has none, and in a narrow window its links fill it: there the bar stands in
+  // the same spot over the foot of the view, of the 3D view as of the sketch (PR #2817). The preview shows neither.
+  const meterInFooter = !focusMode.active && (simpleMode || footerRoom);
+  const memoryMeter = <HistoryMemoryMeter historyBytes={historyBytes} storage={browserStorage} overView={!meterInFooter} onOpen={showHistorySteps} />;
+  const viewMemoryMeter = meterInFooter || viewMode.mode ? null : memoryMeter;
+
   return (
     <div className={`layerling-editor ${historyViewState ? "history-view-active" : ""} ${focusMode.active ? "focus-mode" : ""}`}>
       {editorOpen && diagnosticView && (
@@ -30034,7 +30716,9 @@ export function LayerlingEditor({
             setFlexiTool(null);
             setShellTool(null);
             cookieCutterRunRef.current += 1;
+            adapterRunRef.current += 1;
             setCookieCutterTool(null);
+            setAdapterTool(null);
             setStencilBridgeTool(null);
             deleteFaceRunRef.current += 1;
             setDeleteFaceTool(null);
@@ -30084,6 +30768,8 @@ export function LayerlingEditor({
         canGroup={!selectionLocked && selectedShapes.length > 1 && selectedShapes.every((shape) => !isNonSolidShape(shape))}
         canIntersect={!selectionLocked && canIntersectShapes(selectedShapes.filter((shape) => !isNonSolidShape(shape) && !shape.hidden))}
         canHull={!selectionLocked && canHullShapes(selectedShapes.filter((shape) => !isNonSolidShape(shape) && !shape.hidden))}
+        canAdapter={adapterTargets(selectedShapes).length === 2}
+        adapterActive={Boolean(adapterTool)}
         canCookieCutter={!selectionLocked && !selectionBodyLocked && selectedShapes.some((shape) => !isNonSolidShape(shape) && !shape.hidden)}
         canFlexi={!selectionLocked && !selectionBodyLocked && selectedShapes.some((shape) => !shape.hole && !isNonSolidShape(shape) && !shape.hidden)}
         flexiActive={Boolean(flexiTool)}
@@ -30207,6 +30893,7 @@ export function LayerlingEditor({
         onIntersect={intersectFromToolbar}
         onHull={hullSelected}
         onCookieCutter={startCookieCutterTool}
+        onAdapter={startAdapterTool}
         onFlexi={startFlexiTool}
         onLid={startLidTool}
         onMold={startMoldTool}
@@ -30392,6 +31079,8 @@ export function LayerlingEditor({
         ) : null}
         {toolbarMode === "sketch" && sketchActive ? (
           <SketchWorkspace
+            memoryMeter={viewMemoryMeter}
+            presentation={presentationOn}
             profile={sketchProfile}
             operation={sketchOperation}
             onOperationChange={editingTextPath ? undefined : switchSketchOperation}
@@ -30426,7 +31115,7 @@ export function LayerlingEditor({
             onRemoveNote={sketchNotes.remove}
             fromMiddle={sketchFromMiddle}
             onAddPrimitive={addSketchPrimitive}
-            cruisePrimitive={sketchCruisePrimitive}
+            cruisePrimitive={presentationOn ? null : sketchCruisePrimitive}
             primitiveOptions={sketchShapeOptions}
             onAddArc={addSketchArc}
             onFreehandStroke={addSketchFreehand}
@@ -30470,6 +31159,7 @@ export function LayerlingEditor({
             onDeleteImage={deleteSketchImage}
             onTraceImage={traceSketchImage}
             onDeletePoint={deleteSketchPoint}
+            onDropCopy={dropSketchCopy}
             onDeleteSegment={deleteSketchSegment}
             onMovePoint={moveSketchPoint}
             onToggleOutlineLock={toggleSketchOutlineLock}
@@ -30574,13 +31264,13 @@ export function LayerlingEditor({
           initialSnap={snapGrid}
           initialWorkspace={workspaceSettings}
           workspaceSettingsKey={projectId ?? "local-workplane"}
-          cruiseAsset={historyViewState ? null : cruiseAsset}
-          carryIds={historyViewState ? null : carryIds}
+          cruiseAsset={historyViewState || presentationOn ? null : cruiseAsset}
+          carryIds={historyViewState || presentationOn ? null : carryIds}
           onCarryDrop={dropCarried}
           onCancelCruise={stopCruise}
           onAddShape={addShape}
-          onDropMyShape={historyViewState ? undefined : (id, point) => void insertMyShape(id, point).catch(noticeError)}
-          onDropFiles={historyViewState ? undefined : (files) => void dropFiles(files)}
+          onDropMyShape={historyViewState || presentationOn ? undefined : (id, point) => void insertMyShape(id, point).catch(noticeError)}
+          onDropFiles={historyViewState || presentationOn ? undefined : (files) => void dropFiles(files)}
           onMakeFitTest={() => void placeFitTest()}
           onAlignAnchorChange={chooseAlignAnchor}
           onAlignPreview={previewAlignSelection}
@@ -30591,13 +31281,13 @@ export function LayerlingEditor({
           onMirrorPreviewClear={clearMirrorPreview}
           onMirrorSelection={mirrorSelectionAcross}
           onSelectShape={selectShape}
-          onShapeContextMenu={historyViewState ? undefined : openShapeContextMenu}
+          onShapeContextMenu={historyViewState || presentationOn ? undefined : openShapeContextMenu}
           highlightIds={clearanceHighlightIds ?? menuHighlightIds}
           clearanceMark={clearanceMark}
           printCheckView={printCheckView ?? layerFocusView ?? moldUndercutView}
           layerView={layerView}
           moldPreview={moldPreview}
-          lidPreview={lidTool ? lidPreview?.parts ?? null : null}
+          lidPreview={lidTool ? lidPreview?.parts ?? null : adapterTool ? adapterPreview?.parts ?? null : null}
           lidPreviewFocus={lidPreviewFocus}
           onMoldDirectionDrag={moldFree ? dragMoldDirection : undefined}
           onMoldOpeningPick={moldPreview?.openingPick ? pickMoldOpening : undefined}
@@ -30658,7 +31348,9 @@ export function LayerlingEditor({
           onTextBlock={selectedShapes.length === 1 && offersTextBlock(selectedShape) && !historyViewState ? makeTextBlock : undefined}
           onFixKeyringTab={selectedShapes.length === 1 && selectedShape?.keyringTab && !historyViewState ? () => void fixKeyringTab() : undefined}
           onArchPartCutout={selectedShapes.length === 1 && selectedShape?.kind === "archPart" && !selectedShape.archPartCutout && !bodyLocked(selectedShape) && !historyViewState ? addArchPartCutout : undefined}
-          onPortPresetWithScrewHoles={selectedShapes.length === 1 && selectedShape?.kind === "port" && !historyViewState ? choosePortPresetWithScrewHoles : undefined}
+          onPortPresetWithScrewHoles={selectedShapes.length === 1 && (selectedShape?.kind === "port" || portOfScrewHoleGroup(selectedShape)) && !historyViewState ? choosePortPresetWithScrewHoles : undefined}
+          uChannelHasLid={selectedShapes.length !== 1 || !selectedShape ? undefined : isUChannel(selectedShape) ? Boolean(uChannelLidOf(selectedShape, shapes)) : selectedShape.bentTubeLid?.of ? shapes.some((shape) => shape.id === selectedShape.bentTubeLid?.of) : undefined}
+          onUChannelLid={selectedShapes.length === 1 && (isUChannel(selectedShape) || selectedShape?.bentTubeLid) && !historyViewState ? setUChannelLid : undefined}
           textLayerStack={selectedNameTag}
           iconTag={historyViewState ? null : iconTagControls}
           qrCode={historyViewState ? null : qrCodeControls}
@@ -30667,6 +31359,7 @@ export function LayerlingEditor({
           fan={historyViewState ? null : fanControls}
           foldingHandle={historyViewState ? null : foldingHandleControls}
           energyChain={historyViewState ? null : energyChainControls}
+          toolInsert={historyViewState ? null : toolInsertControls}
           referenceImage={referenceImageControls}
           toolMemory={viewportToolMemoryRef}
           pasteAtPointer={pasteAtPointerRef}
@@ -30753,6 +31446,7 @@ export function LayerlingEditor({
           onNoteRemove={removeNote}
           onNoteModeChange={setNoteMode}
           onWorkspaceSettingsChange={updateProjectWorkspaceSettings}
+          memoryMeter={viewMemoryMeter}
           plateBar={buildPlates.barOpen ? (
             <PlateBar
               plates={buildPlates.plates}
@@ -30794,7 +31488,7 @@ export function LayerlingEditor({
           />
         )}
       </div>
-      {shapeContextMenu && toolbarMode === "geometry" ? (
+      {shapeContextMenu && toolbarMode === "geometry" && !presentationOn ? (
         <ShapeContextMenu
           x={shapeContextMenu.x}
           y={shapeContextMenu.y}
@@ -30803,8 +31497,8 @@ export function LayerlingEditor({
           onClose={closeShapeContextMenu}
         />
       ) : null}
-      {viewMode.mode ? <ViewModeExit mode={viewMode.mode} onLeave={() => viewMode.set(null)} turntable={turntable} onTurntable={() => setTurntable((on) => !on)} /> : null}
-      <AppFooter variant="editor" showHoverHints={workspaceSettings.showHoverHints || workspaceSettings.hoverHintsOffOnWorkplaneOnly} hoverHintsSkip={workspaceSettings.showHoverHints ? undefined : onTheWorkplane} version={LYL_CREATED_WITH_VERSION} onBugReport={() => void saveBugReport()} />
+      {viewMode.mode ? <ViewModeExit mode={viewMode.mode} onLeave={() => viewMode.set(null)} turntable={turntable} onTurntable={sketchActive ? undefined : () => setTurntable((on) => !on)} /> : null}
+      <AppFooter variant="editor" showHoverHints={workspaceSettings.showHoverHints || workspaceSettings.hoverHintsOffOnWorkplaneOnly} hoverHintsSkip={workspaceSettings.showHoverHints ? undefined : onTheWorkplane} version={LYL_CREATED_WITH_VERSION} onBugReport={() => void saveBugReport()} memoryMeter={meterInFooter ? memoryMeter : null} />
       {historyViewState && toolbarMode === "geometry" ? (
         <HistoryViewOverlay
           index={historyViewState.index}
@@ -31123,7 +31817,7 @@ export function LayerlingEditor({
           settings={paintTool.settings}
           colors={paintPalette}
           strokes={selectedShape.paint?.length ?? 0}
-          wholeFaces={Boolean(loadedManifoldRuntime() && selectedShape.paint?.some((stroke) => stroke.mode !== "fill") && paintedBodyMesh(selectedShape)?.cut === false)}
+          wholeFaces={Boolean(loadedManifoldRuntime() && selectedShape.paint?.some(paintStrokeCuts) && paintedBodyMesh(selectedShape)?.cut === false)}
           workspace={workspaceSettings}
           onChange={changePaintSettings}
           onClear={clearPaint}
@@ -31229,6 +31923,22 @@ export function LayerlingEditor({
           onChange={(patch) => setCookieCutterTool((current) => current ? { ...current, ...patch, error: null } : current)}
           onApply={applyCookieCutterTool}
           onCancel={() => { cookieCutterRunRef.current += 1; setCookieCutterTool(null); }}
+        />
+      ) : null}
+      {adapterTool ? (
+        <AdapterPanel
+          names={adapterTool.targetIds.map((id) => {
+            const shape = shapesRef.current.find((current) => current.id === id);
+            return shape ? displayShapeName(shape) : "";
+          }) as [string, string]}
+          settings={adapterTool.settings}
+          found={adapterPreview?.sides ?? null}
+          workspace={workspaceSettings}
+          busy={adapterTool.busy}
+          error={adapterTool.error ?? adapterPreview?.note ?? null}
+          onChange={(patch) => setAdapterTool((current) => current ? { ...current, settings: normalizeAdapterOptions({ ...current.settings, ...patch }), error: null } : current)}
+          onApply={applyAdapterTool}
+          onCancel={() => { adapterRunRef.current += 1; setAdapterTool(null); }}
         />
       ) : null}
       {flexiTool ? (() => {
@@ -31688,7 +32398,15 @@ export function LayerlingEditor({
         <QrCodePanel onClose={() => setQrCodePanelOpen(false)} onCreate={createQrCode} />
       ) : null}
       {toolInsertPanelOpen && !historyViewState ? (
-        <ToolInsertPanel workspace={workspaceSettings} onClose={() => setToolInsertPanelOpen(false)} onCreate={createToolInsert} />
+        <ToolInsertPanel
+          // A new window for another insert, so nothing of the last one is left in it.
+          key={toolInsertEditId ?? "new"}
+          workspace={workspaceSettings}
+          projectId={projectId ?? null}
+          editing={toolInsertEditing}
+          onClose={() => setToolInsertPanelOpen(false)}
+          onCreate={toolInsertEditId ? updateToolInsert : createToolInsert}
+        />
       ) : null}
       {topPanel ? (
         <TopActionPanel

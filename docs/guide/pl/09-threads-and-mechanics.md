@@ -139,6 +139,8 @@ Przy okrągłym profilu ustawiasz {{ui:prop.outerDiameter}}, przy kwadratowym, s
 
 Profil {{ui:bentTube.profileRectangle}} to płaska szczelina: {{ui:prop.height}} i {{ui:prop.width}} ustawia się osobno. Na początku szerokość leży w poprzek, po stronie pierwszego zgięcia. Wnętrze może być okrągłe, kwadratowe, sześciokątne, ośmiokątne lub pełne.
 
+Profil {{ui:bentTube.profileUChannel}} to otwarte korytko na taśmę LED, wąż LED lub kable (Discussion #2929): {{ui:prop.height}} i {{ui:prop.width}} to wymiary zewnętrzne, {{ui:prop.bentTubeWall}} to dno i boki, a po zewnętrznej stronie każdego boku biegnie żeberko pod kątem 45°. {{ui:prop.uChannelLid}} kładzie przed nim pokrywkę, do góry nogami, tak jak się drukuje: płytkę z fartuchem po każdej stronie, którego hak 45° zatrzaskuje się pod żeberkiem, z luzem drukarki. Pokrywka podąża za korytkiem na każdym zakręcie i przy każdej zmianie, a obie części drukują się na leżąco bez podpór. Przy każdym profilu wiersz pod wymiarem mówi, ile zostaje w środku.
+
 ## Przejście profili
 
 {{ui:shape.loft}} łączy jeden kontur na dole z innym na górze, jak loft w Fusion: redukcja węża z jednej średnicy na drugą, kwadratowy wentylator na okrągły kanał, podstawka, która ku górze robi się okrągła. Dla każdego końca wybierasz {{ui:prop.loftBottomOutline}} i {{ui:prop.loftTopOutline}}: {{ui:loft.round}}, {{ui:loft.rectangle}} z {{ui:prop.loftBottomCorner}} albo {{ui:loft.polygon}} z liczbą narożników, a do tego szerokość i długość każdego końca oraz wysokość. {{ui:prop.loftOffsetX}} i {{ui:prop.loftOffsetZ}} przesuwają górny koniec w bok, dla skośnego przejścia. Dolny koniec zostaje na miejscu.
@@ -264,6 +266,8 @@ W polu {{ui:toolInsert.base}} wybierasz, do czego jest wkładka:
 
 Wiersz pod ustawieniami podaje gotowy rozmiar. {{ui:toolInsert.ok}} stawia wkładkę na środku płyty jako grupę z tacki i jej otworów: otwórz grupę, aby pogłębić jedno gniazdo, przesunąć wgłębienie na palec albo zmienić tackę. Przed wydrukiem dużej wkładki sprawdź jeden wymiar w widoku z prawdziwym narzędziem.
 
+Przy {{ui:toolInsert.base.gridfinity}} opcja {{ui:toolInsert.magnets}} daje pojemnikowi zwykłe otwory na magnesy 6 × 2 mm pod nóżkami, aby trzymał się płyty bazowej z magnesami. Aby zmienić gotową wkładkę, zaznacz ją i kliknij {{ui:toolInsert.edit}} w panelu właściwości: okno otworzy się ponownie z ustawieniami i gniazdami, z którymi została zrobiona, a {{ui:toolInsert.update}} zrobi ją na nowo w jej miejscu. Dopóki edytor jest otwarty, zdjęcie jest wciąż pod ręką i można zmienić wszystko; w ponownie otwartym projekcie zapisane są tylko gniazda, więc {{ui:toolInsert.clearance}} i {{ui:toolInsert.smoothing}} zostają bez zmian, dopóki nie wybierzesz zdjęcia ponownie.
+
 ## Wall-System
 
 Pasuje do tablic perforowanych IKEA Skådis: szczeliny 5 × 15 mm w siatce 40 mm, płyty o grubości około 5 mm. Bez związku z IKEA.
@@ -278,6 +282,8 @@ Pasuje do tablic perforowanych IKEA Skådis: szczeliny 5 × 15 mm w siatce 40 mm
 
 {{ui:prop.skadisHookStyle}} daje płytce własny uchwyt z przodu, na tych samych hakach: {{ui:skadis.styleStandard}} to sama płytka jak dotąd, {{ui:skadis.styleJ}} ramię wygięte w górę (z {{ui:prop.skadisOpening}} na słuchawki lub kable), {{ui:skadis.styleDouble}} dwa proste ramiona z podniesionym końcem, {{ui:skadis.styleFork}} dwa zęby z {{ui:prop.skadisForkGap}} na szczypce lub śrubokręty, {{ui:skadis.styleShelf}} mała półka z podniesioną przednią krawędzią, a {{ui:skadis.stylePins}} rząd kołków z gałkami na klucze; {{ui:prop.skadisArm}} (wlicza się do głębokości, płytka zachowuje grubość), {{ui:prop.skadisArmThickness}} i {{ui:prop.skadisTip}} dopasowują je do większych rzeczy, w granicach szerokości i wysokości płytki.
 
+{{ui:prop.skadisSnapLock}} trzyma haczyk w tablicy, gdy coś z niego zdejmujesz; jest wyłączony, dopóki go nie włączysz. Z tyłu płytki, nad każdym haczykiem górnego rzędu, wycięty jest sprężysty języczek, a gdy haczyk opadnie na miejsce, jego występ zatrzaskuje się w górnym końcu szczeliny. Aby zdjąć haczyk, pociągnij go do siebie i mocno unieś. Płytka zakrywa wtedy całą szczelinę, dlatego haczyki są na niej 9 mm niżej, a ona ma co najmniej 11 mm szerokości, 26 mm wysokości i 4 mm grubości. Drukuj taki haczyk na stojąco, tak jak wisi, z podporami tylko pod haczykami: na leżąco, przodem do dołu, języczek drukowałby się w powietrzu. Do pojedynczego kołka, który się zatrzaskuje, służy {{ui:shape.skadisSnapPeg}}.
+
 Przyłóż to, co ma trzymać – kubek, półkę, pudełko – do przodu płytki i zgrupuj oba w jedną część. Aby powiesić, wsuń haczyki prosto w szczeliny i pozwól części opaść; unieś ją, aby zdjąć. Drukuj ją leżącą na przodzie, haczykami do góry, z podporami pod wargami, które sięgają w dół za tablicą.
 
 ### Pojemnik, kubek i tablica perforowana
@@ -291,6 +297,8 @@ Pojemnik i kubek dostają więcej haczyków, gdy rosną: rozciągnięte wszerz d
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}} i {{ui:prop.skadisNotchRight}} wycinają w pojemniku lub kubku wycięcie na palce, wyłączone, dopóki ich nie włączysz: U od krawędzi w dół z okrągłym dnem, na środku ścianki, by sięgnąć po papier lub drobiazgi. {{ui:prop.skadisNotchWidth}} (20 mm) i {{ui:prop.skadisNotchDepth}} (15 mm) dotyczą wszystkich i mieszczą się w ściance oraz nad dnem. Pojemnik z uchwytem na etykietę nie ma wycięcia z przodu; tam jest kieszeń.
 
 {{ui:prop.skadisHookEveryRow}}: Każdy rząd z tyłu dostaje haczyk z wargą zamiast zwykłego kołka, więc duże, ale lekkie pudełko lub kubek trzyma się w każdym rzędzie i nie odstaje u dołu. Wszystkie wargi wsuwają się za płytę jednocześnie, gdy go zawieszasz.
+
+{{ui:prop.skadisHookMarks}} pozwala wybrać, która szczelina z tyłu dostaje haczyk, kołek albo nic, na płytce z haczykami tak samo jak na pudełku i kubku. Po włączeniu siatka pokazuje każde miejsce widziane od przodu, górny rząd na górze, wypełnione tak, jak miała je część; kliknięcie zmienia haczyk w kołek, kołek w nic, a nic znów w haczyk. Haczyk ma wargę za płytą i niesie część, kołek tylko leży w szczelinie i trzyma część prosto. Wiersz pod szerokością liczy wtedy haczyki, kołki i puste miejsca, a bez żadnego haczyka panel ostrzega. Po powiększeniu części nowe miejsca dostają to, co część postawiłaby sama; po wyłączeniu znów rozmieszcza wszystkie sama.
 
 {{ui:prop.skadisDividersAcross}} i {{ui:prop.skadisDividersAlong}} dzielą pudełko na przegródki, tak jak {{ui:editor.tool.hollow}} robi to z wydrążonym pudełkiem: do 30 ścianek w każdą stronę na dnie, rozmieszczonych równo, poprzeczne od tyłu do przodu i podłużne od boku do boku. Podążają za zaokrąglonymi przednimi narożnikami i kieszonką uchwytu na etykietę, a wiersz poniżej mówi, ile jest przegródek i jak duże. {{ui:prop.skadisDividerThickness}} wynosi 1,2 mm, chyba że ją zmienisz, a {{ui:prop.skadisDividerHeight}} sięga do krawędzi, chyba że ją obniżysz. Z {{ui:prop.skadisDividerInsert}} przegrody stają się osobną wkładką do wyjmowania, z cienkim dnem i ścianką, dookoła o 0,25 mm mniejszą niż wnętrze: leży w pudełku, a {{ui:inspector.separateParts}} układa ją do druku. Wycięcie na palec przechodzi też przez ściankę wkładki.
 
@@ -329,6 +337,10 @@ Jeśli kołki łącznika zajęłyby otwory, których chcesz używać, {{ui:shape
 {{ui:shape.skadisTClip}} i {{ui:shape.skadisTClipSeat}} trzymają część na tablicy bez haczyków: część drukuje się bez podpór i zdejmuje się ćwierć obrotem. Odwzorowują Skådis T-Clip System od Line Arc Line (CC BY 4.0) i płaskie klipsy od tchoupshop (CC BY-SA 4.0) według wymiarów ich opublikowanych plików, więc pasują też klipsy i gniazda wydrukowane stamtąd. Tam, gdzie część ma wisieć, wytnij w niej okrągły otwór 28,28 mm walcem jako otworem i włóż gniazdo na jego dno: tyłem do tablicy, szczeliną pionowo nad szczeliną tablicy. Najpierw zgrupuj część z otworem, a dopiero potem z gniazdem, inaczej otwór wytnie też gniazdo. Wydrukuj klips na leżąco, wsuń go pionowo przez gniazdo w szczelinę tablicy i obróć o ćwierć: jego stopka leży wtedy w poprzek za tablicą, a główka dociska gniazdo. W {{ui:prop.skadisOpenGridType}} {{ui:skadis.tClipStandard}} ma uchwyt do obracania ręką; {{ui:skadis.tClipFlush}} kończy się w gnieździe, więc nic nie wystaje z otworu. {{ui:prop.skadisBoard}} ustala długość klipsa: 5 mm dla niemalowanej tablicy IKEA, około 5,4 mm dla malowanej.
 
 Prościej z {{ui:prop.tClipSeatHole}} we właściwościach gniazda: ustaw {{ui:prop.tClipSeatWall}} na grubość części w tym miejscu, umieść gniazdo tyłem równo z tyłem części i zgrupuj oba raz. Gniazdo samo wytnie wtedy okrągły otwór przez część i nie trzeba robić otworu wcześniej.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}} to pojedynczy kołek do wieszania rzeczy, który zatrzaskuje się w szczelinie. Dzięki temu zostaje w tablicy, gdy coś z niego zdejmujesz. Drukuj go na leżąco, tak jak jest wstawiany; nie potrzebuje podpór. Wciśnij go w szczelinę noskiem w dół, aż kliknie: cienka sprężyna u góry dociska kołek w dół, a nosek opada za tablicę. Aby go zdjąć, mocno go unieś, pokonując sprężynę, i wyciągnij. {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}} i {{ui:prop.skadisTip}} określają ramię. Zmierz tablicę dla pola {{ui:prop.skadisBoard}}, a {{ui:prop.skadisClearance}} zmniejsz, gdy kołek się chwieje, lub zwiększ, gdy trudno go wcisnąć.
 
 ## Płytka VESA
 
@@ -425,6 +437,8 @@ Obudowa do elektroniki potrzebuje otworu na kabel. {{ui:shape.port}} to właśni
 Dla akumulatorów i silników modelarskich lista ma {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}} i {{ui:port.mpx}}, leżące i dookoła o około 0,25 mm większe od wtyku, żeby wtyk przeszedł - wymiary z rysunków Amass i Multiplex. {{ui:port.dsub9}} to wycięcie w panelu na wtyk portu szeregowego (RS-232 lub RS-485), z bokami skośnymi jak we wtyku. Jego dwa otwory na śruby (3,18 mm) dochodzą od razu, w odstępie 24,99 mm na połowie wysokości otworu: otwór i dziury tworzą jedną grupę, przesuwają się i obracają razem, a zgrupowane ze ścianą wycinają się wszystkie trzy.
 
 Dla złączy Anderson Powerpole (PP15, PP30 i PP45) lista ma od {{ui:port.powerpole1}} do {{ui:port.powerpole4}}: obudowy złożone obok siebie, 7,9 mm na biegun, z miejscem na ich wypusty na jaskółczy ogon i luzem około 0,25 mm dookoła - wymiary z rysunku Andersona.
+
+Do dźwięku i panelu przedniego obudowy lista ma {{ui:port.audioJack35}} i {{ui:port.rca}}: okrągłe otwory 6,0 i 9,93 mm na gniazda panelowe przykręcane nakrętką (gwint M6 i 3/8-32, według rysunków Same Sky i Switchcraft). {{ui:port.toslink}} ma 10 × 8,7 mm na nos modułu Toslink na płytce za ścianką (Toshiba TORX147), z otworem 3,2 mm na jego wkręt samogwintujący M3 10 mm nad środkiem, zgrupowanym z nim jak otwory D-Sub. {{ui:port.button12}} do {{ui:port.button22}} to okrągłe otwory, które producenci podają dla przycisków panelowych: 12,2, 16,2, 19,2 i 22,3 mm.
 
 Otwór pojawia się jako wycięcie skierowane do przodu. Ustaw {{ui:prop.portDepth}} nieco większą niż grubość ścianki, przesuń go tam, gdzie złącze siedzi na płytce, i zgrupuj z obudową. Dla ścianki bocznej obróć go o 90° wokół osi pionowej.
 

@@ -1,6 +1,6 @@
 import { JoinType, type BoundingBox, type OcctKernel, type ShapeHandle } from "occt-wasm";
 import { applyCadTransform } from "@/lib/cadModifierRuntime";
-import { CANNOT_HOLLOW_OUTWARD_MESSAGE, SHELL_SIDES, shellOpenSides } from "@/lib/shellLimits";
+import { CANNOT_HOLLOW_MESSAGE, CANNOT_HOLLOW_OUTWARD_MESSAGE, SHELL_SIDES, TOO_THICK_MESSAGE, shellOpenSides } from "@/lib/shellLimits";
 import type { ShellEdges, ShellOpenings, ShellSide } from "@/types/layerling";
 import type { CadModifierMeshPart, CadModifierProfilePart } from "@/lib/cadModifierTypes";
 import { profileExtrusionSolid } from "@/lib/cadProfileSolid";
@@ -243,8 +243,7 @@ function shellBySharpenedExtension(cad: OcctKernel, solid: ShapeHandle, sharp: S
 }
 
 /** The raw messages of a hollowing that failed; the editor words them for the person (cadModifierRuntime). */
-export const TOO_THICK_MESSAGE = "The walls cannot be this thick for this body. Choose a thinner wall.";
-export const CANNOT_HOLLOW_MESSAGE = "This body cannot be hollowed with any wall thickness.";
+export { CANNOT_HOLLOW_MESSAGE, TOO_THICK_MESSAGE };
 /**
  * Whether a wall of `thickness` cannot fit the box of a body at all: across an axis closed at both ends two walls must
  * leave a cavity between them, across one open at one end a single wall must stay short of the far side. An axis open
@@ -1054,7 +1053,7 @@ export function pulleyShellPlanOf(parts: readonly CadModifierMeshPart[]): Pulley
   const [part] = parts;
   if (!part.hole && part.enclosure?.kind === "pictureFrame") {
     const s = normalizePictureFrameSettings(part.enclosure.fields.settings);
-    if (s.hangers !== "none" || s.turnButtons !== "none" || s.outline !== "rect") return { kind: "refuse" };
+    if (s.pictures !== "single" || s.hangers !== "none" || s.turnButtons !== "none" || s.outline !== "rect") return { kind: "refuse" };
     if (s.profile === "flat" && s.edgeBreak === 0) return null;
     return { kind: "frame", frame: part.enclosure };
   }
@@ -1066,8 +1065,9 @@ export function pulleyShellPlanOf(parts: readonly CadModifierMeshPart[]): Pulley
   if (!part.hole && (part.enclosure?.kind === "gratingPlatform" || part.enclosure?.kind === "cagedLadder")) return { kind: "refuse" };
   // A slot back is a plate hardly thicker than its slots are deep: the kernel finds no wall that clears them, after
   // seconds of trying, so the editor says so at once. The slot peg is a ring round its screw hole, under 5 mm thick
-  // at its neck, with no room for a cavity either.
-  if (!part.hole && part.enclosure?.kind === "skadis" && "part" in part.enclosure.fields) return { kind: "refuse" };
+  // at its neck, with no room for a cavity either. The snap peg is a thin spring, and a hook with its snap lock has
+  // cuts half a millimetre wide through its plate.
+  if (!part.hole && part.enclosure?.kind === "skadis" && ("part" in part.enclosure.fields || part.enclosure.fields.lock)) return { kind: "refuse" };
   const profile = part.profile;
   const pulley = profile?.pulley;
   if (!profile || !pulley || part.hole) return null;

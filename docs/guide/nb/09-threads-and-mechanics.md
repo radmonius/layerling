@@ -139,6 +139,8 @@ For en rund profil stiller du inn {{ui:prop.outerDiameter}}, for en kvadratisk, 
 
 Profilen {{ui:bentTube.profileRectangle}} er en flat spalte: {{ui:prop.height}} og {{ui:prop.width}} stilles inn hver for seg. I starten ligger bredden på tvers, på siden av den første bøyen. Innvendig kan den være rund, firkantet, sekskantet, åttekantet eller massiv.
 
+Profilen {{ui:bentTube.profileUChannel}} er en åpen kanal for en LED-stripe, LED-slange eller kabler (Discussion #2929): {{ui:prop.height}} og {{ui:prop.width}} er de utvendige målene, {{ui:prop.bentTubeWall}} er bunn og sider, og en 45°-rygg går langs utsiden av hver side. {{ui:prop.uChannelLid}} legger et lokk foran den, opp ned slik det printes: en plate med et skjørt ned langs hver side der 45°-kroken klikker under ryggen, med printerens klaring. Lokket følger kanalen gjennom hver bøy og endring, og begge printes liggende uten støtte. For hver profil sier linjen under målet hva som er igjen innvendig.
+
 ## Loft
 
 Formen {{ui:shape.loft}} forbinder ett omriss i bunnen med et annet i toppen, som et loft i Fusion: en slangeovergang fra én diameter til en annen, en firkantet vifte til en rund kanal, eller en fot som går over til å bli rund øverst. For hver ende velger du {{ui:prop.loftBottomOutline}} og {{ui:prop.loftTopOutline}}: {{ui:loft.round}}, {{ui:loft.rectangle}} med {{ui:prop.loftBottomCorner}}, eller {{ui:loft.polygon}} med sitt antall hjørner, i tillegg til bredden og lengden på hver ende og høyden. {{ui:prop.loftOffsetX}} og {{ui:prop.loftOffsetZ}} flytter toppenden sidelengs for en skrå overgang; bunnenden blir stående der den er.
@@ -264,6 +266,8 @@ Under {{ui:toolInsert.base}} velger du hva innsatsen skal brukes til:
 
 Linjen under innstillingene viser den ferdige størrelsen. Knappen {{ui:toolInsert.ok}} setter innsatsen midt på utskriftsplaten som en gruppe av innsatsen og hullene: åpne gruppen for å gjøre én enkelt lomme dypere, flytte et fingergrep eller endre innsatsen. Før du skriver ut en stor innsats, bør du sjekke ett mål i visningen mot det virkelige verktøyet.
 
+Med {{ui:toolInsert.base.gridfinity}} gir {{ui:toolInsert.magnets}} boksen de vanlige hullene for magneter på 6 × 2 mm under føttene, så den holder seg på en bunnplate med magneter. For å endre en ferdig innsats velger du den og klikker {{ui:toolInsert.edit}} i egenskapspanelet: vinduet åpnes igjen med innstillingene og lommene den ble laget med, og {{ui:toolInsert.update}} lager den på nytt der den står. Så lenge editoren er åpen, er bildet fortsatt for hånden og alt kan endres; i et prosjekt som åpnes igjen er bare lommene lagret, så {{ui:toolInsert.clearance}} og {{ui:toolInsert.smoothing}} blir som de var til du velger bildet igjen.
+
 ## Wall-System
 
 Passer til IKEA Skådis-hullplater: spor på 5 × 15 mm i et 40 mm rutenett, plater på ca. 5 mm tykkelse. Ikke tilknyttet IKEA.
@@ -278,6 +282,8 @@ Formen {{ui:shape.skadis}} (i formbiblioteket under {{ui:library.section.wallSys
 
 {{ui:prop.skadisHookStyle}} gir platen en egen holder foran, på de samme krokene: {{ui:skadis.styleStandard}} er bare platen som før, {{ui:skadis.styleJ}} en arm som bøyer seg opp (med {{ui:prop.skadisOpening}} for hodetelefoner eller kabler), {{ui:skadis.styleDouble}} to rette armer med oppbøyd ende, {{ui:skadis.styleFork}} to grener med {{ui:prop.skadisForkGap}} for tenger eller skrutrekkere, {{ui:skadis.styleShelf}} en liten hylle med hevet forkant og {{ui:skadis.stylePins}} en rad pinner med knotter for nøkler; {{ui:prop.skadisArm}} (en del av dybden, platen beholder tykkelsen), {{ui:prop.skadisArmThickness}} og {{ui:prop.skadisTip}} tilpasser dem større ting, innenfor platens bredde og høyde.
 
+{{ui:prop.skadisSnapLock}} holder kroken på veggplaten når du tar noe av den, av til du slår det på. Over hver krok i den øverste raden er en fjærende tunge skåret fri på baksiden av krokplaten, og når kroken faller på plass, klikker haken på tungen inn i den øvre enden av spalten. For å ta kroken av trekker du den mot deg og løfter den bestemt. Krokplaten dekker da hele spalten, derfor sitter krokene 9 mm lavere på den, og den er minst 11 mm bred, 26 mm høy og 4 mm tykk. Skriv ut en slik krok stående, slik den henger, med støtte bare under krokene: liggende på forsiden ville tungen blitt skrevet ut i løse luften. For en enkelt pinne som klikker fast, finnes {{ui:shape.skadisSnapPeg}}.
+
 Sett det den skal holde – en kopp, en hylle, en boks – mot forsiden av platen og grupper de to sammen til én del. For å henge den opp skyver du krokene rett inn i sporene og lar delen sige ned; løft den opp for å ta den av. Skriv den ut liggende på forsiden, med krokene pekende oppover, med støtte under leppene som griper ned bak tavlen.
 
 ### Kasse, kopp og oppbevaringstavle
@@ -291,6 +297,8 @@ Kasse og kopp får flere kroker når de blir større: trukket bredere får de en
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}} og {{ui:prop.skadisNotchRight}} skjærer en gripefordypning i boksen eller koppen, av til du slår dem på: en U ned fra kanten med rund bunn, midt i veggen, så du når papir eller småting. {{ui:prop.skadisNotchWidth}} (20 mm) og {{ui:prop.skadisNotchDepth}} (15 mm) gjelder for alle og holdes innenfor veggen og over bunnen. En boks med skiltholder har ingen fordypning foran; der sitter lommen.
 
 {{ui:prop.skadisHookEveryRow}}: Hver rad på baksiden får en krok med leppe i stedet for en enkel pinne, så en stor, men lett boks eller kopp holder i hver rad og ikke løfter seg nederst. Alle leppene glir bak platen samtidig når du henger den opp.
+
+{{ui:prop.skadisHookMarks}} lar deg velge hvilket spor på baksiden som får en krok, en pinne eller ingenting, på krokplaten som på kassen og koppen. Slått på viser et rutenett hver plass sett forfra, den øverste raden øverst, fylt ut slik delen hadde den; et klikk gjør en krok til en pinne, en pinne til ingenting og ingenting tilbake til en krok. En krok har leppen bak platen og bærer delen, en pinne hviler bare i sporet og holder delen rett. Linjen under bredden teller da kroker, pinner og tomme plasser, og uten en eneste krok advarer panelet. Dras delen større, får de nye plassene det delen selv ville satt; slått av setter den igjen alle selv.
 
 {{ui:prop.skadisDividersAcross}} og {{ui:prop.skadisDividersAlong}} deler kassen i rom, slik {{ui:editor.tool.hollow}} gjør med en uthulet kasse: opptil 30 vegger hver vei på bunnen, jevnt fordelt, på tvers fra bak til foran og på langs fra side til side. De følger de runde fremre hjørnene og lommen til en etikettholder, og linjen under sier hvor mange rom det er og hvor store. {{ui:prop.skadisDividerThickness}} er 1,2 mm med mindre du endrer den, og {{ui:prop.skadisDividerHeight}} når opp til kanten med mindre du trekker den lavere. Med {{ui:prop.skadisDividerInsert}} blir skilleveggene en egen innsats som kan løftes ut, med tynn bunn og vegg, 0,25 mm mindre hele veien rundt enn innsiden: den ligger i kassen, og {{ui:inspector.separateParts}} legger den ut for utskrift. Et grephakk går også gjennom innsatsens vegg.
 
@@ -329,6 +337,10 @@ Hvis skjøtens tapper ville ta opp spalter du vil bruke, skjøter {{ui:shape.ska
 {{ui:shape.skadisTClip}} og {{ui:shape.skadisTClipSeat}} holder en del på hullplaten uten kroker: delen skrives ut uten støtte og tas av med en kvart omdreining. De følger Skådis T-Clip System av Line Arc Line (CC BY 4.0) og de flate klipsene av tchoupshop (CC BY-SA 4.0) med målene fra de publiserte filene, så klips og seter skrevet ut derfra passer også. Skjær et rundt hull på 28,28 mm gjennom delen der den skal henge, med en sylinder som hull, og sett setet i bunnen: baksiden mot platen, sporet loddrett over et spor i platen. Grupper først delen med hullet og først deretter med setet, ellers skjærer hullet også bort setet. Skriv ut klipsen liggende, stikk den loddrett gjennom setet inn i platens spor og vri den en kvart: foten ligger da på tvers bak platen, og hodet trekker setet fast. Under {{ui:prop.skadisOpenGridType}} har {{ui:skadis.tClipStandard}} et grep for å vri med hånden; {{ui:skadis.tClipFlush}} slutter inne i setet, så ingenting stikker ut av hullet. {{ui:prop.skadisBoard}} bestemmer hvor lang klipsen er: 5 mm for en umalt IKEA-plate, omtrent 5,4 mm for en malt.
 
 Det er enklere med {{ui:prop.tClipSeatHole}} i setets egenskaper: sett {{ui:prop.tClipSeatWall}} til hvor tykk delen er der, sett setet på plass med baksiden i flukt med delens bakside, og grupper de to én gang. Setet skjærer da selv sitt runde hull gjennom delen, og det trengs ikke noe hull først.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}} er en enkelt pinne til å henge ting på, som klikker fast i en spalte. Da blir den sittende i platen når du tar noe av den. Skriv den ut liggende, slik den settes inn; den trenger ingen støtte. Trykk den inn i spalten med nesen ned til den klikker: den tynne fjæren øverst presser pinnen ned, og nesen faller ned bak platen. Ta den av ved å løfte den bestemt mot fjæren og trekke den ut. {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}} og {{ui:prop.skadisTip}} bestemmer armen. Mål platen din for {{ui:prop.skadisBoard}}, og gjør {{ui:prop.skadisClearance}} mindre hvis pinnen vakler, større hvis den er tung å trykke inn.
 
 ## VESA-plate
 
@@ -425,6 +437,8 @@ En boks til elektronikk trenger en åpning til kabelen. Formen {{ui:shape.port}}
 For modellbatterier og motorer har listen {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}} og {{ui:port.mpx}}, liggende og omtrent 0,25 mm videre enn pluggen hele veien rundt, slik at pluggen går gjennom – målene kommer fra Amass-tegningene og Multiplex. {{ui:port.dsub9}} er panelutsparingen for serieportens plugg (RS-232 eller RS-485), med sider som skråner som pluggen. De to 3,18 mm skruehullene følger med den, med 24,99 mm mellomrom i åpningens halve høyde: åpningen og hullene er én gruppe, så de flyttes og dreies sammen, og når de grupperes med en vegg, skjæres alle tre ut.
 
 For Anderson Powerpole (PP15, PP30 og PP45) har listen {{ui:port.powerpole1}} til {{ui:port.powerpole4}}: husene satt side om side, 7,9 mm per pol, med plass til svalehalesporene sine og omtrent 0,25 mm rundt hele – målene kommer fra Anderson-tegningen.
+
+Til lyd og fronten på et kabinett har listen {{ui:port.audioJack35}} og {{ui:port.rca}}: runde hull på 6,0 og 9,93 mm til panelkontakter som skrus fast (M6- og 3/8-32-gjenger, etter tegningene fra Same Sky og Switchcraft). {{ui:port.toslink}} er 10 × 8,7 mm for nesen på en Toslink-modul på kortet bak veggen (Toshiba TORX147), med hullet på 3,2 mm til den selvgjengende M3-skruen 10 mm over midten, gruppert med den som hullene til D-Sub. {{ui:port.button12}} til {{ui:port.button22}} er de runde hullene produsentene oppgir for paneltrykknapper: 12,2, 16,2, 19,2 og 22,3 mm.
 
 Den kommer som et hull som vender fremover. Still inn {{ui:prop.portDepth}} litt større enn veggtykkelsen, flytt den dit kontakten sitter på kortet og grupper den med boksen. For en sidevegg dreier du den 90° rundt loddaksen.
 

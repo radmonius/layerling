@@ -124,15 +124,15 @@ I Chrome eller Edge åbner du indstillingerne, klikker under {{ui:workspace.cont
 
 Mere: [Bevæge dig rundt](chapter:view-and-workplane#moving-around)
 
-### Et klik på Top på visningsterningen drejer hele mit design rundt. Hvorfor?
+### Et klik på Top på visningskuben drejer hele mit design rundt. Hvorfor?
 
 Top drejer altid visningen, så pladens forside er nederst. Kiggede du før bagfra eller fra siden, svinger designet rundt for at komme dertil. Vil du beholde visningen drejet, som den står, så åbn indstillingerne og slå {{ui:workspace.viewCubeKeepsTurn}} til under {{ui:workspace.appearance}}: Top og Bund, og tasterne [[5]] og [[6]], ser så lige ned eller op og beholder drejningen, afrundet til nærmeste kvarte omgang.
 
 Mere: [Udseende: visningen](chapter:view-and-workplane#appearance-the-view)
 
-### Et klik på en side af visningsterningen låser visningen. Hvordan drejer jeg den frit?
+### Et klik på en side af visningskuben låser visningen. Hvordan drejer jeg den frit?
 
-Med {{ui:workspace.viewCubeLocksSideView}} slået til (fra start er den slået fra) holder et klik på en side af visningsterningen eller tasterne [[1]] til [[6]] visningen flad på den side, indtil du slipper den med [[Esc]], låsen på terningen eller samme side igen. Vil du i stedet dreje visningen frit med det samme, så åbn indstillingerne og slå {{ui:workspace.viewCubeLocksSideView}} fra under {{ui:workspace.appearance}}. Gælder for alle designs i denne browser.
+Med {{ui:workspace.viewCubeLocksSideView}} slået til (fra start er den slået fra) holder et klik på en side af visningskuben eller tasterne [[1]] til [[6]] visningen flad på den side, indtil du slipper den med [[Esc]], låsen på kuben eller samme side igen. Vil du i stedet dreje visningen frit med det samme, så åbn indstillingerne og slå {{ui:workspace.viewCubeLocksSideView}} fra under {{ui:workspace.appearance}}. Gælder for alle designs i denne browser.
 
 Mere: [Udseende: visningen](chapter:view-and-workplane#appearance-the-view)
 
@@ -226,7 +226,7 @@ Mere: [Dine designs, din sikkerhedskopi](chapter:files-and-saving#dine-designs-d
 
 ### Hvor stort må et design være?
 
-Der er ikke ét tal; det afhænger af, hvor designet ligger. I browseren sætter browseren grænsen, ikke layerling: Chrome og Edge lader et websted bruge op til 60 % af disken, som regel mange gigabyte til alle dine designs tilsammen. Ét design, som .lyl eller gemt i ét stykke, må være op til 512 MB pakket og 1 GB udpakket, og ét importeret mesh op til omkring 3,3 millioner trekanter. Med serverlager på din egen server er det også 512 MB pr. design. Det, der gør et design stort, er mest dets historik, for hvert trin beholder sine meshes.
+Der er ikke ét tal; det afhænger af, hvor designet ligger. I browseren sætter browseren grænsen, ikke layerling: Chrome og Edge lader et websted bruge op til 60 % af disken, som regel mange gigabyte til alle dine designs tilsammen. Ét design, som .lyl eller gemt i ét stykke, må være op til 512 MB pakket og 1 GB udpakket, og ét importeret mesh op til omkring 3,3 millioner trekanter. Med serverlager på din egen server er det også 512 MB pr. design. Det, der gør et design stort, er mest dets historik, for hvert trin beholder sine meshes. Den lille bjælke nederst i midten af vinduet viser, hvor tæt dit design er på det: den fyldes fra grøn over gul og orange til rød, når du peger på den, viser den historikkens størrelse og hvor fuldt browserens lager er, og et klik åbner historikkens trin med deres størrelse.
 
 Mere: [Sikkerhedskopiér og giv videre](chapter:files-and-saving#sikkerhedskopier-og-giv-videre)
 

@@ -139,6 +139,8 @@ För en rund profil ställer du in {{ui:prop.outerDiameter}}, för en fyrkantig,
 
 Profilen {{ui:bentTube.profileRectangle}} är en platt slits: {{ui:prop.height}} och {{ui:prop.width}} ställs in var för sig. I början ligger bredden på tvären, på den första böjens sida. Inuti kan den vara rund, fyrkantig, sexkantig, åttkantig eller massiv.
 
+Profilen {{ui:bentTube.profileUChannel}} är en öppen kanal för en LED-list, LED-slang eller kablar (Discussion #2929): {{ui:prop.height}} och {{ui:prop.width}} är yttermåtten, {{ui:prop.bentTubeWall}} är botten och sidorna, och en 45°-ås löper längs utsidan av varje sida. {{ui:prop.uChannelLid}} lägger ett lock framför den, upp och ner som det skrivs ut: en platta med en kjol ner längs varje sida vars 45°-krok snäpper under åsen, med skrivarens spel. Locket följer kanalen genom varje böj och ändring, och båda skrivs ut liggande utan stöd. För varje profil säger raden under måttet vad som blir kvar invändigt.
+
 ## Loft
 
 {{ui:shape.loft}} förenar en kontur i botten med en annan i toppen, som ett loft i Fusion: en slangadapter från en diameter till en annan, en fyrkantig fläkt till en rund kanal, ett stativ som blir runt upptill. För varje ände väljer du {{ui:prop.loftBottomOutline}} och {{ui:prop.loftTopOutline}}: {{ui:loft.round}}, {{ui:loft.rectangle}} med {{ui:prop.loftBottomCorner}}, eller {{ui:loft.polygon}} med sitt antal hörn, plus bredd och längd för varje ände samt höjden. {{ui:prop.loftOffsetX}} och {{ui:prop.loftOffsetZ}} flyttar toppänden i sidled för en sned övergång; bottenänden stannar där den står.
@@ -264,6 +266,8 @@ Under {{ui:toolInsert.base}} väljer du vad insatsen är till för:
 
 Raden under inställningarna anger den färdiga storleken. {{ui:toolInsert.ok}} ställer insatsen mitt på plattan som en grupp av insatsen och dess hål: öppna gruppen för att göra en enskild ficka djupare, flytta ett greppurtag eller ändra insatsen. Innan du skriver ut en stor insats bör du kontrollera ett mått i vyn mot det riktiga verktyget.
 
+Med {{ui:toolInsert.base.gridfinity}} ger {{ui:toolInsert.magnets}} lådan de vanliga hålen för magneter på 6 × 2 mm under fötterna, så att den sitter fast på en bottenplatta med magneter. För att ändra en färdig insats markerar du den och klickar på {{ui:toolInsert.edit}} i egenskapspanelen: fönstret öppnas igen med inställningarna och fickorna den gjordes med, och {{ui:toolInsert.update}} gör om den där den står. Så länge editorn är öppen finns bilden kvar och allt kan ändras; i ett projekt som öppnas igen sparas bara fickorna, så {{ui:toolInsert.clearance}} och {{ui:toolInsert.smoothing}} blir som de var tills du väljer bilden igen.
+
 ## Wall-System
 
 Passar IKEA Skådis hålplattor: spår på 5 × 15 mm i ett 40 mm-rutnät, skivor på cirka 5 mm tjocklek. Inte knutet till IKEA.
@@ -278,6 +282,8 @@ Passar IKEA Skådis hålplattor: spår på 5 × 15 mm i ett 40 mm-rutnät, skivo
 
 {{ui:prop.skadisHookStyle}} ger plattan en egen hållare framtill, på samma krokar: {{ui:skadis.styleStandard}} är bara plattan som förut, {{ui:skadis.styleJ}} en arm som böjer sig uppåt (med {{ui:prop.skadisOpening}} för hörlurar eller kablar), {{ui:skadis.styleDouble}} två raka armar med uppvikt ände, {{ui:skadis.styleFork}} två grenar med {{ui:prop.skadisForkGap}} för tänger eller skruvmejslar, {{ui:skadis.styleShelf}} en liten hylla med upphöjd framkant och {{ui:skadis.stylePins}} en rad piggar med knoppar för nycklar; {{ui:prop.skadisArm}} (ingår i djupet, plattan behåller sin tjocklek), {{ui:prop.skadisArmThickness}} och {{ui:prop.skadisTip}} anpassar dem till större saker, inom plattans bredd och höjd.
 
+{{ui:prop.skadisSnapLock}} håller kroken kvar i tavlan när du tar något från den, avstängt tills du slår på det. Ovanför varje krok i den översta raden är en fjädrande tunga friskuren på plattans baksida, och när kroken faller på plats klickar dess klack in i slitsens övre ände. För att ta loss kroken drar du den mot dig och lyfter den bestämt. Plattan täcker då hela slitsen, därför sitter krokarna 9 mm längre ned på den, och den är minst 11 mm bred, 26 mm hög och 4 mm tjock. Skriv ut en sådan krok stående, som den hänger, med stöd bara under krokarna: liggande på framsidan skulle tungan skrivas ut i luften. För en enskild pinne som klickar fast finns {{ui:shape.skadisSnapPeg}}.
+
 Ställ det den ska hålla – en mugg, en hylla, en låda – mot plattans framsida och gruppera dem till en del. Häng upp den genom att skjuta krokarna rakt in i slitsarna och låta delen glida ner; lyft den för att ta bort den. Skriv ut den liggande på framsidan med krokarna uppåt och med stöd under läpparna som når ner bakom tavlan.
 
 ### Låda, mugg och tavla
@@ -291,6 +297,8 @@ Låda och mugg får fler krokar när de blir större: dras de bredare får de en
 {{ui:prop.skadisNotchLeft}}, {{ui:prop.skadisNotchFront}} och {{ui:prop.skadisNotchRight}} skär ett greppurtag i lådan eller koppen, avstängda tills du slår på dem: ett U ner från kanten med rund botten, mitt i väggen, så att du når papper eller smådelar. {{ui:prop.skadisNotchWidth}} (20 mm) och {{ui:prop.skadisNotchDepth}} (15 mm) gäller för alla och hålls inom väggen och ovanför botten. En låda med etiketthållare har inget urtag fram; där sitter fickan.
 
 {{ui:prop.skadisHookEveryRow}}: Varje rad på baksidan får en krok med läpp i stället för en enkel tapp, så att en stor men lätt låda eller kopp håller i varje rad och inte lyfter nedtill. Alla läppar glider bakom skivan samtidigt när du hänger upp den.
+
+{{ui:prop.skadisHookMarks}} låter dig välja vilken slits på baksidan som får en krok, en tapp eller ingenting, på krokplattan som på lådan och koppen. Påslaget visar ett rutnät varje plats sett framifrån, den översta raden överst, ifylld som delen hade den; ett klick gör en krok till en tapp, en tapp till ingenting och ingenting till en krok igen. En krok har sin läpp bakom skivan och bär delen, en tapp vilar bara i sin slits och håller delen rak. Raden under bredden räknar då krokar, tappar och tomma platser, och utan en enda krok varnar panelen. Dras delen större får de nya platserna det delen själv skulle sätta; avslaget sätter den åter alla själv.
 
 {{ui:prop.skadisDividersAcross}} och {{ui:prop.skadisDividersAlong}} delar lådan i fack, så som {{ui:editor.tool.hollow}} gör med en urholkad låda: upp till 30 väggar åt varje håll på botten, jämnt fördelade, tvärs bakifrån och framåt och längs från sida till sida. De följer de rundade främre hörnen och fickan för en etiketthållare, och raden under säger hur många fack det blir och hur stora. {{ui:prop.skadisDividerThickness}} är 1,2 mm om du inte ändrar den, och {{ui:prop.skadisDividerHeight}} når upp till kanten om du inte drar ner den. Med {{ui:prop.skadisDividerInsert}} blir mellanväggarna en egen insats att lyfta ur, med tunn botten och vägg, 0,25 mm mindre runt om än insidan: den ligger i lådan, och {{ui:inspector.separateParts}} lägger ut den för utskrift. En greppurtagning går även genom insatsens vägg.
 
@@ -329,6 +337,10 @@ Om skarvens tappar skulle ta upp slitsar du vill använda fogar {{ui:shape.skadi
 {{ui:shape.skadisTClip}} och {{ui:shape.skadisTClipSeat}} håller en del på hålskivan utan krokar: delen skrivs ut utan stöd och tas av med ett kvarts varv. De följer Skådis T-Clip System av Line Arc Line (CC BY 4.0) och de plana klämmorna av tchoupshop (CC BY-SA 4.0) med måtten i deras publicerade filer, så klämmor och säten utskrivna därifrån passar också. Skär ett runt hål på 28,28 mm genom delen där den ska hänga, med en cylinder som hål, och lägg sätet i botten: baksidan mot tavlan, slitsen lodrät över en slits i tavlan. Gruppera först delen med hålet och först därefter med sätet, annars skär hålet bort sätet också. Skriv ut klämman liggande, tryck in den stående genom sätet i tavlans slits och vrid den ett kvarts varv: foten ligger då på tvären bakom tavlan och huvudet drar åt sätet. Under {{ui:prop.skadisOpenGridType}} har {{ui:skadis.tClipStandard}} ett grepp för att vrida för hand; {{ui:skadis.tClipFlush}} slutar inne i sätet, så inget sticker ut ur hålet. {{ui:prop.skadisBoard}} bestämmer hur lång klämman är: 5 mm för en omålad IKEA-tavla, ungefär 5,4 mm för en målad.
 
 Enklare är det med {{ui:prop.tClipSeatHole}} i sätets egenskaper: ställ in {{ui:prop.tClipSeatWall}} på hur tjock delen är där, placera sätet med baksidan i jämnhöjd med delens baksida och gruppera de två en gång. Sätet skär då själv sitt runda hål genom delen, och inget hål behöver göras först.
+
+### Snap Peg
+
+{{ui:shape.skadisSnapPeg}} är en enskild pinne att hänga saker på som klickar fast i en slits. Därför sitter den kvar i tavlan när du tar något från den. Skriv ut den liggande, som den infogas; den behöver inget stöd. Tryck in den i slitsen med näsan nedåt tills den klickar: den tunna fjädern upptill pressar pinnen nedåt, och näsan faller ner bakom tavlan. Ta loss den genom att lyfta den bestämt mot fjädern och dra ut den. {{ui:prop.skadisArm}}, {{ui:prop.skadisArmThickness}} och {{ui:prop.skadisTip}} bestämmer armen. Mät din tavla för {{ui:prop.skadisBoard}}, och gör {{ui:prop.skadisClearance}} mindre om pinnen vickar, större om den är svår att trycka in.
 
 ## VESA-platta
 
@@ -425,6 +437,8 @@ En låda för elektronik behöver en öppning för kabeln. {{ui:shape.port}} är
 För modellbatterier och motorer innehåller listan {{ui:port.xt30}}, {{ui:port.xt60}}, {{ui:port.mt60}} och {{ui:port.mpx}}, liggande och cirka 0,25 mm vidare än kontakten runtom så att den går igenom – måtten kommer från Amass ritningar och Multiplex. {{ui:port.dsub9}} är paneluttaget för serieportens kontakt (RS-232 eller RS-485), med sidorna lutande som kontakten. Dess två skruvhål på 3,18 mm följer med, 24,99 mm isär på öppningens mitthöjd: öppningen och hålen bildar en grupp så att de flyttas och vrids tillsammans, och grupperade med en vägg skärs alla tre ut.
 
 För Anderson Powerpole (PP15, PP30 och PP45) finns {{ui:port.powerpole1}} till {{ui:port.powerpole4}} i listan: kåporna staplade bredvid varandra, 7,9 mm per pol, med plats för deras laxstjärtsfjädrar och omkring 0,25 mm runtom – måtten från Andersons ritning.
+
+För ljud och fronten på ett chassi har listan {{ui:port.audioJack35}} och {{ui:port.rca}}: runda hål på 6,0 och 9,93 mm för panelkontakter som skruvas fast (M6- och 3/8-32-gänga, enligt ritningarna från Same Sky och Switchcraft). {{ui:port.toslink}} är 10 × 8,7 mm för nosen på en Toslink-modul på kortet bakom väggen (Toshiba TORX147), med hålet på 3,2 mm för dess självgängande M3-skruv 10 mm ovanför mitten, grupperat med den som D-Subens hål. {{ui:port.button12}} till {{ui:port.button22}} är de runda hål som tillverkarna anger för paneltryckknappar: 12,2, 16,2, 19,2 och 22,3 mm.
 
 Den läggs ut som ett hål, vänd framåt. Ställ in {{ui:prop.portDepth}} något större än väggen är tjock, flytta den dit uttaget sitter på kortet och gruppera den med lådan. För en sidovägg vrider du den 90° kring lodaxeln.
 
