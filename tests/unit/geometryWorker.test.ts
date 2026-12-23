@@ -835,3 +835,30 @@ it("does not request diagnostics by default and restarts cleanly after a worker 
     diagnostics.reset();
   }
 });
+
+it("retires the idle worker's last kernel sample exactly once", async () => {
+  const { checkPrintOffThread, geometryWorkerMetrics, releaseIdleGeometryWorker } = await load();
+  const { diagnostics } = await import("@/lib/memoryDiagnostics");
+  diagnostics.start(geometryWorkerMetrics);
+  try {
+    const result = checkPrintOffThread([], {});
+    const worker = FakeWorker.instances[0];
+    worker.hello();
+    await flush();
+    expect(releaseIdleGeometryWorker()).toBe(false);
+    worker.answer(worker.posted[0].requestId, {});
+    await result;
+    diagnostics.update({ workerOcctCapacityBytes: 128, workerManifoldCapacityBytes: 64, workerOcctShapeHandles: 5 });
+    expect(releaseIdleGeometryWorker()).toBe(true);
+    expect(releaseIdleGeometryWorker()).toBe(false);
+    diagnostics.sample();
+    expect(diagnostics.report().current).toMatchObject({
+      workerTerminated: 1, workerReady: 0, workerPending: 0,
+      workerOcctCapacityBytes: null, workerManifoldCapacityBytes: null, workerOcctShapeHandles: null,
+    });
+    expect(diagnostics.report().highWater.workerOcctShapeHandles).toBe(5);
+  } finally {
+    diagnostics.stop();
+    diagnostics.reset();
+  }
+});

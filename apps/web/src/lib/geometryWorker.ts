@@ -123,8 +123,7 @@ function runFallback<T>(fallback: () => Promise<T>, signal?: AbortSignal): Promi
   });
 }
 
-/** The worker is gone: what it still had to do runs on the page. */
-function dropWorker(crashed: boolean) {
+function terminateGeometryWorker() {
   if (worker) diagnostics.count("workerTerminated");
   worker?.terminate();
   if (diagnostics.active) diagnostics.update({ workerOcctCapacityBytes: null, workerManifoldCapacityBytes: null, workerOcctShapeHandles: null });
@@ -132,6 +131,11 @@ function dropWorker(crashed: boolean) {
   simplifySourceInWorker = null;
   moldMasterInWorker = null;
   workerReady = null;
+}
+
+/** The worker is gone: what it still had to do runs on the page. */
+function dropWorker(crashed: boolean) {
+  terminateGeometryWorker();
   if (crashed) {
     crashes += 1;
     if (crashes >= GEOMETRY_WORKER_MAX_CRASHES) disabled = true;
@@ -311,11 +315,7 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
 /** Terminates the geometry worker when no request is pending so its WASM heap and mesh caches are freed. */
 export function releaseIdleGeometryWorker() {
   if (pending.size > 0 || !worker) return false;
-  worker.terminate();
-  worker = null;
-  workerReady = null;
-  simplifySourceInWorker = null;
-  moldMasterInWorker = null;
+  terminateGeometryWorker();
   return true;
 }
 
