@@ -1,4 +1,5 @@
 // Linux, Node 24. Serve the existing Phase 2B.1 fixture to a fresh headless profile.
+import { workerHeapProbe } from "./workerHeap.mjs";
 import { createServer } from "vite";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -57,6 +58,11 @@ const server = await createServer({
           res.setHeader("Content-Type", "text/html");
           res.end(`<script type="module">import("/tests/perf/${page}.ts").then(m => m.measure())
             .catch(e => ({error:String(e)+" "+e.stack})).then(data => fetch("/result",{method:"POST",body:JSON.stringify(data)}))</script>`);
+        } else if (stepWorker && req.url === "/worker-heap") {
+          sampleWorker().then(data => res.end(JSON.stringify(data)), error => {
+            res.statusCode = 500;
+            res.end(String(error));
+          });
         } else if (kernels && req.url === "/memory") {
           measuring = true;
           res.end(JSON.stringify({ phasePeak, lastRss }));
@@ -77,10 +83,11 @@ const server = await createServer({
   }],
 });
 await server.listen();
-const browser = spawn(process.env.CHROME_BIN ?? "chromium", ["--headless", "--disable-background-networking",
+const browser = spawn(process.env.CHROME_BIN ?? "chromium", ["--headless", ...(stepWorker ? ["--remote-debugging-pipe"] : []), "--disable-background-networking",
   "--enable-precise-memory-info", "--js-flags=--expose-gc", "--user-data-dir=" + profile,
   ...(process.env.MEM_CONTAINER === "1" ? ["--no-sandbox"] : []), server.resolvedUrls.local[0]],
-  { env: { ...process.env, HOME: profile } });
+  { env: { ...process.env, HOME: profile }, stdio: stepWorker ? ["ignore", "ignore", "pipe", "pipe", "pipe"] : "pipe" });
+const sampleWorker = stepWorker ? workerHeapProbe(browser) : null;
 let log = "";
 browser.stderr.on("data", chunk => { log = (log + chunk).slice(-1500); });
 const exit = once(browser, "exit");

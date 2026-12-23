@@ -1,4 +1,4 @@
-import { stepPageScope } from "@/lib/stepPageScope";
+import { stepHandleScope } from "@/lib/stepHandleScope";
 import type { WorkplaneShape } from "@/types/layerling";
 import { importedShapeFromTriangleSoup } from "@/lib/stlImport";
 import { loadBrepWithOcct, occtKernel } from "@/lib/brepKernel";
@@ -7,13 +7,13 @@ export async function importedShapeFromStep(fileName: string, buffer: ArrayBuffe
   const module = await loadBrepWithOcct();
   const occt = occtKernel();
   // Workers serialize jobs. On the page a checkpoint could sweep another job's shapes across an await.
-  const page = typeof window !== "undefined" ? stepPageScope(module) : null;
-  const brep = page?.brep ?? module;
-  const mark = page ? undefined : occt?.checkpoint();
+  const mark = typeof window === "undefined" ? occt?.checkpoint() : undefined;
+  // A checkpoint frees native slots but cannot unregister brepjs wrappers.
+  const { brep, release } = stepHandleScope(module);
   try {
     return await readStep(brep, fileName, buffer);
   } finally {
-    if (page && occt && occtKernel() === occt) page.release();
+    if (occt && occtKernel() === occt) release();
     if (occt && mark !== undefined && occtKernel() === occt) {
       try {
         occt.releaseSince(mark);

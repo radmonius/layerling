@@ -47,6 +47,8 @@ describe("STEP export", () => {
       shape({ name: "Post", kind: "cylinder", x: 30, width: 8, depth: 8, height: 12, rotation: 20 }),
     ];
     const before = kernel.shapeCount;
+    const brep = await (await import("@/lib/brepKernel")).loadBrepWithOcct();
+    const live = brep.getDisposalStats().liveHandles;
     const first = await exportShapesToStep(shapes);
     expect(first.exportedCount).toBe(2);
     expect(await first.blob.text()).toContain("ISO-10303-21");
@@ -54,6 +56,11 @@ describe("STEP export", () => {
     // And the next one still works: nothing it needs was let go of.
     const second = await exportShapesToStep(shapes);
     expect(second.exportedCount).toBe(2);
+    expect(brep.getDisposalStats().liveHandles).toBe(live);
+    const { importedShapeFromStep } = await import("@/lib/stepImport");
+    const part = await importedShapeFromStep("pair.step", await second.blob.arrayBuffer());
+    expect(part.importedMesh?.brepStep).toContain("ISO-10303-21");
+    expect(brep.getDisposalStats().liveHandles).toBe(live);
     expect(kernel.shapeCount).toBe(before);
   });
 });
