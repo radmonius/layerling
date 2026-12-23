@@ -8,16 +8,19 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 
 const dir = process.argv[2];
+const rendering = process.argv[3] === "--rendering";
 const stepWorker = process.argv[3] === "--step-worker";
 const stepPage = process.argv[3] === "--step-page";
-const kernels = stepPage || stepWorker || process.argv[3] === "--kernels";
-const page = stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
+const kernels = rendering || stepPage || stepWorker || process.argv[3] === "--kernels";
+const page = rendering ? "renderPage" : stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
 const probe = kernels ? (await import("./kernelProbe.mjs")).kernelProbe : null;
+const render = rendering ? (await import("./renderProbe.mjs")).renderProbe : null;
 let phasePeak = 0, lastRss = 0;
 const profile = mkdtempSync(join(tmpdir(), "layerling-reopen-"));
 let finish, fail, measuring = false, rss = 0;
 const done = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
 const server = await createServer({
+  ...(rendering ? { oxc: { jsx: { runtime: "automatic" } } } : {}),
   configFile: false, publicDir: kernels ? "apps/web/public" : false, logLevel: "error", define: { "process.env": "{}" },
   resolve: { alias: { "@": resolve("apps/web/src") } },
   server: { host: "127.0.0.1", port: 0, hmr: false },
@@ -28,6 +31,7 @@ const server = await createServer({
     transform(code, id) {
       // Emulate Next.js build ID substitution for both the page and the decompression worker.
       if (id.endsWith("/lib/buildStamp.ts")) return code.replace("process.env.NEXT_PUBLIC_BUILD_ID", JSON.stringify("benchmark"));
+      if (render) return render(code, id) ?? probe(code, id, false);
       if (probe) return probe(code, id, stepWorker);
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
@@ -54,6 +58,7 @@ const server = await createServer({
           return;
         }
         if (kernels && req.url?.startsWith("/occt/")) req.url = req.url.split("?")[0];
+        if (rendering && req.url?.startsWith("/stage?")) { console.error(decodeURIComponent(req.url)); res.end(); return; }
         if (req.url === "/") {
           res.setHeader("Content-Type", "text/html");
           res.end(`<script type="module">import("/tests/perf/${page}.ts").then(m => m.measure())
@@ -83,7 +88,7 @@ const server = await createServer({
   }],
 });
 await server.listen();
-const browser = spawn(process.env.CHROME_BIN ?? "chromium", ["--headless", ...(stepWorker ? ["--remote-debugging-pipe"] : []), "--disable-background-networking",
+const browser = spawn(process.env.CHROME_BIN ?? "chromium", ["--headless", ...(rendering ? ["--enable-unsafe-swiftshader","--window-size=900,650"] : []), ...(stepWorker ? ["--remote-debugging-pipe"] : []), "--disable-background-networking",
   "--enable-precise-memory-info", "--js-flags=--expose-gc", "--user-data-dir=" + profile,
   ...(process.env.MEM_CONTAINER === "1" ? ["--no-sandbox"] : []), server.resolvedUrls.local[0]],
   { env: { ...process.env, HOME: profile }, stdio: stepWorker ? ["ignore", "ignore", "pipe", "pipe", "pipe"] : "pipe" });
@@ -92,7 +97,7 @@ let log = "";
 browser.stderr.on("data", chunk => { log = (log + chunk).slice(-1500); });
 const exit = once(browser, "exit");
 browser.once("exit", () => fail(Error(log)));
-const timeout = setTimeout(() => fail(Error("Timeout " + log)), 180000);
+const timeout = setTimeout(() => fail(Error("Timeout " + log)), rendering ? 480000 : 180000);
 const timer = setInterval(() => {
   if (!measuring) return;
   const rows = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" }).trim().split("\n")

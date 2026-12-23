@@ -23,7 +23,7 @@ export function kernelProbe(code, id, stepWorker) {
       globalThis.meshCounts = () => ({
         entries: unplacedMeshCache.length,
         vertices: unplacedMeshCache.reduce((n, entry) => n + entry.mesh.vertices.length, 0),
-        faces: unplacedMeshCache.reduce((n, entry) => n + entry.mesh.faces.length, 0),
+        faces: unplacedMeshCache.reduce((n, entry) => n + (typeof entry.mesh.faces === "number" ? entry.mesh.faces : entry.mesh.faces.length), 0),
       });`;
   }
   // Read the arena after synchronous cleanup, before the next request.
