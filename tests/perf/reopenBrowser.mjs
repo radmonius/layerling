@@ -7,8 +7,9 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 
 const dir = process.argv[2];
-const kernels = process.argv[3] === "--kernels";
-const page = kernels ? "kernelPage" : "reopenPage";
+const stepWorker = process.argv[3] === "--step-worker";
+const kernels = stepWorker || process.argv[3] === "--kernels";
+const page = stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
 const probe = kernels ? (await import("./kernelProbe.mjs")).kernelProbe : null;
 let phasePeak = 0, lastRss = 0;
 const profile = mkdtempSync(join(tmpdir(), "layerling-reopen-"));
@@ -25,7 +26,7 @@ const server = await createServer({
     transform(code, id) {
       // Emulate Next.js build ID substitution for both the page and the decompression worker.
       if (id.endsWith("/lib/buildStamp.ts")) return code.replace("process.env.NEXT_PUBLIC_BUILD_ID", JSON.stringify("benchmark"));
-      if (probe) return probe(code, id);
+      if (probe) return probe(code, id, stepWorker);
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
         ["expanded", 'raw = parseJsonBytes(files["project.json"]);'],
