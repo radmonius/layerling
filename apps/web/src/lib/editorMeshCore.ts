@@ -1174,7 +1174,7 @@ export function meshForShape(shape: WorkplaneShape): MeshData {
 
   const cached = cachedUnplacedMesh(shape);
   if (cached) {
-    return transformMesh(padCutterLocalMesh({ name: sanitizeName(shape.name), vertices: cached.vertices, faces: cached.faces.map(([a, b, c]) => [a, b, c]) }, shape), shape);
+    return transformMesh(padCutterLocalMesh({ name: sanitizeName(shape.name), vertices: cached.vertices, faces: copyCachedFaces(cached.faces) }, shape), shape);
   }
   const raw =
     geometryMeshForShape(shape) ??
@@ -1267,7 +1267,26 @@ const PLACEMENT_FIELDS = new Set(["id", "name", "color", "gridfinityLabelColor",
   "breakawayBase", "stencilBridge", "supportRibFor", "moldOf", "locked", "shapeLocked", "hidden", "transparent", "finish", "multicolor", "listFolder"]);
 const MAX_UNPLACED_MESHES = 24;
 const MAX_UNPLACED_MESH_VERTICES = 1_500_000;
-const unplacedMeshCache: Array<{ shape: WorkplaneShape; mesh: MeshData; fontState: string }> = [];
+// Non-indexed triangle soup always has faces [0,1,2], [3,4,5], ...  Keep
+// only their count in the cache. Callers still own fresh, mutable tuples.
+type CachedFaces = MeshData["faces"] | number;
+type CachedMesh = { vertices: Vec3[]; faces: CachedFaces };
+const unplacedMeshCache: Array<{ shape: WorkplaneShape; mesh: CachedMesh; fontState: string }> = [];
+
+function cacheFaces(faces: MeshData["faces"]): CachedFaces {
+  for (let i = 0; i < faces.length; i++) {
+    const [a, b, c] = faces[i];
+    if (a !== 3 * i || b !== 3 * i + 1 || c !== 3 * i + 2) return copyCachedFaces(faces);
+  }
+  return faces.length;
+}
+
+function copyCachedFaces(faces: CachedFaces): MeshData["faces"] {
+  if (typeof faces !== "number") return faces.map(([a, b, c]) => [a, b, c]);
+  const result = new Array<[number, number, number]>(faces);
+  for (let i = 0; i < faces; i++) result[i] = [3 * i, 3 * i + 1, 3 * i + 2];
+  return result;
+}
 
 /** Putting a group in a folder of the object list writes the name into its parts too, which leaves the body as it is. */
 function sameApartFromListFolder(a: readonly WorkplaneShape[] | undefined, b: readonly WorkplaneShape[] | undefined): boolean {
@@ -1346,7 +1365,7 @@ function rememberUnplacedMesh(shape: WorkplaneShape, mesh: MeshData) {
   // shelves, dividers or round ends), which every later reader of the mesh would have kept (Antigravity round 33).
   if ((shape.kind === "skadis" || shape.kind === "gridfinity" || shape.kind === "box" || shape.kind === "roundedBox") && !loadedManifoldRuntime()) return;
   if (((shape.kind === "text" || lettered(shape)) && !textFontsLoaded()) || mesh.vertices.length > MAX_UNPLACED_MESH_VERTICES) return;
-  unplacedMeshCache.push({ shape: { ...shape }, mesh: { name: mesh.name, vertices: mesh.vertices, faces: mesh.faces.map(([a, b, c]) => [a, b, c]) }, fontState: unplacedFontState(shape) });
+  unplacedMeshCache.push({ shape: { ...shape }, mesh: { vertices: mesh.vertices, faces: cacheFaces(mesh.faces) }, fontState: unplacedFontState(shape) });
   let vertexCount = unplacedMeshCache.reduce((sum, entry) => sum + entry.mesh.vertices.length, 0);
   while (unplacedMeshCache.length > MAX_UNPLACED_MESHES || vertexCount > MAX_UNPLACED_MESH_VERTICES) {
     vertexCount -= unplacedMeshCache.shift()!.mesh.vertices.length;

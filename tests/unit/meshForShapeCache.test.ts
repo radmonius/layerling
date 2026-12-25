@@ -40,6 +40,25 @@ describe("meshForShape keeps the mesh of a shape that only moved or turned", () 
     expect(fromCache.vertices).toEqual(built.vertices);
   });
 
+  it("recreates the entire triangle soup independently on every hit, including mirrored winding", () => {
+    const sphere = shape({ kind: "sphere", steps: 24 });
+    const cold = meshForShape(sphere);
+    const moved = { ...sphere, x: 12.25, rotation: 45 };
+    const first = meshForShape(moved);
+    const last = cold.faces.length - 1;
+    expect(last).toBeGreaterThan(0);
+    expect(first.faces).toEqual(cold.faces);
+    cold.faces[0][0] = -1;
+    first.faces[last][2] = -1;
+    const second = meshForShape(moved);
+    expect(second.faces[0]).toEqual([0, 1, 2]);
+    expect(second.faces[last]).toEqual([3 * last, 3 * last + 1, 3 * last + 2]);
+    const mirrored = { ...moved, mirrorZ: true };
+    const hit = meshForShape(mirrored);
+    expect(hit).toEqual(fresh(mirrored));
+    expect(second).toEqual(fresh(moved));
+  });
+
   it("builds again when a field that shapes the body changes", () => {
     const first = meshForShape(shape({ springTurns: 4 }));
     const second = meshForShape(shape({ springTurns: 7 }));
