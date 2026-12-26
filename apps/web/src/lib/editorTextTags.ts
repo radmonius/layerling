@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { withNewName } from "@/lib/shapeCatalog";
 import { t } from "@/lib/i18n";
 import { quaternionForShape } from "@/lib/geometryRotation";
 import { iconEarOffset, sketchOutlineBounds } from "@/lib/sketchKeyring";
@@ -20,7 +21,7 @@ import { sketchBackInfo } from "@/lib/flushSketch";
 import { cloneSketchProfile } from "@/lib/sketchSmoothHandles";
 import { normalizeTagBack, tagBackDepthFor } from "@/lib/tagBack";
 import { loadGlyphsForText } from "@/lib/textFonts";
-import type { FreeKeyring, SketchProfile, TagBack, TextLogo, WorkplaneShape } from "@/types/layerling";
+import type { FreeKeyring, SketchProfile, TagBack, TagCable, TextLogo, WorkplaneShape } from "@/types/layerling";
 import { getManifoldRuntime } from "@/lib/editorMeshCore";
 import { groupedShape, restoreGroupedChildren } from "@/lib/editorBooleans";
 import { restoreShapeBeforeEdgeTreatment } from "@/lib/edgeTreatmentHistory";
@@ -107,10 +108,11 @@ function keptLooks(keep: Partial<Pick<WorkplaneShape, "finish" | "transparent" |
 export function layeredTextShape(source: WorkplaneShape, layers: readonly TextLayer[], ids: (string | undefined)[], keepId: string, keep: Pick<WorkplaneShape, "locked" | "hidden" | "name" | "pinnedSizes" | "pinnedSelections"> & Partial<Pick<WorkplaneShape, "finish" | "transparent" | "listFolder">>, previousText?: string, keyring: NameTagKeyring | null = null, flush: TagFlush | null = null, back: TagBack | null = null, keyring2: NameTagKeyring | null = null): WorkplaneShape {
   const words = (source.text ?? "TEXT").trim() || "Text";
   // The stack is named after its words unless somebody gave it a name of its own.
-  const name = !keep.name || keep.name === "Bundle" || keep.name === "Text" || keep.name === previousText ? words : keep.name;
+  const theirs = (keep as WorkplaneShape).nameTyped === true;
+  const name = !theirs && (!keep.name || keep.name === "Bundle" || keep.name === "Text" || keep.name === previousText) ? words : keep.name;
   const parts = textLayerShapes({ ...source, hidden: false, locked: false }, layers, ids, keyring, flush, back, keyring2);
   const preserve = (rebuilt: WorkplaneShape) => canonicalizeShape(carryPreservedShapeMetadata(keep as WorkplaneShape, rebuilt));
-  if (parts.length === 1) return preserve({ ...parts[0], id: keepId, name, locked: keep.locked, hidden: keep.hidden, pinnedSizes: keep.pinnedSizes, pinnedSelections: keep.pinnedSelections, ...keptLooks(keep) });
+  if (parts.length === 1) return preserve({ ...withNewName(parts[0], name), id: keepId, locked: keep.locked, hidden: keep.hidden, pinnedSizes: keep.pinnedSizes, pinnedSelections: keep.pinnedSelections, ...keptLooks(keep) });
   const group = groupedShape(parts);
   if (!group) throw new Error("Could not build the text layers");
   return preserve({ ...group, id: keepId, name, groupOperation: "bundle", layeredText: true, locked: keep.locked, hidden: keep.hidden, pinnedSizes: keep.pinnedSizes, pinnedSelections: keep.pinnedSelections, ...keptLooks(keep) });
@@ -120,7 +122,7 @@ export function layeredTextShape(source: WorkplaneShape, layers: readonly TextLa
  * The name tag panel (#215): the letters of a stack with other words, another font or another
  * letter size. New words or another font keep the letter size, so a tag grows with its name.
  */
-export function nameTagSource(source: WorkplaneShape, change: { text?: string; font?: string; letterSize?: number; vertical?: boolean; /** The name on two lines, broken at the first space (Discussion #2604). */ twoLines?: boolean; /** The layers under the letters as a rectangle (Discussion #2604). */ plate?: boolean; logo?: TextLogo | null }): WorkplaneShape {
+export function nameTagSource(source: WorkplaneShape, change: { text?: string; font?: string; letterSize?: number; vertical?: boolean; /** The name on two lines, broken at the first space (Discussion #2604). */ twoLines?: boolean; /** The layers under the letters as a rectangle (Discussion #2604). */ plate?: boolean; logo?: TextLogo | null; /** A cable channel on the underside (Discussion #2887), or none (null). */ cable?: TagCable | null }): WorkplaneShape {
   const next = {
     ...source,
     // A logo beside the letters (Discussion #2604), or none: the box makes room for it at the same letter size.
@@ -132,10 +134,19 @@ export function nameTagSource(source: WorkplaneShape, change: { text?: string; f
     // Two lines (Discussion #2604) keep the letter size too: the box grows deeper and narrower.
     ...(change.twoLines !== undefined ? { textTwoLines: change.twoLines || undefined } : {}),
     ...(change.plate !== undefined ? { textPlate: change.plate || undefined } : {}),
+    ...(change.cable !== undefined ? { textCable: change.cable ?? undefined } : {}),
   };
   if (change.text === undefined && change.font === undefined && change.letterSize === undefined && change.vertical === undefined && change.twoLines === undefined && change.plate === undefined && change.logo === undefined) return next;
   // An emptied tag keeps its letter size (textLetterSizePatch), and gets it back with the next words (Discussion #2397).
   return { ...next, ...textLetterSizePatch(next, change.letterSize ?? textLetterSize(source)), ...refilledTextPatch(source, next) };
+}
+
+/**
+ * A tag that gets text on its back: a cable channel kept for later goes, where upright letters do not cut it (the panel
+ * hides it there). One that is cut stays, and the two are refused together.
+ */
+export function tagSourceForBack(source: WorkplaneShape): WorkplaneShape {
+  return source.textCable && source.textVertical ? nameTagSource(source, { cable: null }) : source;
 }
 
 /**
@@ -296,7 +307,7 @@ export async function layeredIconShape(area: SketchProfile, layers: readonly Tex
     }));
   }
   const preserve = (rebuilt: WorkplaneShape) => canonicalizeShape(carryPreservedShapeMetadata(keep as WorkplaneShape, rebuilt));
-  if (parts.length === 1) return preserve({ ...parts[0], id: keepId, name, locked: keep.locked, hidden: keep.hidden, pinnedSizes: keep.pinnedSizes, pinnedSelections: keep.pinnedSelections, ...keptLooks(keep) });
+  if (parts.length === 1) return preserve({ ...withNewName(parts[0], name), id: keepId, locked: keep.locked, hidden: keep.hidden, pinnedSizes: keep.pinnedSizes, pinnedSelections: keep.pinnedSelections, ...keptLooks(keep) });
   const group = groupedShape(parts);
   if (!group) throw new Error("Could not build the icon layers");
   return preserve({ ...group, id: keepId, name, groupOperation: "bundle", layeredIcon: true, locked: keep.locked, hidden: keep.hidden, pinnedSizes: keep.pinnedSizes, pinnedSelections: keep.pinnedSelections, ...keptLooks(keep) });

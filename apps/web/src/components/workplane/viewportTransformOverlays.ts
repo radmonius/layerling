@@ -9,10 +9,14 @@ import { type ResolvedAppTheme } from "@/lib/appTheme";
 import { t } from "@/lib/i18n";
 import { horizontalPlacementWorkplane, type PlacementWorkplane } from "@/lib/placementWorkplane";
 import { cameraLooksUp, liftGeometryForFrame, type SelectionFrame } from "@/lib/liftGeometry";
-import { CORNER_DOT_MIN_SCREEN_DISTANCE, farHeightHandlePoint, getElevationMeasureKey, handleClearOfOthers, liftHandleScreenPoint } from "@/components/workplane/transformOverlayTypes";
-import { SLIDE_AXES, SLIDE_HANDLE_KEYS, slideArrowLayout, slideAxisVector } from "@/lib/slideArrows";
+import { CORNER_DOT_MIN_SCREEN_DISTANCE, DIMENSION_LABEL_MAX_SCREEN_OFFSET, farHeightHandlePoint, getElevationMeasureKey, handleClearOfOthers, LIFT_HANDLE_MIN_SCREEN_DISTANCE, liftHandleScreenPoint, worldOffsetForScreenDistance } from "@/components/workplane/transformOverlayTypes";
+import { SLIDE_ARROW_MIN_FORESHORTENING, SLIDE_AXES, SLIDE_HANDLE_KEYS, slideArrowLayout, slideAxisVector } from "@/lib/slideArrows";
+import { arrowAnchorInView, insetArea, LIFT_ARROW_EDGE_MARGIN, LIFT_ARROW_NEAR_DISTANCE, reachWithinArea } from "@/lib/arrowAnchor";
+import { freeWorkAreas } from "@/lib/visibleWorkArea";
 import { dimensionMarkNeedsScreenLayout, dimensionMarkScreenPush, isPointInsideTransformBounds, screenSpaceDimensionMark, rotateHandleArrow, rotationPlaneDirectionSign, transformBoundsIntersectClipVolume, transformOverlayScreenPoint, type DimensionMark, type RotationAxis, type RotationPlaneView, type TransformOverlayState } from "@/components/workplane/TransformOverlay";
 import { cuboidCorners, pointAlongAxes } from "@/lib/alignFrame";
+import { sizeDimensionAxis } from "@/lib/dimensionAxisColors";
+import { frameQuarterTurned, frameSizeFields } from "@/lib/frameDirections";
 import type { AlignAxis, AlignHandleStatus, AlignTarget, MeasurementAccuracy, WorkplaneShape } from "@/types/layerling";
 import { outwardFaceNormal } from "@/lib/layFlat";
 import { CORNER_SIGNS, DEFAULT_ROUNDED_BOX_CORNER_FILLET, DEFAULT_ROUNDED_BOX_TOP_BOTTOM_FILLET, normalizeCornerFillets, normalizeEndFillets } from "@/lib/roundedBoxGeometry";
@@ -25,7 +29,7 @@ import { isReferenceImage, referenceImageFacingAxis } from "@/lib/referenceImage
 import { aimPickRay, firstShapeHit, RENDER_LAYER_SHAPES, worldTrianglePositions } from "@/components/workplane/viewportPicking";
 import { type ThreeState, type RotationHandleSide, type RotationHandleSides, syncTransformGuideWorldLines, formatMeasure, findShapeObject, disposeChildren } from "@/components/workplane/ViewportOverlays";
 import { MIN_SHAPE_SIZE, RENDER_LAYER_PREVIEWS, clamp, selectionFrameForShapes, shapeResourceId } from "./viewportShapeObjects";
-import { shapeCornerReliefDiameter } from "@/lib/cornerRelief";
+import { boxTakesFirstRounding } from "@/lib/cornerRelief";
 import { keepsRoundFootprint } from "@/lib/workplaneShapes";
 import { groupHasPinnedParts, livePinnedSelections, pinShiftPx, pinnableBoreDiameter, pinnedSizesOf, selectionPinnedAxes, type PinnedSizeAxis } from "@/lib/pinnedSizes";
 import { restoreGroupedChildren } from "@/lib/editorBooleans";
@@ -220,26 +224,52 @@ export function makeDimensionMark(
   const labelOffset = 3.2;
   const midpointWorld = fromWorld.clone().lerp(toWorld, 0.5);
   const edgeMidpoint = project(midpointWorld);
-  let railFrom: { x: number; y: number; visible?: boolean } = project(fromWorld.clone().add(outwardAxis.clone().multiplyScalar(railOffset)));
-  let railTo: { x: number; y: number; visible?: boolean } = project(toWorld.clone().add(outwardAxis.clone().multiplyScalar(railOffset)));
-  let extensionFrom: { x: number; y: number; visible?: boolean } = project(fromWorld.clone().add(outwardAxis.clone().multiplyScalar(railOffset + extensionOverrun)));
-  let extensionTo: { x: number; y: number; visible?: boolean } = project(toWorld.clone().add(outwardAxis.clone().multiplyScalar(railOffset + extensionOverrun)));
-  let labelPoint: { x: number; y: number; visible?: boolean } = project(midpointWorld.clone().add(outwardAxis.clone().multiplyScalar(railOffset + labelOffset)));
+  type ProjectedPoint = { x: number; y: number; visible?: boolean };
+  const offsetPoint = (point: THREE.Vector3, distance: number): ProjectedPoint => project(point.clone().addScaledVector(outwardAxis, distance));
+  const layoutAt = (factor: number) => ({
+    railFrom: offsetPoint(fromWorld, railOffset * factor),
+    railTo: offsetPoint(toWorld, railOffset * factor),
+    extensionFrom: offsetPoint(fromWorld, (railOffset + extensionOverrun) * factor),
+    extensionTo: offsetPoint(toWorld, (railOffset + extensionOverrun) * factor),
+    labelPoint: offsetPoint(midpointWorld, (railOffset + labelOffset) * factor),
+  });
+  const allVisible = (points: Record<string, ProjectedPoint>) => Object.values(points).every((point) => point.visible !== false && Number.isFinite(point.x) && Number.isFinite(point.y));
+  let layout = layoutAt(1);
   // Zoomed far in on a tiny part, the same world offset lands the mark off screen
-  // or behind the camera, where it flips back across the body (#989). Then take
-  // only the outward direction from a tiny world step and place the mark in pixels.
-  const offsetPointsVisible = [railFrom, railTo, extensionFrom, extensionTo, labelPoint].every((point) => point.visible !== false);
-  if (dimensionMarkNeedsScreenLayout(edgeMidpoint, labelPoint, offsetPointsVisible)) {
-    const step = Math.max(fromWorld.distanceTo(toWorld), 0.01) * 0.01;
-    const probe = project(midpointWorld.clone().add(outwardAxis.clone().multiplyScalar(step)));
+  // or behind the camera, where it flips back across the body (#989). Then take a
+  // shorter offset in space, so that the lines keep the perspective of the body: laid
+  // out in pixels along one direction, they stood askew to it (PR #2758).
+  if (dimensionMarkNeedsScreenLayout(edgeMidpoint, layout.labelPoint, allVisible(layout))) {
+    let step = Math.min(Math.max(fromWorld.distanceTo(toWorld), 0.01) * 0.01, (railOffset + labelOffset) * 0.05);
+    let probe = offsetPoint(midpointWorld, step);
+    // A long edge right in front of the camera: a probe behind the camera would point the wrong way.
+    for (let tries = 0; probe.visible === false && tries < 20; tries += 1) {
+      step /= 2;
+      probe = offsetPoint(midpointWorld, step);
+    }
     const length = Math.hypot(probe.x - edgeMidpoint.x, probe.y - edgeMidpoint.y);
     if (Number.isFinite(length) && length > 1e-6) {
-      const direction = { x: (probe.x - edgeMidpoint.x) / length, y: (probe.y - edgeMidpoint.y) / length };
-      ({ railFrom, railTo, extensionFrom, extensionTo, labelPoint } = screenSpaceDimensionMark(
-        from, to, edgeMidpoint, direction, { rail: railOffset, overrun: extensionOverrun, label: labelOffset },
-      ));
+      const halfProbe = offsetPoint(midpointWorld, step / 2);
+      const halfLength = Math.hypot(halfProbe.x - edgeMidpoint.x, halfProbe.y - edgeMidpoint.y);
+      const distance = worldOffsetForScreenDistance(step / 2, halfLength, step, length, DIMENSION_LABEL_MAX_SCREEN_OFFSET);
+      const shorter = distance === null ? null : layoutAt(Math.min(1, distance / (railOffset + labelOffset)));
+      const reach = (start: ProjectedPoint, end: ProjectedPoint) => Math.hypot(end.x - start.x, end.y - start.y);
+      const usable = shorter && allVisible({ from, to, ...shorter })
+        && Math.abs(reach(edgeMidpoint, shorter.labelPoint) - DIMENSION_LABEL_MAX_SCREEN_OFFSET) < 1
+        && Math.max(reach(from, shorter.extensionFrom), reach(to, shorter.extensionTo)) <= 2 * DIMENSION_LABEL_MAX_SCREEN_OFFSET;
+      if (usable) {
+        layout = shorter;
+      } else {
+        // An end of the edge lies right beside or behind the camera, where its lines would run far across the view, or
+        // the outward direction runs straight at the camera: only that direction is of use, in pixels.
+        const direction = { x: (probe.x - edgeMidpoint.x) / length, y: (probe.y - edgeMidpoint.y) / length };
+        layout = screenSpaceDimensionMark(
+          from, to, edgeMidpoint, direction, { rail: railOffset, overrun: extensionOverrun, label: labelOffset },
+        );
+      }
     }
   }
+  const { railFrom, railTo, extensionFrom, extensionTo, labelPoint } = layout;
   // The world offset above shrinks to a few pixels when zoomed out, which puts
   // the label under a rotate handle. Lift the whole mark together so the label
   // keeps its distance without tearing away from its own rail.
@@ -479,9 +509,6 @@ export function syncTransformOverlay(
   const showLowerLiftHandle = cameraLooksUp(state.camera, handleLift.axis);
   const liftOffset = liftHandleOffset(handleLift.height);
   const liftBaseWorld = handleLift.pointAt(showLowerLiftHandle ? handleLift.low : handleLift.high);
-  const liftHandle = liftBaseWorld
-    .clone()
-    .addScaledVector(handleLift.axis, showLowerLiftHandle ? -liftOffset : liftOffset);
   const bottom = {
     nearLeft: project(footprintWorld.nearLeft),
     nearRight: project(footprintWorld.nearRight),
@@ -526,15 +553,67 @@ export function syncTransformOverlay(
           : framePoint(dotFrame, dotFrame.max.x, y, half);
     return project(world);
   })();
-  const liftBasePoint = project(liftBaseWorld);
+  // The lift arrow and the X and Y arrows stand at the middle of the top, or, zoomed in past it, at the nearest point of the
+  // box in view (Discussion #2978). While a drag runs they ride on the body from where they were taken: placed anew at every
+  // step, they would stick to the edge of the view instead of following the pointer.
+  const arrowsHeldBy = keepVisibleDuringInteraction && overlayRef.current?.id === frame.ids.join("|") ? overlayRef.current : null;
+  const heldArrows = arrowsHeldBy?.arrowPlace;
+  const canvas = state.renderer.domElement;
+  const freeAreas = heldArrows ? [] : freeWorkAreas(canvas.ownerDocument ? canvas : null, rect.width, rect.height);
+  const anchorInView = heldArrows ? null : arrowAnchorInView(liftBaseWorld, frame, { camera: state.camera, width: rect.width, height: rect.height, areas: freeAreas });
+  const arrowShift = heldArrows
+    ? new THREE.Vector3(heldArrows.shift.x, heldArrows.shift.y, heldArrows.shift.z)
+    : (anchorInView ?? liftBaseWorld).clone().sub(liftBaseWorld);
+  const arrowsMoved = arrowShift.lengthSq() > 1e-12;
+  const arrowBaseWorld = liftBaseWorld.clone().add(arrowShift);
+  const arrowBasePoint = project(arrowBaseWorld);
+  // A step small enough for the arrows' directions at the distance the camera looks at them from.
+  const arrowWorldStep = Math.max(0.001, (flatView ? cameraDistance : Math.min(cameraDistance, state.camera.position.distanceTo(arrowBaseWorld))) * 0.01);
+  const liftPointAt = (offset: number) => project(arrowBaseWorld.clone().addScaledVector(handleLift.axis, showLowerLiftHandle ? -offset : offset));
+  const liftArrowOffset = (() => {
+    // A height being pulled or a turn changes how far over the top it belongs: only one brought near keeps its distance.
+    if (heldArrows) return heldArrows.near ? Math.min(heldArrows.liftOffset, liftOffset) : liftOffset;
+    if (!anchorInView) return liftOffset;
+    // Close up, its few millimetres over the top reach out of the view: it comes as near as it must to stay in it.
+    const step = liftPointAt(arrowWorldStep);
+    const stepLength = Math.hypot(step.x - arrowBasePoint.x, step.y - arrowBasePoint.y);
+    if (!step.visible || stepLength < 1e-6) return liftOffset;
+    const direction = { x: (step.x - arrowBasePoint.x) / stepLength, y: (step.y - arrowBasePoint.y) / stepLength };
+    const room = Math.max(LIFT_HANDLE_MIN_SCREEN_DISTANCE, ...freeAreas
+      .filter((area) => arrowBasePoint.x >= area.left && arrowBasePoint.x <= area.right && arrowBasePoint.y >= area.top && arrowBasePoint.y <= area.bottom)
+      .map((area) => reachWithinArea(arrowBasePoint, direction, Infinity, LIFT_HANDLE_MIN_SCREEN_DISTANCE, insetArea(area, LIFT_ARROW_EDGE_MARGIN))));
+    // It comes near by as much as the arrows have left the middle of the top: all at once, it would jump by hundreds of px
+    // the moment that leaves the view.
+    const usualPoint = project(liftBaseWorld);
+    const gone = !arrowsMoved ? 0 : usualPoint.visible ? Math.hypot(usualPoint.x - arrowBasePoint.x, usualPoint.y - arrowBasePoint.y) : Infinity;
+    const usualLift = liftPointAt(liftOffset);
+    const usualReach = Math.min(room, usualLift.visible ? Math.hypot(usualLift.x - arrowBasePoint.x, usualLift.y - arrowBasePoint.y) : Infinity);
+    const reach = Math.max(Math.min(room, LIFT_ARROW_NEAR_DISTANCE), usualReach - gone);
+    const fits = (offset: number) => {
+      const point = liftPointAt(offset);
+      return point.visible && Math.hypot(point.x - arrowBasePoint.x, point.y - arrowBasePoint.y) <= reach;
+    };
+    if (fits(liftOffset)) return liftOffset;
+    let near = 0;
+    let far = liftOffset;
+    for (let round = 0; round < 24; round += 1) {
+      const middle = (near + far) / 2;
+      if (fits(middle)) near = middle;
+      else far = middle;
+    }
+    return near;
+  })();
   // A thin body puts the arrow a few pixels from the height handle; it keeps its distance on the screen.
-  const liftPoint = liftHandleScreenPoint(liftBasePoint, project(liftHandle), showLowerLiftHandle);
+  const freeLiftPoint = liftHandleScreenPoint(arrowBasePoint, liftPointAt(liftArrowOffset), showLowerLiftHandle);
+  // Lifted past the camera it has no place on the screen: during a drag it waits where it was, or its button would be taken away.
+  const liftBefore = freeLiftPoint.visible ? undefined : arrowsHeldBy?.handles.find((handle) => handle.kind === "lift");
+  const liftPoint = liftBefore ? { x: liftBefore.x, y: liftBefore.y, visible: true } : freeLiftPoint;
   // Corner radius (like the corner dot in Inkscape): on the top's back edge, where the rounding of the back right corner starts;
   // dragged along the edge, the radius follows. A plain Box has it too, with no radius yet: the first pull turns it into
   // a Rounded box with flat top and bottom. The dot keeps clear of the other handles on the screen.
   // A box hole with corner relief (Discussion #2296) keeps it: rounding its corners would undo the relief.
   // An open frame keeps it: the Rounded box it turns into stays a frame, its corners rounded (boxFrame.ts).
-  const plainBox = frame.singleShape?.kind === "box" && !frame.singleShape.imagePlate && !((frame.singleShape.radius ?? 0) > 0) && shapeCornerReliefDiameter(frame.singleShape) === 0;
+  const plainBox = Boolean(frame.singleShape && boxTakesFirstRounding(frame.singleShape));
   const cornerShape = frame.singleShape?.kind === "roundedBox" || plainBox ? frame.singleShape : null;
   const polygonShape = frame.singleShape?.kind === "polygon" ? frame.singleShape : null;
   const cornerEntries = (() => {
@@ -595,7 +674,7 @@ export function syncTransformOverlay(
     return [{ point: clear, handle: { key: "end-radius", className: "height-top slope-end", kind: "height" as const, x: clear.x, y: clear.y, title: t("transform.endRadius") } }];
   })();
   const liftTargetAngle = THREE.MathUtils.radToDeg(
-    Math.atan2(liftPoint.y - liftBasePoint.y, liftPoint.x - liftBasePoint.x),
+    Math.atan2(liftPoint.y - arrowBasePoint.y, liftPoint.x - arrowBasePoint.x),
   );
   const liftHandleAngle = liftTargetAngle - (showLowerLiftHandle ? 90 : -90);
   const centerPoint = project(frame.center);
@@ -780,15 +859,19 @@ export function syncTransformOverlay(
     z: makePlaneView(zFaceCenter, turnX, turnY, turnZ),
   };
 
+  // The side handles carry the colour of the direction they pull in, as the arrows beside them have it (Discussion #3013).
+  const quarterTurned = frameQuarterTurned(frame, moveWorkplane ?? activeWorkplane);
+  const widthColour = sizeDimensionAxis("width", quarterTurned);
+  const depthColour = sizeDimensionAxis("depth", quarterTurned);
   const handles = [
     { point: bottom.nearLeft, handle: { key: "near-left", className: "corner", kind: "scale" as const, x: bottom.nearLeft.x, y: bottom.nearLeft.y, title: t("transform.resize") } },
     { point: bottom.nearRight, handle: { key: "near-right", className: "corner", kind: "scale" as const, x: bottom.nearRight.x, y: bottom.nearRight.y, title: t("transform.resize") } },
     { point: bottom.farRight, handle: { key: "far-right", className: "corner", kind: "scale" as const, x: bottom.farRight.x, y: bottom.farRight.y, title: t("transform.resize") } },
     { point: bottom.farLeft, handle: { key: "far-left", className: "corner", kind: "scale" as const, x: bottom.farLeft.x, y: bottom.farLeft.y, title: t("transform.resize") } },
-    { point: mid.near, handle: { key: "near-mid", className: "edge dark axis-y", kind: "scale" as const, x: mid.near.x, y: mid.near.y, title: t("transform.resize") } },
-    { point: mid.right, handle: { key: "right-mid", className: "edge dark axis-x", kind: "scale" as const, x: mid.right.x, y: mid.right.y, title: t("transform.resize") } },
-    { point: mid.far, handle: { key: "far-mid", className: "edge dark axis-y", kind: "scale" as const, x: mid.far.x, y: mid.far.y, title: t("transform.resize") } },
-    { point: mid.left, handle: { key: "left-mid", className: "edge dark axis-x", kind: "scale" as const, x: mid.left.x, y: mid.left.y, title: t("transform.resize") } },
+    { point: mid.near, handle: { key: "near-mid", className: `edge dark axis-${depthColour}`, kind: "scale" as const, x: mid.near.x, y: mid.near.y, title: t("transform.resize") } },
+    { point: mid.right, handle: { key: "right-mid", className: `edge dark axis-${widthColour}`, kind: "scale" as const, x: mid.right.x, y: mid.right.y, title: t("transform.resize") } },
+    { point: mid.far, handle: { key: "far-mid", className: `edge dark axis-${depthColour}`, kind: "scale" as const, x: mid.far.x, y: mid.far.y, title: t("transform.resize") } },
+    { point: mid.left, handle: { key: "left-mid", className: `edge dark axis-${widthColour}`, kind: "scale" as const, x: mid.left.x, y: mid.left.y, title: t("transform.resize") } },
     { point: heightPoint, handle: { key: heightHandleKey, className: "height-top axis-z", kind: "height" as const, x: heightPoint.x, y: heightPoint.y, title: t("transform.height") } },
     { point: slopePoint, handle: { key: "slope-end", className: "height-top slope-end", kind: "height" as const, x: slopePoint.x, y: slopePoint.y, title: t("transform.slope") } },
     { point: narrowPoint, handle: { key: "narrow-end", className: "height-top slope-end", kind: "height" as const, x: narrowPoint.x, y: narrowPoint.y, title: t("transform.narrow") } },
@@ -841,23 +924,28 @@ export function syncTransformOverlay(
     rotateRightSource.visible ? rotateArrowHandle("rotate-right", "screen-right axis-y", turnZ, zFaceCenter, sidePoint(rotationSides.z, turn.max.y), turnY) : null,
     rotateBottomSource.visible ? rotateArrowHandle("rotate-bottom", "screen-bottom axis-z", turnY, yFaceCenter, sidePoint(rotationSides.y, turnFootprintY), turnX) : null,
   ].filter((handle): handle is NonNullable<typeof handle> => Boolean(handle)))) : [];
-  // The X and Y arrows (Discussion #1434) stand round the middle of the top, where the lift arrow starts.
-  // Each axis is measured against a step across the view: one seen end on gets no arrow.
-  const liftBaseScreen = liftBasePoint;
+  // The X and Y arrows (Discussion #1434) stand round the point the lift arrow starts from. Each axis is measured against a
+  // step across the view: one seen end on gets no arrow. Placed by what is in view (Discussion #2978) they need neither the
+  // middle of the selection in front of the camera nor the camera outside its box, as the turn arrows do.
+  const slideChromeVisible = rotationChromeVisible || Boolean(anchorInView) || Boolean(heldArrows);
   const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(state.camera.quaternion);
-  const acrossScreen = project(liftBaseWorld.clone().addScaledVector(cameraRight, planeWorldStep));
-  const acrossLength = Math.hypot(acrossScreen.x - liftBaseScreen.x, acrossScreen.y - liftBaseScreen.y);
-  const slideHandles = rotationChromeVisible && liftBaseScreen.visible && acrossLength > 1e-6
+  const acrossScreen = project(arrowBaseWorld.clone().addScaledVector(cameraRight, arrowWorldStep));
+  const acrossLength = Math.hypot(acrossScreen.x - arrowBasePoint.x, acrossScreen.y - arrowBasePoint.y);
+  const slideHandles = slideChromeVisible && arrowBasePoint.visible && acrossLength > 1e-6
     ? slideArrowLayout(
-        liftBaseScreen,
+        arrowBasePoint,
         SLIDE_AXES.map((axis) => {
           const vector = slideAxisVector(moveWorkplane ?? activeWorkplane, axis);
-          const tip = project(liftBaseWorld.clone().add(new THREE.Vector3(vector.x, vector.y, vector.z).multiplyScalar(planeWorldStep)));
-          const dx = tip.x - liftBaseScreen.x;
-          const dy = tip.y - liftBaseScreen.y;
-          return { axis, dx, dy, foreshortening: tip.visible ? Math.hypot(dx, dy) / acrossLength : 0 };
+          const tip = project(arrowBaseWorld.clone().add(new THREE.Vector3(vector.x, vector.y, vector.z).multiplyScalar(arrowWorldStep)));
+          const dx = tip.x - arrowBasePoint.x;
+          const dy = tip.y - arrowBasePoint.y;
+          const foreshortening = tip.visible ? Math.hypot(dx, dy) / acrossLength : 0;
+          // One that is there stays while a drag runs: close up, a short way turns its axis towards the camera, and a button
+          // taken out of the page under the pointer never hears it let go.
+          const held = arrowsHeldBy?.slideHandles.some((handle) => handle.key === SLIDE_HANDLE_KEYS[axis]);
+          return { axis, dx, dy, foreshortening: held ? Math.max(foreshortening, SLIDE_ARROW_MIN_FORESHORTENING) : foreshortening };
         }),
-        liftPoint.visible ? { x: liftPoint.x - liftBasePoint.x, y: liftPoint.y - liftBasePoint.y } : null,
+        liftPoint.visible ? { x: liftPoint.x - arrowBasePoint.x, y: liftPoint.y - arrowBasePoint.y } : null,
       ).map((placement) => ({
         key: SLIDE_HANDLE_KEYS[placement.axis],
         className: `axis-${placement.axis}`,
@@ -866,7 +954,7 @@ export function syncTransformOverlay(
         angle: placement.angle,
         title: t(placement.axis === "x" ? "transform.slideX" : "transform.slideY"),
       }))
-    : [];
+    : arrowsHeldBy?.slideHandles ?? [];
 
   // The height handle of the face turned away (Discussion #2710): from above the underside's, which pulls the bottom while the top
   // stays, from below the top's. Every other handle goes before it. One that is there stays there while a drag runs: taken
@@ -921,7 +1009,10 @@ export function syncTransformOverlay(
     handles,
     rotateHandles,
     slideHandles,
+    arrowPlace: { shift: { x: arrowShift.x, y: arrowShift.y, z: arrowShift.z }, liftOffset: liftArrowOffset, near: heldArrows ? heldArrows.near : liftArrowOffset < liftOffset },
     dimensions: dimensionMarks,
+    sizeFields: frameSizeFields(frame),
+    quarterTurned,
     alwaysVisibleDimensionKeys,
     pinnedDimensionKeys,
     boreMark: boreMarkClearOfChrome(
@@ -1034,7 +1125,7 @@ function boreMarkClearOfChrome(
  * to. A part inside a closed group carries the ids from the group down to it (Discussion #2464), and the overall size of
  * several bodies their ids.
  */
-export type PinnedSizeMark = DimensionMark & { shapeId: string; pinAxis: PinnedSizeAxis; partPath?: string[]; selectionIds?: string[]; selectionKey?: string };
+export type PinnedSizeMark = DimensionMark & { shapeId: string; pinAxis: PinnedSizeAxis; quarterTurned?: boolean; partPath?: string[]; selectionIds?: string[]; selectionKey?: string };
 
 export type PinnedSizeOverlayState = { width: number; height: number; marks: PinnedSizeMark[] };
 
@@ -1110,14 +1201,15 @@ export function computePinnedSizeOverlay(
     // camera sees, top or bottom, where its outline shows, not on the plate deep down (Discussion #2464).
     const footprintY = owner.partPath ? (cameraView.dot(frame.yAxis.clone().normalize()) >= 0 ? frame.max.y : frame.min.y) : workplaneFootprintY(frame, workplane);
     const circular = !frame.lying && Boolean(frame.singleShape && keepsRoundFootprint(frame.singleShape));
+    const quarterTurned = frameQuarterTurned(frame, workplane);
     const add = (pinAxis: Exclude<PinnedSizeAxis, "inner">, label: number, from: THREE.Vector3, to: THREE.Vector3, outward: THREE.Vector3) => {
       const mark = makeDimensionMark(`${key}-${pinAxis}`, `pinned-${pinAxis}`, pinAxis, formatMeasure(label, accuracy), from, to, outward, project);
-      if ([mark.labelX, mark.labelY].every(Number.isFinite)) marks.push({ ...mark, ...owner, pinAxis });
+      if ([mark.labelX, mark.labelY].every(Number.isFinite)) marks.push({ ...mark, ...owner, pinAxis, quarterTurned });
     };
     for (const axis of axes) {
       if (axis === "inner") {
         const bore = frame.singleShape ? boreDimensionMark(`${key}-inner`, frame.singleShape, frame, accuracy, state.camera.position, { x: 1, z: nearSide ? -1 : 1 }, project) : null;
-        if (bore) marks.push({ ...bore, ...owner, pinAxis: "inner" });
+        if (bore) marks.push({ ...bore, ...owner, pinAxis: "inner", quarterTurned });
       } else if (axis === "width") {
         const z = nearSide ? frame.max.z : frame.min.z;
         add("width", frame.width, framePoint(frame, frame.min.x, footprintY, z), framePoint(frame, frame.max.x, footprintY, z), zAxis.clone().multiplyScalar(nearSide ? 1 : -1));

@@ -11,7 +11,7 @@ layerling, doğrudan tarayıcınızda çalışan bir 3D baskı tasarım program�
 
 [layerling.com](https://layerling.com/) adresini açın. Başlangıç sayfasında {{ui:dashboard.createDesign}} öğesine tıklayın. Düzenleyici, her şeyin üzerinde şekillendiği ızgaralı boş bir çalışma düzlemiyle açılır.
 
-Üzerinde çalışmaya devam edeceğiniz bir dosyanız zaten varsa {{ui:dashboard.importGeometry}} seçeneğini kullanın. Bu seçenek hem layerling tasarımları (`.lyl`) hem de STL, OBJ, 3MF, STEP veya SVG dosyaları için çalışır.
+Üzerinde çalışmaya devam edeceğiniz bir dosyanız zaten varsa {{ui:dashboard.importGeometry}} seçeneğini kullanın. Bu seçenek hem layerling tasarımları (`.lyl`) hem de STL, OBJ, 3MF, STEP veya SVG dosyaları için çalışır. Dosyayı dosya yöneticisinden başlangıç sayfasına sürükleyip bırakabilirsiniz.
 
 Tüm tasarımlarınız daha sonra bir önizleme resmiyle başlangıç sayfasında görünür. Tarayıcınızın depolama alanında saklanır ve her değişiklikten sonra otomatik olarak kaydedilirler; bu yüzden bir kaydet düğmesi yoktur. **layerling, tarayıcıda saklanan tasarımlar için hiçbir sorumluluk kabul etmez.** Tarayıcı çökebilir veya bir tarayıcı güncellemesi sorunlara yol açabilir; bu nedenle tasarımlarınızı zaman zaman başlangıç sayfasındaki {{ui:dashboard.backupAll}} ile yedekleyin ya da dosya olarak kaydedin. Bir yedek {{ui:dashboard.restoreBackup}} ile geri yüklenir. Tasarımları bir dosyaya nasıl paketleyeceğiniz ve başkalarına nasıl aktaracağınız [Dosyalar ve kaydetme](chapter:files-and-saving) bölümünde anlatılmıştır. Bir hatırlatıcı isterseniz ayarlardan (başlık satırındaki dişli çark simgesi) {{ui:workspace.confirmTabClose}} seçeneğini açın: tarayıcı, açık bir tasarım içeren sekme kapatılmadan veya yeniden yüklenmeden önce size sorar. Bu ayar bu tarayıcıdaki her tasarım için geçerlidir.
 
@@ -54,7 +54,7 @@ En üstteki {{ui:common.theme}}, layerling görünümünü seçer: sisteminizle 
 
 ### Tasarımı yeniden adlandır
 
-{{ui:editor.renameProject}}: en üstteki adın yanında bulunan kalem simgesi. Yeni adı yazın ve [[Enter]] tuşuna basın.
+{{ui:editor.renameProject}}: en üstteki adın yanında bulunan kalem simgesi. Yeni adı yazın ve [[Enter]] tuşuna basın. Yanındaki {{ui:dashboard.nameAndDescription}} düğmesi, her ikisi için, ad ve açıklama için tek bir pencere açar.
 
 ### Tasarım adı
 
@@ -82,7 +82,7 @@ Göz simgesinin yanındaki ok olan {{ui:editor.visibilityOptions}}, neleri göst
 
 ### Birim ve ölçek
 
-{{ui:inspector.snapGrid}} yanındaki **mm | in** anahtarı bu tasarım için birimi, tablanın ızgarasını ve hizalama adımını değiştirir. Tasarımda yapı taşları varsa veya **stud** birimi kullanılıyorsa yanlarında üçüncü bir **stud** düğmesi belirir. Etkin birimin düğmesi ayarlarda seçtiğiniz ölçeği gösterir (mm veya in yerine cm, m ya da ft) ve ipucu tam ölçeği verir, örneğin 1:10 (santimetre).
+{{ui:inspector.snapGrid}} yanındaki **mm | in** anahtarı bu tasarım için birimi, tablanın ızgarasını ve hizalama adımını değiştirir. Tasarımda yapı taşları varsa veya **stud** birimi kullanılıyorsa yanlarında üçüncü bir {{icon:BrickUnitIcon}} düğmesi belirir. Etkin birimin düğmesi ayarlarda seçtiğiniz ölçeği gösterir (mm veya in yerine cm, m ya da ft) ve ipucu tam ölçeği verir, örneğin 1:10 (santimetre).
 
 ### Alt bilgi
 
@@ -95,7 +95,7 @@ Küçük bir ekranda {{ui:focusMode.enter}}, başlık satırını ve alt bilgiyi
 
 ### Önizleme ve sunum
 
-Modele çevresindeki düzenleyici olmadan bakmak için [[Ctrl]]+[[Alt]]+[[P]] {{ui:viewMode.preview}} görünümünü açar: şerit, başlık satırı, alt bilgi, nesne listesi, özellikler ve kamera çubuğu kaybolur; ızgarasıyla çalışma düzlemi ve görünüm küpü kalır. [[Ctrl]]+[[Alt]]+[[F]] {{ui:viewMode.presentation}} görünümünü açar: yalnızca model kalır, çalışma düzlemi ve seçim olmadan, tarayıcı da ekranı doldurur; bir tasarımı göstermek veya temiz bir ekran görüntüsü için. Aynı tuş, [[Esc]] ya da sağ üstteki düğme her şeyi eski haline getirir; ikisi de komut aramasında da var. Açık bir çizimde de çalışırlar: önizlemede çizmeye devam edersiniz ve [[Esc]] önce çizgiyi, aracı ve seçimi, sonra görünümü bitirir; sunum yalnızca çizimi gösterir, kaydırılıp yakınlaştırılabilir, döndürme olmadan. Sunumda [[T]] veya {{ui:viewMode.turntable}} düğmesi görünümü modelin etrafında yavaşça döndürür; göstermek ya da kısa bir ekran videosu için. Fareyle sürüklemek onu tutar.
+Modele çevresindeki düzenleyici olmadan bakmak için [[Ctrl]]+[[Alt]]+[[P]] {{ui:viewMode.preview}} görünümünü açar: şerit, başlık satırı, alt bilgi, nesne listesi, özellikler ve kamera çubuğu kaybolur; ızgarasıyla çalışma düzlemi ve görünüm küpü kalır. [[Ctrl]]+[[Alt]]+[[F]] {{ui:viewMode.presentation}} görünümünü açar: yalnızca model kalır, çalışma düzlemi ve seçim olmadan, tarayıcı da ekranı doldurur; bir tasarımı göstermek veya temiz bir ekran görüntüsü için. Aynı tuş, [[Esc]] ya da sağ üstteki düğme her şeyi eski haline getirir; ikisi de komut aramasında da var. Açık bir çizimde de çalışırlar: önizlemede çizmeye devam edersiniz ve [[Esc]] önce çizgiyi, aracı ve seçimi, sonra görünümü bitirir; sunum yalnızca çizimi gösterir, kaydırılıp yakınlaştırılabilir, döndürme olmadan. Sunumda [[T]] veya {{ui:viewMode.turntable}} düğmesi görünümü modelin etrafında yavaşça döndürür; göstermek ya da kısa bir ekran videosu için. Fareyle sürüklemek onu tutar. Birden fazla baskı tablası varsa döner tabla geçerli tablanın parçaları etrafında döner; sunumdan çıktığınızda önceki görünüm ve yakınlaştırma geri gelir.
 
 ![Önizleme kipi: yalnızca ızgaralı çalışma düzlemi, görünüm küpü ve model kalır; sağ üstte Önizlemeden çık düğmesi vardır.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Delikler, yuvalar ve cepler bu şekilde yapılır. [Katılar ve delikler](chapte
 
 Bir güncellemeden sonra layerling uygulamasını yeniden açtığınızda, başlangıç sayfasındaki bir kart son gelişinizden bu yana eklenenleri listeler: o zamandan beri çıkan her sürüm, en yenisi en üstte. Uzun bir aradan sonra kartın içinde aşağı kaydırabilirsiniz. Bunların altında {{ui:whatsNew.earlier}}, son ziyaretinizden önceki sürümleri de ekler. {{ui:whatsNew.dismiss}} ile kapatın; bir sonraki güncellemeye kadar bir daha görünmez. Başlangıç sayfasının alt bilgisindeki {{ui:whatsNew.footerLink}} en son eklenenleri istediğiniz zaman yeniden gösterir. Düzenleyicide sağ üstteki {{ui:editor.guide}} yanındaki {{ui:whatsNew.footerLink}} düğmesi veya komut arama aynı listeyi açar; yenilikleri denerken tasarımınızın yanında açık kalır. Tarayıcı gördüğünüz son sürümü hatırlar ve sizinle ilgili hiçbir bilgi dışarı çıkmaz.
 
-Zaman zaman bunun üzerinde ikinci bir kart görünür: layerling yazarından bir duyuru; örneğin yanıtların daha yavaş geleceği bir ara hakkında. Yalnızca geçerli olduğu günler boyunca görünür ve {{ui:whatsNew.dismiss}} onu kaldırır.
+Zaman zaman bunun üzerinde ikinci bir kart görünür: layerling yazarından bir duyuru; örneğin yanıtların daha yavaş geleceği bir ara hakkında. Yalnızca geçerli olduğu günler boyunca görünür ve {{ui:announcement.hide}} onu kaldırır. Bazıları, örneğin bir bayram kutlaması, ilk günlerde ekranda kalır ve ancak ondan sonra gizlenebilir.
 
 Kendi bilgisayarınızda veya sunucunuzda çalışan bir layerling kopyasında, "Güncelleme mevcut" bildiriminde bir {{ui:update.previewShow}} düğmesi bulunur; bu düğme, kurulumdan önce güncellemenin neler getirdiğini listeler. Liste yalnızca düğmeye bastığınızda GitHub'dan alınır.
 

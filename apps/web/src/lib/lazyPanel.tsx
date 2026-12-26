@@ -19,10 +19,31 @@ export function loadProgramPart<T>(load: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * A component with a chunk of its own that cannot be drawn without it (the editor): asked for once more when the first
+ * request fails. React and Next keep a failed load for good, so each design opened after it stopped with the same error
+ * until the page was loaded anew; here the next one put on the page asks again. `make` is the `dynamic(load, ...)` call.
+ */
+export function reloadableComponent<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+  make: (load: () => Promise<ComponentType<P>>) => ComponentType<P>,
+): ComponentType<P> {
+  const fresh = (): ComponentType<P> => make(() => loadProgramPart(load).catch((error: unknown) => {
+    current = fresh();
+    throw error;
+  }));
+  let current = fresh();
+  return function ReloadableComponent(props: P) {
+    const [Shown] = useState(() => current);
+    return <Shown {...props} />;
+  };
+}
+
+/**
  * A window or panel of the editor whose code comes when it is first shown, not with the editor or the 3D view
  * (Antigravity round 22). A failed request is tried once more at once; when that fails too, `Failed` stands in its
  * place with the same props (where the panel needs its own way of saying so, as the second view's window), or else a
- * notice with "Try again" and, for a panel that has `onClose`, `onCancel` or `onExit`, a button that closes it. The rest of the editor goes
+ * notice with "Try again" and, for a panel that has `onClose`, `onCancel` or `onExit`, a button that closes it; a window
+ * that only gives an answer says with `closeBy` which one closing it is, or whoever waits for it waits for good. The rest of the editor goes
  * on as it is: a failed chunk thrown inside a render would take the whole editor down. The page is told as well, so
  * it can look whether layerling was updated meanwhile and offer to reload. Opened again later, the panel asks anew.
  *
@@ -31,6 +52,7 @@ export function loadProgramPart<T>(load: () => Promise<T>): Promise<T> {
 export function lazyPanel<P extends object>(
   load: () => Promise<ComponentType<P>>,
   Failed?: ComponentType<P>,
+  closeBy?: (props: P) => void,
 ): ComponentType<P> & { preload: () => Promise<unknown> } {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
@@ -80,7 +102,7 @@ export function lazyPanel<P extends object>(
     if (Failed) return <Failed {...props} />;
     // Tool panels close by onCancel, the interactive help by onExit: any of them puts the panel away.
     const { onClose: close, onCancel, onExit } = props as { onClose?: unknown; onCancel?: unknown; onExit?: unknown };
-    const onClose = [close, onCancel, onExit].find((handler) => typeof handler === "function");
+    const onClose = closeBy ? () => closeBy(props) : [close, onCancel, onExit].find((handler) => typeof handler === "function");
     return (
       <div className="new-version-notice lazy-panel-failed" role="alert">
         <p>{t("lazyPanel.failed")}</p>

@@ -30,6 +30,11 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* The Quick Guide borrows the card too, with its text first and the footer below it. */
+.guide-modal .shortcuts-modal-card .workspace-modal-content {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 .shortcuts-search {
   padding: 14px 24px 0;
 }
@@ -154,9 +159,11 @@
   overflow-wrap: break-word;
 }
 
+/* Several combos may be wider than a column (J and the arrows, in every language): they then stand on lines of their own. */
 .shortcuts-row dd {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;

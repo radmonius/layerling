@@ -11,7 +11,7 @@ layerling is a design program for 3D printing that runs right in your browser. Y
 
 Open [layerling.com](https://layerling.com/). On the start page click {{ui:dashboard.createDesign}}. The editor opens with an empty workplane, the grid on which everything takes shape.
 
-If you already have a file to continue with, use {{ui:dashboard.importGeometry}}. That works for layerling designs (`.lyl`) as well as STL, OBJ, 3MF, STEP or SVG files.
+If you already have a file to continue with, use {{ui:dashboard.importGeometry}}. That works for layerling designs (`.lyl`) as well as STL, OBJ, 3MF, STEP or SVG files. You can also drag the file from your file manager onto the start page.
 
 All your designs later appear on the start page with a preview picture. They are kept in your browser's storage and saved automatically after every change, so there is no save button. **layerling takes no responsibility for designs kept in the browser.** A browser can fail, or a browser update can cause problems, so back up your designs from time to time with {{ui:dashboard.backupAll}} on the start page, or save them as files. A backup comes back with {{ui:dashboard.restoreBackup}}. How to pack designs into a file and pass them on is covered in [Files and saving](chapter:files-and-saving). If you would like a reminder, switch on {{ui:workspace.confirmTabClose}} in the settings (the cogwheel in the title row): the browser then asks before a tab with an open design is closed or reloaded. The setting holds for every design in this browser.
 
@@ -54,7 +54,7 @@ Hover over a button to see its name. If you are not sure what a button does, cli
 
 ### Rename design
 
-{{ui:editor.renameProject}}: the pencil beside the name at the very top. Type the new name and press [[Enter]].
+{{ui:editor.renameProject}}: the pencil beside the name at the very top. Type the new name and press [[Enter]]. The button beside it, {{ui:dashboard.nameAndDescription}}, opens one window for both, the name and the description.
 
 ### Design name
 
@@ -82,7 +82,7 @@ The name of the design ({{ui:confirm.projectName}}) stands at the very top. Clic
 
 ### Unit and scale
 
-The switch **mm | in** beside {{ui:inspector.snapGrid}} changes the unit, the plate's grid and the snap step, for this design. When the design holds building bricks or uses stud units, a third button **stud** appears beside them. The button of the unit in use names the scale you chose in the settings (cm, m or ft instead of mm or in), and its tooltip gives the whole scale, for example 1:10 (centimeters).
+The switch **mm | in** beside {{ui:inspector.snapGrid}} changes the unit, the plate's grid and the snap step, for this design. When the design holds building bricks or uses **stud** units, a third button {{icon:BrickUnitIcon}} appears beside them. The button of the unit in use names the scale you chose in the settings (cm, m or ft instead of mm or in), and its tooltip gives the whole scale, for example 1:10 (centimeters).
 
 ### The footer
 
@@ -95,7 +95,7 @@ The bar also shows the design's name; click it to rename the design without leav
 
 ### Preview and presentation
 
-To look at the model without the editor around it, [[Ctrl]]+[[Alt]]+[[P]] switches on the {{ui:viewMode.preview}}: the ribbon, the title row, the footer, the object list, the properties and the camera bar go away, and the workplane with its grid and the view cube stay. [[Ctrl]]+[[Alt]]+[[F]] switches on the {{ui:viewMode.presentation}}: only the model is left, without workplane and selection, and the browser fills the screen, for showing a design or for a clean screenshot. The same key, [[Esc]] or the button at the top right brings everything back as it was; both are in the command search as well. They work in an open sketch too: in the preview you go on drawing, and [[Esc]] first ends the line, the tool and the selection, then the view; the presentation shows the drawing alone, to move and zoom, without the turntable. In the presentation [[T]] or the {{ui:viewMode.turntable}} button turns the view slowly round the model, for showing it or a short screen video; dragging with the mouse holds it.
+To look at the model without the editor around it, [[Ctrl]]+[[Alt]]+[[P]] switches on the {{ui:viewMode.preview}}: the ribbon, the title row, the footer, the object list, the properties and the camera bar go away, and the workplane with its grid and the view cube stay. [[Ctrl]]+[[Alt]]+[[F]] switches on the {{ui:viewMode.presentation}}: only the model is left, without workplane and selection, and the browser fills the screen, for showing a design or for a clean screenshot. The same key, [[Esc]] or the button at the top right brings everything back as it was; both are in the command search as well. They work in an open sketch too: in the preview you go on drawing, and [[Esc]] first ends the line, the tool and the selection, then the view; the presentation shows the drawing alone, to move and zoom, without the turntable. In the presentation [[T]] or the {{ui:viewMode.turntable}} button turns the view slowly round the model, for showing it or a short screen video; dragging with the mouse holds it. With several build plates the turntable turns round the parts of the current plate, and leaving the presentation brings back the view and zoom you came from.
 
 ![The preview mode: only the workplane with its grid, the view cube and the model are left, and the button Leave preview at the top right.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ This is how bores, slots and pockets are made. The chapter [Solids and holes](ch
 
 When you open layerling again after an update, a card on the start page lists what has been added since you were last here: every version since then, the newest first. After a long absence you scroll down inside the card. Below them, {{ui:whatsNew.earlier}} adds the versions from before your last visit too. Close it with {{ui:whatsNew.dismiss}} and it stays away until the next update. {{ui:whatsNew.footerLink}} in the footer of the start page shows the latest additions again at any time. In the editor, the {{ui:whatsNew.footerLink}} button next to {{ui:editor.guide}} at the top right, or the command search, opens the same list; it stays open beside your design while you try out what is new. The browser remembers the last version you saw, and nothing about you leaves it.
 
-Now and then a second card stands above it: a notice from the author of layerling, for example about a break in which answers come more slowly. It shows only for the days it is meant for, and {{ui:whatsNew.dismiss}} puts it away.
+Now and then a second card stands above it: a notice from the author of layerling, for example about a break in which answers come more slowly. It shows only for the days it is meant for, and {{ui:announcement.hide}} puts it away. Some, such as a holiday greeting, stay for their first days and can only be hidden after that.
 
 On a copy of layerling on your own computer or server, the notice "Update available" has a button, {{ui:update.previewShow}}, that lists what the update brings before you install it. The list is fetched from GitHub only when you press the button.
 

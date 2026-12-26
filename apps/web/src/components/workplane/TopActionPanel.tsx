@@ -10,6 +10,7 @@ import { TINKERCAD_IMPORTER_URL } from "@/components/WelcomeGuide";
 import { OPEN_FILE_BACKUPS_EVENT } from "@/lib/fileBackups";
 import { similarColorPairs } from "@/lib/exportColors";
 import { exportFilamentRows, MAX_FILAMENT_NUMBER, type FilamentNumbers } from "@/lib/filamentNumbers";
+import { DESIGN_SIDES_EVENT } from "@/lib/serverDesignParts";
 import { DRAWING_INFO_MAX_LENGTH, drawingPrintPaper, readDesignDrawingInfo, readDrawingPrintPaper, readDrawnBy, writeDesignDrawingInfo, writeDrawingPrintPaper, writeDrawnBy, type DesignDrawingInfo, type DrawingInfo, type DrawingPrintPaper } from "@/lib/drawingInfo";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t, tPlural, type MessageKey } from "@/lib/i18n";
@@ -26,6 +27,7 @@ import { DEFAULT_IMPORT_COLOR, readImportColor, readImportSvgSize, readKeepMeshP
 import { lylFileAccessSupported } from "@/lib/lylFileAccess";
 import { hostAcceptsFile, type EmbedHost } from "@/lib/embedHost";
 import { hasOwnShapeName } from "@/lib/shapeCatalog";
+import { isRepeatedClick } from "@/lib/repeatedClick";
 import type { ProjectAttachment, WorkplaneShape } from "@/types/layerling";
 import { type ExportSolidVolume, PRINT_MATERIAL_STORAGE_KEY, PRINT_INFILL_STORAGE_KEY, PRINT_WALLS_STORAGE_KEY, formatEstimateNumber } from "@/lib/editorBooleans";
 
@@ -89,6 +91,7 @@ export function TopActionPanel({
   onPickReferenceImage,
   workspaceHistoryLimit,
   attachments,
+  currentAttachments,
   attachmentsLocked,
   onAttachmentsChange,
   onAttachmentDownload,
@@ -166,6 +169,7 @@ export function TopActionPanel({
   workspaceHistoryLimit: LylHistoryLimit;
   /** The files kept with the design (#820), and what the panel may do with them. */
   attachments: readonly ProjectAttachment[];
+  currentAttachments: () => readonly ProjectAttachment[];
   attachmentsLocked: boolean;
   onAttachmentsChange: (next: ProjectAttachment[]) => void;
   onAttachmentDownload: (attachment: ProjectAttachment) => void;
@@ -213,7 +217,16 @@ export function TopActionPanel({
   // The title block's number and revision belong to the design, the name to this browser; each is kept as it is typed.
   const [drawingInfo, setDrawingInfo] = useState<DesignDrawingInfo>(() => readDesignDrawingInfo(drawingProjectId));
   const [drawnBy, setDrawnBy] = useState(readDrawnBy);
-  useEffect(() => setDrawingInfo(readDesignDrawingInfo(drawingProjectId)), [drawingProjectId]);
+  useEffect(() => {
+    const read = () => setDrawingInfo(readDesignDrawingInfo(drawingProjectId));
+    read();
+    // Those of the server file were put to them: typed over the older ones, they would be gone again.
+    const changed = (event: Event) => {
+      if ((event as CustomEvent).detail === drawingProjectId) read();
+    };
+    window.addEventListener(DESIGN_SIDES_EVENT, changed);
+    return () => window.removeEventListener(DESIGN_SIDES_EVENT, changed);
+  }, [drawingProjectId]);
   const changeDrawingInfo = (patch: Partial<DesignDrawingInfo>) => {
     const next = { ...drawingInfo, ...patch };
     setDrawingInfo(next);
@@ -465,6 +478,7 @@ export function TopActionPanel({
       {panel === "attachments" ? (
         <AttachmentsPanel
           attachments={attachments}
+          currentAttachments={currentAttachments}
           locked={attachmentsLocked}
           onChange={onAttachmentsChange}
           onDownload={onAttachmentDownload}
@@ -660,7 +674,7 @@ export function TopActionPanel({
                     onClose();
                     return;
                   }
-                  if (event.key === "Enter" && (shapeCount > 0 || !exportsBodies) && !stepExporting && !lylExporting && !drawingExporting && !fileExporting) runSelectedExport();
+                  if (event.key === "Enter" && !event.repeat && (shapeCount > 0 || !exportsBodies) && !stepExporting && !lylExporting && !drawingExporting && !fileExporting) runSelectedExport();
                 }}
               />
               <span>.{exportFormat === "drawing" ? drawingFormat : exportFormat}</span>
@@ -1101,7 +1115,7 @@ export function TopActionPanel({
             ) : null}
             <div>
               {linkedSlicerFormat && linkedFileName ? (
-                <button className="export-shared-button" type="button" onClick={() => onExport(linkedSlicerFormat, exportName, true)} disabled={shapeCount === 0 || stepExporting || lylExporting || drawingExporting || fileExporting}>
+                <button className="export-shared-button" type="button" onClick={(event) => { if (!isRepeatedClick(event)) onExport(linkedSlicerFormat, exportName, true); }} disabled={shapeCount === 0 || stepExporting || lylExporting || drawingExporting || fileExporting}>
                   <span>{t("export.stlSaveAs")}</span>
                 </button>
               ) : null}
@@ -1115,7 +1129,7 @@ export function TopActionPanel({
                 <button
                   className="export-shared-button"
                   type="button"
-                  onClick={() => onExportLyl(exportName, lylHistoryLimit, "shared", lylSelectedOnly)}
+                  onClick={(event) => { if (!isRepeatedClick(event)) onExportLyl(exportName, lylHistoryLimit, "shared", lylSelectedOnly); }}
                   disabled={lylExporting || stepExporting || drawingExporting || fileExporting}
                 >
                   <CloudUpload />
@@ -1127,7 +1141,7 @@ export function TopActionPanel({
                   className="export-shared-button"
                   type="button"
                   title={t("export.saveFileToServerHint")}
-                  onClick={() => runSelectedExport("server")}
+                  onClick={(event) => { if (!isRepeatedClick(event)) runSelectedExport("server"); }}
                   disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}
                 >
                   <CloudUpload />
@@ -1139,14 +1153,14 @@ export function TopActionPanel({
                   className="export-shared-button export-host-button"
                   type="button"
                   title={t("export.sendToHostHint", { name: sendTarget.name })}
-                  onClick={() => runSelectedExport("host")}
+                  onClick={(event) => { if (!isRepeatedClick(event)) runSelectedExport("host"); }}
                   disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}
                 >
                   <Send />
                   <span>{t("export.sendToHost", { name: sendTarget.name })}</span>
                 </button>
               ) : null}
-              <button className="export-primary-button" onClick={() => runSelectedExport()} disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}>
+              <button className="export-primary-button" onClick={(event) => { if (!isRepeatedClick(event)) runSelectedExport(); }} disabled={(shapeCount === 0 && exportsBodies) || stepExporting || lylExporting || drawingExporting || fileExporting}>
                 <Download />
                 {exportFormat === "lyl" ? (lylExporting ? t("export.savingProject") : t("export.saveProject")) : null}
                 <span hidden={exportFormat === "lyl"}>

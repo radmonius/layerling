@@ -1,5 +1,6 @@
 "use client";
 
+import { MAGNET_POCKET_SHAPES } from "@/lib/magnetPocket";
 import { useEffect, useState } from "react";
 
 import { GuideHelpLink } from "@/components/GuideHelpLink";
@@ -117,6 +118,7 @@ import {
   MIN_LID_GRIP_DEPTH,
   MAX_LID_GRIP_DEPTH,
   normalizeLidOptions,
+  lidSlideStopsFit,
   slideFrameNeeded,
   type LidOptions,
   LID_LABEL_SIDES,
@@ -806,6 +808,16 @@ export function LidPanel({
           disabled={busy}
           onChange={(value) => onChange({ magnetGap: value })}
         />
+        <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("magnetPocket.shape")} title={t("magnetPocket.shapeHint")}>
+          <span>{t("magnetPocket.shape")}</span>
+          <div className="shell-opening-options">
+            {MAGNET_POCKET_SHAPES.map((shape) => (
+              <button key={shape} type="button" role="radio" aria-checked={settings.magnetShape === shape} className={settings.magnetShape === shape ? "active" : ""} disabled={busy} onClick={() => onChange({ magnetShape: shape })}>
+                {t(shape === "hex" ? "holePattern.form.hexagon" : "holePattern.form.round")}
+              </button>
+            ))}
+          </div>
+        </div>
         <span className="shell-openings-summary">{t("lid.magnetsHint")}</span>
       </>) : null}
 
@@ -1153,6 +1165,14 @@ export function LidPanel({
           onChange={(value) => onChange({ clickBumpHeight: value })}
         />
         {slide ? null : <span className="shell-openings-summary">{t("lid.clickBumpHeightHint")}</span>}
+        {/* A slide-in lid may click at every divider on its way too (Discussion #3000), offered where the body has some. */}
+        {lidSlideStopsFit(settings) && (rooms?.rooms.length ?? 0) > 1 ? (<>
+          <label className="edge-modifier-field offset-copy">
+            <input type="checkbox" checked={settings.slideStops} disabled={busy} onChange={(event) => onChange({ slideStops: event.target.checked })} data-testid="lid-slide-stops" />
+            <span>{t("lid.slideStops")}</span>
+          </label>
+          {settings.slideStops ? <span className="shell-openings-summary">{t("lid.slideStopsHint")}</span> : null}
+        </>) : null}
         {/* Only the walls between compartments (Discussion #2378), offered where the body has some. */}
         {lidClickBumpsOnFits(settings) && (rooms?.rooms.length ?? 0) > 1 ? (
           <div className="edge-modifier-field shell-openings" role="radiogroup" aria-label={t("lid.clickBumpsOn")} data-testid="lid-click-bumps-on">

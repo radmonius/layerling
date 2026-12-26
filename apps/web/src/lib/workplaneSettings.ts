@@ -1,3 +1,4 @@
+import { sliceStartSafe } from "@/lib/exportNames";
 import { MAX_BORE_CLEARANCE, MAX_BORE_TEETH, MIN_BORE_TEETH, normalizeBoreRotation } from "@/lib/shaftBore";
 import { MAX_LETTER_SIZE } from "@/lib/letterSizeLimits";
 import { DEFAULT_OVERHANG_ANGLE, normalizeOverhangAngle } from "@/lib/overhangLimits";
@@ -84,6 +85,8 @@ import {
   T_CLIP_SEAT_THICKNESS,
   normalizeSkadisHookMarks,
 } from "@/lib/shapeSettingLimits";
+import { MAX_EGG_CRACK_AT, MAX_EGG_CRACK_DEPTH, MAX_EGG_CRACK_WIDTH, MAX_EGG_TEETH, MAX_EGG_TOOTH_HEIGHT, MIN_EGG_CRACK_AT, MIN_EGG_CRACK_DEPTH, MIN_EGG_CRACK_WIDTH, MIN_EGG_TEETH, MIN_EGG_TOOTH_HEIGHT } from "@/lib/eggCrack";
+import { isEggParts, MAX_EGG_BASE, MAX_EGG_GAP, MAX_EGG_HOLE, MAX_EGG_NECK, MAX_EGG_PITCH, MAX_EGG_SIZE, MAX_EGG_WALL, MAX_EGG_WIDEST, MIN_EGG_GAP, MIN_EGG_NECK, MIN_EGG_PITCH, MIN_EGG_SIZE, MIN_EGG_WALL, MIN_EGG_WIDEST } from "@/lib/eggPlan";
 import type { CustomSnapGrid, CustomSnapGridSize, FlushFacesMode, GridSize, HistoryRetentionLimit, MeasurementAccuracy, ShapeCustomization, ShapeCustomizationMap, ShapeKind, WorkplaneWorkspaceSettings, MouseScheme } from "@/types/layerling";
 import { normalizeScaleForUnits } from "@/lib/measurementUnits";
 import { DEFAULT_IMPERIAL_GRID_BLOCK_PRESET, DEFAULT_METRIC_GRID_BLOCK_PRESET, DEFAULT_EDGE_LINE_COLOR, DEFAULT_LIGHT_AZIMUTH, DEFAULT_LIGHT_ELEVATION, DEFAULT_SKETCH_BACKGROUND, DEFAULT_SKETCH_GRID_COLOR, DEFAULT_SKETCH_PLATE_COLOR, DEFAULT_WORKPLANE_BACKGROUND, DEFAULT_WORKPLANE_GRID_COLOR, DEFAULT_WORKPLANE_SURFACE_COLOR, inchGridPresetMm } from "@/lib/workplaneGrid";
@@ -366,7 +369,7 @@ export function normalizeCustomSnapGrids(value: unknown, fallback: CustomSnapGri
     const { name, size } = entry as { name?: unknown; size?: unknown };
     if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) continue;
     grids.push({
-      name: typeof name === "string" ? name.trim().slice(0, MAX_CUSTOM_SNAP_GRID_NAME) : "",
+      name: typeof name === "string" ? sliceStartSafe(name.trim(), MAX_CUSTOM_SNAP_GRID_NAME) : "",
       size: cleanCustomSnapSize(size),
       ...((entry as { wholeOnly?: unknown }).wholeOnly === true ? { wholeOnly: true } : {}),
     });
@@ -494,7 +497,7 @@ export function snapGridForUnits(units: string, snap: GridSize): GridSize {
 }
 const customizableShapeKinds: ShapeKind[] = [
   "box", "roundedBox", "cylinder", "slot", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "trapezohedron", "roof", "text", "roundRoof",
-  "halfSphere", "paraboloid", "curvedCone", "head", "torus", "tube", "bentTube", "star", "heart", "crescent", "sector", "gear", "hirth", "pulley", "bearing", "patties", "honeycomb", "hinge", "knurl", "dovetail", "skadis", "screwBoss", "snapFit", "latch", "rib", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "teardrop", "keyhole", "arrow", "port", "loft", "vase", "thread", "spring", "gridfinity", "ring", "wedge", "cove", "archPart", "pictureFrame", "windowFrame", "vesaPlate", "pipeClamp", "cagedLadder", "entryStairs", "gratingPlatform", "brick", "braille", "polygon", "icosahedron", "ruler", "mesh",
+  "halfSphere", "paraboloid", "curvedCone", "head", "egg", "torus", "tube", "bentTube", "star", "heart", "crescent", "sector", "gear", "hirth", "pulley", "bearing", "patties", "honeycomb", "hinge", "knurl", "dovetail", "skadis", "screwBoss", "snapFit", "latch", "rib", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "teardrop", "keyhole", "arrow", "port", "loft", "vase", "thread", "spring", "gridfinity", "ring", "wedge", "cove", "archPart", "pictureFrame", "windowFrame", "vesaPlate", "pipeClamp", "cagedLadder", "entryStairs", "gratingPlatform", "brick", "braille", "polygon", "icosahedron", "ruler", "mesh",
 ];
 
 function numberOrDefault(value: unknown, fallback: number) {
@@ -744,12 +747,15 @@ export function normalizeShapeCustomizations(value: unknown, fallback: ShapeCust
           entry[name] = optionalShapeNumber(source[name], fallbackEntry?.[name], BRICK_LIMITS[name].min, BRICK_LIMITS[name].max, BRICK_LIMITS[name].whole);
         }
       }
+      // The turn of a gear's cross hole (Discussion #2891); the other types leave it out when they are built (brickSettings).
+      const turned = typeof source.boreRotation === "number" && Number.isFinite(source.boreRotation) ? normalizeBoreRotation(source.boreRotation) : fallbackEntry?.boreRotation;
+      entry.boreRotation = turned || undefined;
     }
     if (kind === "braille") {
       for (const key of BRAILLE_KEYS) {
         if (key === "brailleCells") continue;
         if (key === "brailleText") entry.brailleText = typeof source.brailleText === "string" ? normalizeBrailleText(source.brailleText) : fallbackEntry?.brailleText;
-        else if (key === "brailleGrade") entry.brailleGrade = source.brailleGrade === "grade1" || source.brailleGrade === "grade2" ? source.brailleGrade : fallbackEntry?.brailleGrade;
+        else if (key === "brailleGrade") entry.brailleGrade = source.brailleGrade === "grade1" || source.brailleGrade === "grade2" || source.brailleGrade === "ascii" ? source.brailleGrade : fallbackEntry?.brailleGrade;
         else if (key === "braillePlate") entry.braillePlate = typeof source.braillePlate === "boolean" ? source.braillePlate : fallbackEntry?.braillePlate;
         else if (key === "braillePlateWidth" || key === "braillePlateDepth") {
           const parsed = optionalShapeNumber(source[key], fallbackEntry?.[key], 0, BRAILLE_PLATE_MAX_SIZE);
@@ -1290,6 +1296,23 @@ export function normalizeShapeCustomizations(value: unknown, fallback: ShapeCust
       entry.pulleyFlangeRise = optionalShapeNumber(source.pulleyFlangeRise, fallbackEntry?.pulleyFlangeRise, MIN_PULLEY_FLANGE_RISE, MAX_PULLEY_FLANGE_RISE);
       entry.pulleyHubHeight = optionalShapeNumber(source.pulleyHubHeight, fallbackEntry?.pulleyHubHeight, 0, MAX_PULLEY_HUB_HEIGHT);
       entry.pulleyHubDiameter = optionalShapeNumber(source.pulleyHubDiameter, fallbackEntry?.pulleyHubDiameter, MIN_CUSTOM_SHAPE_DIMENSION, MAX_CUSTOM_SHAPE_DIMENSION);
+    }
+    if (kind === "egg") {
+      entry.eggParts = isEggParts(source.eggParts) ? source.eggParts : fallbackEntry?.eggParts;
+      entry.eggWidth = optionalShapeNumber(source.eggWidth, fallbackEntry?.eggWidth, MIN_EGG_SIZE, MAX_EGG_SIZE);
+      entry.eggHeight = optionalShapeNumber(source.eggHeight, fallbackEntry?.eggHeight, MIN_EGG_SIZE, MAX_EGG_SIZE);
+      entry.eggWidest = optionalShapeNumber(source.eggWidest, fallbackEntry?.eggWidest, MIN_EGG_WIDEST, MAX_EGG_WIDEST);
+      entry.eggBase = optionalShapeNumber(source.eggBase, fallbackEntry?.eggBase, 0, MAX_EGG_BASE);
+      entry.eggHole = optionalShapeNumber(source.eggHole, fallbackEntry?.eggHole, 0, MAX_EGG_HOLE);
+      entry.eggWall = optionalShapeNumber(source.eggWall, fallbackEntry?.eggWall, MIN_EGG_WALL, MAX_EGG_WALL);
+      entry.eggGap = optionalShapeNumber(source.eggGap, fallbackEntry?.eggGap, MIN_EGG_GAP, MAX_EGG_GAP);
+      entry.eggNeck = optionalShapeNumber(source.eggNeck, fallbackEntry?.eggNeck, MIN_EGG_NECK, MAX_EGG_NECK);
+      entry.eggPitch = optionalShapeNumber(source.eggPitch, fallbackEntry?.eggPitch, MIN_EGG_PITCH, MAX_EGG_PITCH);
+      entry.eggTeeth = optionalShapeNumber(source.eggTeeth, fallbackEntry?.eggTeeth, MIN_EGG_TEETH, MAX_EGG_TEETH);
+      entry.eggToothHeight = optionalShapeNumber(source.eggToothHeight, fallbackEntry?.eggToothHeight, MIN_EGG_TOOTH_HEIGHT, MAX_EGG_TOOTH_HEIGHT);
+      entry.eggCrackAt = optionalShapeNumber(source.eggCrackAt, fallbackEntry?.eggCrackAt, MIN_EGG_CRACK_AT, MAX_EGG_CRACK_AT);
+      entry.eggCrackWidth = optionalShapeNumber(source.eggCrackWidth, fallbackEntry?.eggCrackWidth, MIN_EGG_CRACK_WIDTH, MAX_EGG_CRACK_WIDTH);
+      entry.eggCrackDepth = optionalShapeNumber(source.eggCrackDepth, fallbackEntry?.eggCrackDepth, MIN_EGG_CRACK_DEPTH, MAX_EGG_CRACK_DEPTH);
     }
     if (kind === "bearing") {
       entry.bearingBore = optionalShapeNumber(source.bearingBore, fallbackEntry?.bearingBore, MIN_BEARING_BORE, MAX_BEARING_BORE);

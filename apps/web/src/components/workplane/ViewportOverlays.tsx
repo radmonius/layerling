@@ -1,6 +1,6 @@
 
 import { Axis3d, Crosshair, Eye, EyeOff, Maximize2, MousePointer2, Plus, Rows3, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type MutableRefObject, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import type { CameraTurn } from "@/lib/viewCubeTransition";
 import * as THREE from "three";
 import { distanceBetweenElements, type TapeElement } from "@/lib/tapeElements";
@@ -11,15 +11,16 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { type AppThemePalette, type ResolvedAppTheme } from "@/lib/appTheme";
-import { t, type MessageKey } from "@/lib/i18n";
+import { shownNumber, t, type MessageKey } from "@/lib/i18n";
 import { currentLengthUnitLabel, currentZeroThresholdMm, displayToMillimeters, formatLengthMm, formatMeasurementNumber, lengthDisplayUnit, millimetersToDisplay, parseLengthInput } from "@/lib/measurementUnits";
 import { cornerRulerArmCursor, CORNER_RULER_DEFAULT_ARM_ELEVATION, computeCornerRulerRelativeCoordinates, cornerRulerArmsShown, cornerRulerAxisModes, cornerRulerElevationFieldBesideBody, cornerRulerDimensionMatchesFromCorner, cornerRulerFlatRotation, cornerRulerTicks, pointAlongRuler, rulerDimensionMatch, rulerLiesFlat, spreadCornerRulerFields, thinCornerRulerLabels, worldAxisNameOfDirection, type CornerRulerAxis, type CornerRulerAxisModes, type CornerRulerFrame, type CornerRulerMode, type RulerDimensionField, type RulerDimensionMatch, type RulerPose } from "@/lib/rulerDimensions";
 import { type PlacementPoint, type PlacementWorkplane } from "@/lib/placementWorkplane";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
+import { keepTypingOnPress } from "@/lib/blurActiveTextField";
 import { markEscapeHandled } from "@/lib/escapeHandled";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { displayY, insideZ } from "@/lib/displayAxes";
-import { extrudeTwistPivot, isNonSolidShape, mirrorSign, preservesEdgeTreatmentSize, resizedImportedMeshPositions, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasTaper, shapeOverallFootprintDimensions, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
+import { deformsAboutOrigin, extrudeTwistPivot, isNonSolidShape, mirrorSign, preservesEdgeTreatmentSize, resizedImportedMeshPositions, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasTaper, shapeOverallFootprintDimensions, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
 import { type RotationAxis } from "@/components/workplane/TransformOverlay";
 import { type AlignAxes, type FrameCuboid } from "@/lib/alignFrame";
 import type { MeasurementAccuracy, MouseScheme, WorkplaneNote, WorkplaneShape, WorkplaneWorkspaceSettings } from "@/types/layerling";
@@ -28,10 +29,19 @@ import { measurementMiddle, sameReferencePoint, type ReferencePosition } from "@
 import type { MoveDimensionLift } from "@/lib/moveDimensionLines";
 import { placeTapeLabel, screenPolylineMiddle, tapeAxisSpans, tapeAxisTag, tapeDeltaAxes, tapeLabelSize } from "@/lib/tapeLabels";
 import { roundEdgeMeasure } from "@/lib/tapeCircle";
+import { tapeReadoutLeft, tapeReadoutPlacement, tapeReadoutStack } from "@/lib/tapeReadout";
 import { tapeLengthMover, type TapeLengthMover, type TapeLengthRefusal } from "@/lib/tapeLengthEdit";
 import { displayShapeName } from "@/lib/shapeCatalog";
 import { setPickRayFromCamera } from "@/lib/cameraRay";
 import { unselectedShapePivots } from "@/lib/rotationPivot";
+import { framingMeshForShape } from "@/lib/editorMeshCore";
+import { shapeHasAlongDeform } from "@/lib/slopeAlong";
+import { manifoldRevision } from "@/lib/manifoldHandle";
+import { isLiblouisLoaded } from "@/lib/brailleLiblouis";
+import { shapeCornerReliefDiameter } from "@/lib/cornerRelief";
+import { shapeDrillPointLength } from "@/lib/drillPoint";
+import { shapeFlare } from "@/lib/shapeFlare";
+import { fontChangeCount } from "@/lib/textFonts";
 
 /** Light-blue chrome for origin-distance lines, matching `.origin-dimension-value`. */
 const ORIGIN_DIMENSION_LINE_COLOR = { light: "#6ec4e8", dark: "#8fd4f0" } as const;
@@ -118,6 +128,8 @@ export type ThreeState = {
    * the camera pivot took its reach from it, held to 120 mm above the plate (#2234).
    */
   officialShapes?: readonly WorkplaneShape[];
+  /** The bodies with no record in shapeRecords, by id: the hidden ones, and all while officialShapeLayerActive. */
+  undrawnShapes?: ReadonlyMap<string, WorkplaneShape>;
   raycaster: THREE.Raycaster;
   pointer: THREE.Vector2;
   dragPlane: THREE.Plane;
@@ -672,8 +684,33 @@ export function tapeShapeDimensions(object: THREE.Object3D) {
   return dimensions ?? [1, 1, 1];
 }
 
+const undrawnShapeFrames = new WeakMap<WorkplaneShape, THREE.Object3D>();
+
+/**
+ * What a measurement hangs on: the drawn body, or for one that is not drawn (hidden, or while the edge tools show the
+ * bodies their own way) an empty object standing, turned and mirrored as the body is. Without it a measurement fell
+ * back to where the body stood when it was measured, and read a wrong length once the body had been moved.
+ */
+export function measuredShapeObject(state: ThreeState, id: string): THREE.Object3D | null {
+  const drawn = findShapeObject(state, id);
+  if (drawn) return drawn;
+  const shape = state.undrawnShapes?.get(id);
+  if (!shape) return null;
+  let frame = undrawnShapeFrames.get(shape);
+  if (!frame) {
+    frame = new THREE.Object3D();
+    frame.userData.tapeDimensions = [shapeWidth(shape), shape.height, shapeDepth(shape)] satisfies [number, number, number];
+    frame.position.copy(shapeCenter(shape));
+    frame.quaternion.copy(quaternionForShape(shape));
+    frame.scale.set(mirrorSign(shape.mirrorX), mirrorSign(shape.mirrorY), mirrorSign(shape.mirrorZ));
+    frame.updateMatrixWorld(true);
+    undrawnShapeFrames.set(shape, frame);
+  }
+  return frame;
+}
+
 function tapeAttachmentWorld(state: ThreeState, attachment: TapeAttachment) {
-  const object = findShapeObject(state, attachment.shapeId);
+  const object = measuredShapeObject(state, attachment.shapeId);
   if (!object) return null;
   const dimensions = tapeShapeDimensions(object);
   return object.localToWorld(new THREE.Vector3(
@@ -710,8 +747,8 @@ export type TapeLengthBodies = { shapes: readonly WorkplaneShape[]; selectedIds:
 
 /**
  * The body a typed length moves: the one at the second point, as in Tinkercad, unless only the
- * body at the first point is selected. A whole edge, both ends on the same body or on none, or a
- * locked body moves nothing, and the answer says which (#823, Discussion #610). Null without the measurement.
+ * body at the first point is selected. A whole edge, both ends on the same body or on none, a
+ * locked or a hidden body moves nothing, and the answer says which (#823, Discussion #610). Null without the measurement.
  */
 export function tapeLengthMoverOf(model: TapeModel, segmentId: string, bodies: TapeLengthBodies): TapeLengthMover | null {
   const segment = model.segments.find((candidate) => candidate.id === segmentId);
@@ -730,6 +767,7 @@ export function tapeLengthMoverOf(model: TapeModel, segmentId: string, bodies: T
 /** Why a typed length moves nothing, as the label says it when pointed at and the notice when a typed one is refused. */
 export function tapeLengthRefusalText(refusal: TapeLengthRefusal, name: string) {
   if (refusal === "locked") return t("camera.tapeLengthLocked", { name });
+  if (refusal === "hidden") return t("camera.tapeLengthHidden", { name });
   if (refusal === "sameBody") return t("camera.tapeLengthSameBody");
   if (refusal === "noBody") return t("camera.tapeLengthNoBody");
   return t("camera.tapeLengthEdge");
@@ -788,12 +826,13 @@ function tapeCoordinates(world: THREE.Vector3, accuracy: MeasurementAccuracy) {
 }
 
 /**
- * The length of every measurement in millimetres, for MCP: a measured edge counts along the edge.
+ * The length of every measurement in millimetres, for MCP: a measured edge counts along the edge. A whole round edge
+ * also has its diameter and an arc its radius, which is what their labels say in the view.
  * `moves`: the body a typed length would move, when there is one (Discussion #610). `moved`: a body
  * MCP has just moved by a typed length, by `shift`; the scene shows it there only once it is drawn
  * again, so the points on it are counted where they are going.
  */
-export function tapeSegmentLengths(state: ThreeState, model: TapeModel, bodies?: TapeLengthBodies, moved?: { shapeId: string; shift: THREE.Vector3 }): Array<{ id: string; length: number; moves?: string }> {
+export function tapeSegmentLengths(state: ThreeState, model: TapeModel, bodies?: TapeLengthBodies, moved?: { shapeId: string; shift: THREE.Vector3 }): Array<{ id: string; length: number; diameter?: number; radius?: number; moves?: string }> {
   const world = (point: TapePoint) => {
     const position = tapePointWorld(state, point);
     return moved && point.attachment?.shapeId === moved.shapeId ? position.add(moved.shift) : position;
@@ -805,7 +844,10 @@ export function tapeSegmentLengths(state: ThreeState, model: TapeModel, bodies?:
     const edgePoints = segment.edge ? tapeEdgeWorldPoints(state, segment.edge) : [];
     const worldPoints = edgePoints.length >= 2 ? edgePoints : [world(start), world(end)];
     const mover = bodies ? tapeLengthMoverOf(model, segment.id, bodies) : null;
-    return [{ id: segment.id, length: Math.round(tapePolylineLength(worldPoints) * 1000) / 1000, ...(mover && !("refusal" in mover) ? { moves: mover.shapeId } : {}) }];
+    const round = edgePoints.length >= 4 ? roundEdgeMeasure(edgePoints) : null;
+    const rounded = (value: number) => Math.round(value * 1000) / 1000;
+    const across = round ? (round.full ? { diameter: rounded(round.diameter) } : { radius: rounded(round.radius) }) : {};
+    return [{ id: segment.id, length: rounded(round?.length ?? tapePolylineLength(worldPoints)), ...across, ...(mover && !("refusal" in mover) ? { moves: mover.shapeId } : {}) }];
   });
 }
 
@@ -1248,6 +1290,27 @@ function fitNoteHeight(area: HTMLTextAreaElement | null) {
 }
 
 /**
+ * Typing at the lower edge scrolls the view, which only clips, so that the cursor is seen. Nobody could scroll it back:
+ * it goes back when the field is left.
+ */
+function scrollClippedViewBack(field: HTMLElement) {
+  for (let around = field.parentElement; around && around !== document.body; around = around.parentElement) {
+    if (around.scrollTop && getComputedStyle(around).overflowY === "hidden") around.scrollTop = 0;
+    if (around.scrollLeft && getComputedStyle(around).overflowX === "hidden") around.scrollLeft = 0;
+  }
+}
+
+/** The same for a field that goes while one types in it (its note is removed or turns out of sight): no blur comes then. */
+function useScrollBackWhenGone(fieldRef: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    return () => {
+      if (field && document.activeElement === field) scrollClippedViewBack(field);
+    };
+  }, [fieldRef]);
+}
+
+/**
  * Das Schreibfeld einer Notiz. Es misst sich nach jedem Wechsel des Textes neu -
  * auch wenn der von aussen kommt, etwa aus einem Rueckgaengig.
  *
@@ -1276,6 +1339,12 @@ function NoteText({
   useLayoutEffect(() => {
     fitNoteHeight(areaRef.current);
   }, [shown]);
+  useScrollBackWhenGone(areaRef);
+  // A new note opens with the cursor in it. Not with autoFocus, which scrolls: at the lower edge the whole view would move.
+  const focusedAtFirstRef = useRef(focused);
+  useLayoutEffect(() => {
+    if (focusedAtFirstRef.current) areaRef.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <textarea
       className="note-text"
@@ -1284,13 +1353,13 @@ function NoteText({
       maxLength={NOTE_TEXT_LIMIT}
       rows={1}
       placeholder={t("note.placeholder")}
-      autoFocus={focused}
       onFocus={() => {
         originalRef.current = value;
         onFocus();
       }}
-      onBlur={() => {
+      onBlur={(event) => {
         setDraft(null);
+        scrollClippedViewBack(event.currentTarget);
         onBlur();
       }}
       onChange={(event) => {
@@ -1332,6 +1401,8 @@ export function PointCoordinateField({ label, value, workspace, onCommit }: {
   // it on (it set the value Escape was meant to cancel; Antigravity, round 21).
   const cancelledRef = useRef(false);
   const editedRef = useRef(false);
+  const fieldRef = useRef<HTMLInputElement | null>(null);
+  useScrollBackWhenGone(fieldRef);
   const commit = () => {
     if (cancelledRef.current) {
       cancelledRef.current = false;
@@ -1352,6 +1423,7 @@ export function PointCoordinateField({ label, value, workspace, onCommit }: {
     <label className="point-field">
       <span>{label}</span>
       <input
+        ref={fieldRef}
         type="text"
         // A coordinate may be below zero: the decimal keypad of a phone has no minus sign.
         inputMode="text"
@@ -1368,7 +1440,10 @@ export function PointCoordinateField({ label, value, workspace, onCommit }: {
           editedRef.current = true;
           setDraft(event.currentTarget.value);
         }}
-        onBlur={commit}
+        onBlur={(event) => {
+          scrollClippedViewBack(event.currentTarget);
+          commit();
+        }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") {
@@ -1444,9 +1519,10 @@ export function NoteOverlay({
   onRemove: (noteId: string) => void;
   onEditingIdChange: (noteId: string | null) => void;
 }) {
-  const pointCardDrag = useRef<{ pointerId: number; startX: number; startY: number; origin: PointCardOffset } | null>(null);
+  const pointCardDrag = useRef<{ pointerId: number; heldBy: Element | null; startX: number; startY: number; origin: PointCardOffset } | null>(null);
   // The card or pin touched last stands in front of the others, whatever its place in the list (#329).
   const [frontId, setFrontId] = useState<string | null>(null);
+  const pressedPinRef = useRef<string | null>(null);
   const pointCount = overlay.notes.filter((note) => note.point).length;
   const lineCount = overlay.notes.filter((note) => note.line).length;
   return (
@@ -1467,6 +1543,7 @@ export function NoteOverlay({
               title={note.line ? t("guideLine.pinHint") : note.point ? t("point.move") : t("note.move")}
               aria-label={note.line ? t("guideLine.cardTitle") : note.point ? t("point.title") : `${t("editor.tool.note")} ${note.index}`}
               onPointerDown={(event) => {
+                pressedPinRef.current = note.id;
                 if (note.line) {
                   event.stopPropagation();
                   return;
@@ -1478,7 +1555,13 @@ export function NoteOverlay({
               // A drag the system calls off (a gesture, a palm, a pen out of range) ends as one let go: the move becomes one step.
               onPointerCancel={(event) => { if (!note.line) onPinPointerUp(event, note.id); }}
               onLostPointerCapture={(event) => { if (!note.line) onPinPointerUp(event, note.id); }}
-              onClick={() => onToggle(note.id)}
+              onClick={(event) => {
+                // A finger's click goes to what lies under it by then: the tap that placed the note would fold its new
+                // card shut. A click of the keyboard has no press (detail 0).
+                const pressed = pressedPinRef.current === note.id;
+                pressedPinRef.current = null;
+                if (pressed || event.detail === 0) onToggle(note.id);
+              }}
             >
               {note.line ? (
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -1490,20 +1573,21 @@ export function NoteOverlay({
               const offset = pointCardOffsets[note.id] ?? pointCardOffset;
               const alongX = typeof note.z2 === "number" && Math.abs(note.z2 - note.z) < 1e-4;
               const alongZ = typeof note.x2 === "number" && Math.abs(note.x2 - note.x) < 1e-4;
-              const fmt = (value: number) => formatLengthMm(value, workspace.accuracy, workspace);
+              const fmt = (value: number) => shownNumber(formatLengthMm(value, workspace.accuracy, workspace));
               return (
               <div
                 className="note-card point-card guide-line-card"
                 style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
                 onPointerDown={(event) => event.stopPropagation()}
+                onMouseDown={keepTypingOnPress}
               >
                 <strong
                   className="point-card-handle"
                   title={t("panel.moveHint")}
                   onPointerDown={(event) => {
-                    if (event.button !== 0) return;
+                    if (event.button !== 0 || dragHeldByAnotherPointer(pointCardDrag.current, event.pointerId)) return;
                     capturePointer(event.currentTarget, event.pointerId);
-                    pointCardDrag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: offset };
+                    pointCardDrag.current = { pointerId: event.pointerId, heldBy: event.currentTarget, startX: event.clientX, startY: event.clientY, origin: offset };
                   }}
                   onPointerMove={(event) => {
                     const drag = pointCardDrag.current;
@@ -1558,14 +1642,15 @@ export function NoteOverlay({
                 className="note-card point-card"
                 style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
                 onPointerDown={(event) => event.stopPropagation()}
+                onMouseDown={keepTypingOnPress}
               >
                 <strong
                   className="point-card-handle"
                   title={t("panel.moveHint")}
                   onPointerDown={(event) => {
-                    if (event.button !== 0) return;
+                    if (event.button !== 0 || dragHeldByAnotherPointer(pointCardDrag.current, event.pointerId)) return;
                     capturePointer(event.currentTarget, event.pointerId);
-                    pointCardDrag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: offset };
+                    pointCardDrag.current = { pointerId: event.pointerId, heldBy: event.currentTarget, startX: event.clientX, startY: event.clientY, origin: offset };
                   }}
                   onPointerMove={(event) => {
                     const drag = pointCardDrag.current;
@@ -1612,7 +1697,7 @@ export function NoteOverlay({
               </div>
               );
             })() : open ? (
-              <div className="note-card" onPointerDown={(event) => event.stopPropagation()}>
+              <div className="note-card" onPointerDown={(event) => event.stopPropagation()} onMouseDown={keepTypingOnPress}>
                 <NoteText
                   value={note.text}
                   focused={editingId === note.id}
@@ -1671,6 +1756,40 @@ const TAPE_CENTRE_HINTS: Record<TapeCentreKind, MessageKey> = {
   circle: "camera.tapeCentreCircle",
 };
 
+/** A readout over the view, moved in from its left and right edge as far as its own width asks for. */
+function TapeTip({ className, x, top, children }: { className: string; x: number; top: number; children: ReactNode }) {
+  const tipRef = useRef<HTMLSpanElement>(null);
+  // Measured once it is there, before it is painted: its width comes from its text.
+  useLayoutEffect(() => {
+    const tip = tipRef.current;
+    if (tip) tip.style.left = `${tapeReadoutLeft(x, tip.offsetWidth, tip.parentElement?.clientWidth ?? 0)}px`;
+  });
+  return <span ref={tipRef} className={className} style={{ left: x, top }}>{children}</span>;
+}
+
+/** The centre hint, the thickness and the length of the second point, stacked above the pointer. */
+function TapeHoverReadouts({ hover }: { hover: NonNullable<TapeOverlayState["hover"]> }) {
+  const readout = hover.preview !== undefined ? shownNumber(hover.preview) : (hover.thickness && !hover.centre
+    ? t("camera.tapeThickness", { thickness: `${shownNumber(hover.thickness.text)} ${currentLengthUnitLabel()}` })
+    : null);
+  // On a centre the hint already sits there, so the length goes beyond it, on the same side.
+  const { centre, readout: place } = tapeReadoutStack(hover.screenY, Boolean(hover.centre), readout ? readout.split("\n").length : 0);
+  return (
+    <>
+      {hover.centre && centre ? (
+        <TapeTip className={`tape-tip tape-centre-hint ${centre.above ? "above" : ""}`} x={hover.screenX} top={centre.top}>
+          {t(TAPE_CENTRE_HINTS[hover.centre])}
+        </TapeTip>
+      ) : null}
+      {readout && place ? (
+        <TapeTip className={`tape-tip ${hover.preview ? "" : "tape-thickness-tip"} ${place.above ? "above" : ""}`} x={hover.screenX} top={place.top}>
+          {readout}
+        </TapeTip>
+      ) : null}
+    </>
+  );
+}
+
 export function TapeOverlay({
   overlay,
   startPointId,
@@ -1715,7 +1834,7 @@ export function TapeOverlay({
   // The field that stands in for a label shows the reach along each axis itself.
   const hoveredSegment = hovered?.onLabel ? overlay.segments.find((segment) => segment.id === hovered.segmentId && segment.id !== editingLengthId && segment.deltas) : undefined;
   const hoverClass = (segment: { id: string; occluded: boolean }) => `${segment.id === hoveredSegmentId ? "hovered" : ""} ${segment.occluded ? "occluded" : ""}`;
-  const hoveredPoint = overlay.points.find((point) => point.id === hoveredPointId);
+  const hoveredPoint = overlay.points.find((point) => point.id === hoveredPointId && !point.behind);
   return (
     <div className={`tape-overlay ${active ? "active" : ""} ${deleteMode ? "delete-mode" : ""} ${quickDelete ? "quick-delete" : ""} ${moveMode ? "move-mode" : ""}`} aria-label={t("aria.tapeMeasurements")}>
       <svg className="tape-guides" width="100%" height="100%" aria-hidden="true">
@@ -1774,7 +1893,7 @@ export function TapeOverlay({
         const content = (
           <>
             {segment.axes ? <span className="tape-label-axes">{segment.axes}</span> : null}
-            {segment.label}
+            {shownNumber(segment.label)}
           </>
         );
         // What pointing at the label says: the body a typed length moves, or why it cannot be typed (Discussion #610).
@@ -1788,7 +1907,7 @@ export function TapeOverlay({
             className={`tape-label editable ${hoverClass(segment)}`}
             style={{ left: segment.labelX, top: segment.labelY }}
             title={hint}
-            aria-label={t("camera.tapeDistance", { length: `${segment.label} ${currentLengthUnitLabel()}` })}
+            aria-label={t("camera.tapeDistance", { length: `${shownNumber(segment.label)} ${currentLengthUnitLabel()}` })}
             onPointerDown={(event) => {
               // Shift or Ctrl/Cmd held in Add measurement deletes the measurement here as on its line (#1613).
               if (quickDelete) {
@@ -1820,33 +1939,24 @@ export function TapeOverlay({
       })}
       {hoveredSegment ? (
         // On the far side of the label from its line, so the tip covers neither.
-        <span
+        <TapeTip
           className={`tape-tip ${hoveredSegment.labelY <= hoveredSegment.midY ? "above" : "below"}`}
-          style={{ left: hoveredSegment.labelX, top: hoveredSegment.labelY + (hoveredSegment.labelY <= hoveredSegment.midY ? -16 : 16) }}
+          x={hoveredSegment.labelX}
+          top={hoveredSegment.labelY + (hoveredSegment.labelY <= hoveredSegment.midY ? -16 : 16)}
         >
-          {hoveredSegment.deltas}
-        </span>
+          {shownNumber(hoveredSegment.deltas)}
+        </TapeTip>
       ) : null}
-      {active && overlay.hover?.centre ? (
-        <span className="tape-tip above tape-centre-hint" style={{ left: overlay.hover.screenX, top: overlay.hover.screenY - 12 }}>
-          {t(TAPE_CENTRE_HINTS[overlay.hover.centre])}
-        </span>
-      ) : null}
-      {active && overlay.hover?.thickness && !overlay.hover.centre ? (
-        <span className="tape-tip tape-thickness-tip" style={{ left: overlay.hover.screenX, top: overlay.hover.screenY + 16 }}>
-          {t("camera.tapeThickness", { thickness: `${overlay.hover.thickness.text} ${currentLengthUnitLabel()}` })}
-        </span>
-      ) : null}
-      {active && overlay.hover?.preview ? (
-        <span className="tape-tip" style={{ left: overlay.hover.screenX, top: overlay.hover.screenY + 16 }}>
-          {overlay.hover.preview}
-        </span>
-      ) : null}
-      {hoveredPoint ? (
-        <span className="tape-tip above" style={{ left: hoveredPoint.screenX, top: hoveredPoint.screenY - 10 }}>
-          {hoveredPoint.coordinates}
-        </span>
-      ) : null}
+      {/* The readouts that follow the pointer. A dragged point shows its own coordinates there, so they keep quiet. */}
+      {active && !hoveredPoint && overlay.hover ? <TapeHoverReadouts hover={overlay.hover} /> : null}
+      {hoveredPoint ? (() => {
+        const place = tapeReadoutPlacement(hoveredPoint.screenY, 1);
+        return (
+          <TapeTip className={`tape-tip ${place.above ? "above" : ""}`} x={hoveredPoint.screenX} top={place.above ? hoveredPoint.screenY - 10 : place.top}>
+            {shownNumber(hoveredPoint.coordinates)}
+          </TapeTip>
+        );
+      })() : null}
       {onMarkMiddle && !deleteMode && !quickDelete ? overlay.segments.map((segment) => (
         <button
           key={`${segment.id}-mark`}
@@ -1920,7 +2030,7 @@ export function syncRulerDimensionOverlay(
       const axisAcross = new THREE.Vector3(0, 0, 1).applyQuaternion(quaternionForShape(ruler));
       shapes.forEach((candidate) => {
         if (candidate.id === ruler.id || isNonSolidShape(candidate) || candidate.hidden) return;
-        const match = rulerDimensionMatch(rulerPose, {
+        const match = measuredRulerMatch(rulerDimensionMatch(rulerPose, {
           x: candidate.x,
           y: shapeCenter(candidate).y,
           z: candidate.z,
@@ -1930,7 +2040,7 @@ export function syncRulerDimensionOverlay(
           width: shapeWidth(candidate),
           height: candidate.height,
           depth: shapeDepth(candidate),
-        });
+        }), rulerPose, candidate);
         if (!match) return;
         const acrossSign = match.acrossOffset >= 0 ? 1 : -1;
         const labelAcross = acrossSign * (rulerPose.crossWidth / 2 + 16);
@@ -2214,7 +2324,7 @@ export function syncCornerRulerToolOverlay(
 
       let selectedCoordinate: CornerRulerOverlayItem["selectedCoordinate"] = null;
       if (selectedShapes.length) {
-        const bounds = projectShapesExtent(selectedShapes, xAxis, yAxis, zAxis, corner);
+        const bounds = measuredShapesExtent(selectedShapes, xAxis, yAxis, zAxis, corner);
         const coords = computeCornerRulerRelativeCoordinates({
           rulerCorner: ruler.corner,
           rulerRotation: 0,
@@ -2315,18 +2425,20 @@ export function syncCornerRulerToolOverlay(
           },
         );
         if (armX && shown.x) {
+          const pose = { x: ruler.corner.x, z: ruler.corner.z, rotation: flatRotation, length: ruler.armLengthX, crossWidth: armWidth };
           const label = cornerRulerNeighborLabel(
             `${ruler.id}:${candidate.id}:x`,
-            { x: ruler.corner.x, z: ruler.corner.z, rotation: flatRotation, length: ruler.armLengthX, crossWidth: armWidth },
-            zAxis, armX, topY, state, accuracy, occlude, surfaces,
+            pose,
+            zAxis, measuredRulerMatch(armX, pose, candidate), topY, state, accuracy, occlude, surfaces,
           );
           if (label) neighborLabels.push(label);
         }
         if (armZ && shown.z) {
+          const pose = { x: ruler.corner.x, z: ruler.corner.z, rotation: flatRotation + 90, length: ruler.armLengthZ, crossWidth: armWidth };
           const label = cornerRulerNeighborLabel(
             `${ruler.id}:${candidate.id}:z`,
-            { x: ruler.corner.x, z: ruler.corner.z, rotation: flatRotation + 90, length: ruler.armLengthZ, crossWidth: armWidth },
-            xAxis, armZ, topY, state, accuracy, occlude, surfaces,
+            pose,
+            xAxis, measuredRulerMatch(armZ, pose, candidate), topY, state, accuracy, occlude, surfaces,
           );
           if (label) neighborLabels.push(label);
         }
@@ -2643,7 +2755,7 @@ export function CornerRulerToolOverlay({
                 onPointerCancel={(event) => onArmEndPointerUp(event, item.id, arm)}
                 onLostPointerCapture={(event) => onArmEndPointerUp(event, item.id, arm)}
               >
-                <title>{t("ruler.armEnd", { length: item.ends[arm].text })}</title>
+                <title>{t("ruler.armEnd", { length: shownNumber(item.ends[arm].text) })}</title>
               </circle>
             ))}
           </g>
@@ -2916,7 +3028,7 @@ const MAX_PROJECTION_BOUNDS_PER_MESH = 16;
  * one pass pushed each other out of the sixteen places, measuring all their points again every time
  * (Antigravity round 31).
  */
-const PROJECTION_BOUNDS_SKIP = new Set(["x", "z", "elevation", "id", "name", "color", "gridfinityLabelColor", "paint", "locked", "shapeLocked",
+const PROJECTION_BOUNDS_SKIP = new Set(["x", "z", "elevation", "id", "name", "nameTyped", "defaultNameOf", "color", "gridfinityLabelColor", "paint", "locked", "shapeLocked",
   "hidden", "transparent", "multicolor", "finish", "listFolder", "formulas", "pinnedSizes", "pinnedSelections"]);
 
 function sameShapeApartFromPosition(a: WorkplaneShape, b: WorkplaneShape) {
@@ -3111,6 +3223,137 @@ export function projectShapesExtent(
     max.max(extent.max);
   });
   return { min, max };
+}
+
+type MeasuredReach = { shape: WorkplaneShape; key: string; min: THREE.Vector3; max: THREE.Vector3 };
+/** The mesh's reach from the body's middle, kept with the body as long as it does not change: the overlays ask in every frame. */
+const measuredReachOf = new WeakMap<WorkplaneShape, Map<string, MeasuredReach>>();
+const MAX_REACHES_PER_BODY = 16;
+/** Those measured last, newest last: a body that was only moved is a new one and takes its reach from here. */
+const measuredReaches: MeasuredReach[] = [];
+const MAX_MEASURED_REACHES = 256;
+
+/** Whether each of these axes runs along one of the body's own: turned by quarter turns against them, or not at all. */
+function standsAlongAxes(shape: WorkplaneShape, axes: readonly THREE.Vector3[]) {
+  const back = quaternionForShape(shape).invert();
+  return axes.every((axis) => {
+    const own = axis.clone().applyQuaternion(back);
+    return Math.max(Math.abs(own.x), Math.abs(own.y), Math.abs(own.z)) > 1 - 1e-9;
+  });
+}
+
+/**
+ * Bodies that go by their box at every angle: a group or bundle without a mesh of its own would have to be built anew
+ * for each step of a drag, and a flare, a drill point, a corner relief or a roof's overhang lies outside the box its
+ * size names, so the figures would jump as soon as the body is turned.
+ */
+function measuresByBox(shape: WorkplaneShape) {
+  return Boolean(shape.groupedShapes?.length) || shape.kind === "archPart" || Boolean(shapeFlare(shape)) || shapeDrillPointLength(shape) > 0 || shapeCornerReliefDiameter(shape) > 0;
+}
+
+/** The mesh a body is measured by, or null where it cannot be built yet (a text before its font is there): a drag asks for every body near it. */
+function measuringMesh(shape: WorkplaneShape) {
+  try {
+    return framingMeshForShape(shape);
+  } catch {
+    return null;
+  }
+}
+
+/** How far a mesh may end from the sides of its box and still count as filling it: facets do, a gear's teeth or a crescent do not. */
+const FILLS_SIDES_MM = 0.1;
+const FILLS_HEIGHT_MM = 0.001;
+
+/**
+ * How far a body reaches, for a distance that is read or typed: projectShapeExtent goes by the box round a body, turned
+ * with it, and a post turned 45 degrees about its own axis, as in a ring of copies, read 4 mm too near at 20 mm across.
+ * Turned off the axes measured along, a body is measured by its mesh, as Align and a group do. At quarter turns its size
+ * is its reach unless its shape says otherwise, and an import (or a body round a cylinder) is measured by projectShapeExtent already.
+ * A body whose mesh does not fill its box goes by the box turned as well, so that nothing jumps at the first tenth of a degree.
+ */
+export function measuredShapeExtent(shape: WorkplaneShape, xAxis: THREE.Vector3, yAxis: THREE.Vector3, zAxis: THREE.Vector3, origin: THREE.Vector3): { min: THREE.Vector3; max: THREE.Vector3 } {
+  if (shape.importedMesh?.positions.length || shape.cylinderWrap || isNonSolidShape(shape) || measuresByBox(shape)) return projectShapeExtent(shape, xAxis, yAxis, zAxis, origin);
+  // Leaning, twisted or sloped, and as a slice, a sector or a star, a body does not reach its box even standing straight.
+  const fillsBox = !shapeHasExtrudeDeform(shape) && !shapeHasAlongDeform(shape) && !deformsAboutOrigin(shape);
+  if (fillsBox && standsAlongAxes(shape, [xAxis, yAxis, zAxis])) return projectShapeExtent(shape, xAxis, yAxis, zAxis, origin);
+  // A text's mesh changes when its font arrives, contracted Braille when its tables do, others when the kernel does, with no new shape.
+  const key = [...xAxis.toArray(), ...yAxis.toArray(), ...zAxis.toArray(), manifoldRevision(), fontChangeCount(), isLiblouisLoaded()].join(":");
+  const center = shapeCenter(shape);
+  let own = measuredReachOf.get(shape);
+  let known = own?.get(key) ?? measuredReaches.find((entry) => entry.key === key && sameShapeApartFromPosition(entry.shape, shape));
+  if (!known) {
+    const mesh = measuringMesh(shape);
+    if (!mesh) return projectShapeExtent(shape, xAxis, yAxis, zAxis, origin);
+    const min = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+    const reach = new THREE.Vector3();
+    const back = quaternionForShape(shape).invert();
+    const ownSides = new THREE.Box3();
+    for (const [x, y, z] of mesh.vertices) {
+      const [dx, dy, dz] = [x - center.x, y - center.y, z - center.z];
+      reach.set(dx * xAxis.x + dy * xAxis.y + dz * xAxis.z, dx * yAxis.x + dy * yAxis.y + dz * yAxis.z, dx * zAxis.x + dy * zAxis.y + dz * zAxis.z);
+      min.min(reach);
+      max.max(reach);
+      ownSides.expandByPoint(reach.set(dx, dy, dz).applyQuaternion(back));
+    }
+    // The box with a taper's wider end, as projectShapeExtent takes it.
+    const { x: halfWidth, y: halfHeight, z: halfDepth } = shapeLocalExtents(shape);
+    const ends = (low: number, high: number, half: number, slack: number) => Math.abs(low + half) <= slack && Math.abs(high - half) <= slack;
+    if (fillsBox && !(ends(ownSides.min.x, ownSides.max.x, halfWidth, FILLS_SIDES_MM)
+      && ends(ownSides.min.y, ownSides.max.y, halfHeight, FILLS_HEIGHT_MM)
+      && ends(ownSides.min.z, ownSides.max.z, halfDepth, FILLS_SIDES_MM))) {
+      const box = projectShapeExtent(shape, xAxis, yAxis, zAxis, center);
+      min.copy(box.min);
+      max.copy(box.max);
+    } else if (fillsBox) {
+      // Along a side of its own the body is as long as its size says, whichever way the other two axes run: the lift arrow
+      // asks for one axis, the corner ruler for three, and a knurl's facets end up to a tenth short of its size.
+      const sides = projectShapeExtent(shape, xAxis, yAxis, zAxis, center);
+      ([["x", xAxis], ["y", yAxis], ["z", zAxis]] as const).forEach(([name, axis]) => {
+        if (!standsAlongAxes(shape, [axis])) return;
+        min[name] = sides.min[name];
+        max[name] = sides.max[name];
+      });
+    }
+    if (![...min.toArray(), ...max.toArray()].every(Number.isFinite)) return projectShapeExtent(shape, xAxis, yAxis, zAxis, origin);
+    known = { shape, key, min, max };
+    measuredReaches.push(known);
+    if (measuredReaches.length > MAX_MEASURED_REACHES) measuredReaches.shift();
+  }
+  if (!own) measuredReachOf.set(shape, (own = new Map()));
+  if (!own.has(key)) {
+    if (own.size >= MAX_REACHES_PER_BODY) own.clear();
+    own.set(key, known);
+  }
+  const from = center.sub(origin);
+  const middle = new THREE.Vector3(from.dot(xAxis), from.dot(yAxis), from.dot(zAxis));
+  return { min: known.min.clone().add(middle), max: known.max.clone().add(middle) };
+}
+
+/** measuredShapeExtent of several bodies, which measure as one. */
+export function measuredShapesExtent(shapes: readonly WorkplaneShape[], xAxis: THREE.Vector3, yAxis: THREE.Vector3, zAxis: THREE.Vector3, origin: THREE.Vector3): { min: THREE.Vector3; max: THREE.Vector3 } {
+  const min = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  shapes.forEach((shape) => {
+    const extent = measuredShapeExtent(shape, xAxis, yAxis, zAxis, origin);
+    min.min(extent.min);
+    max.max(extent.max);
+  });
+  return { min, max };
+}
+
+/**
+ * A ruler's match with the length the body really has along it: rulerDimensionMatch adds up the sides of the turned box,
+ * and beside a post of 20 mm turned 45 degrees about its own axis the ruler said 28.28.
+ */
+export function measuredRulerMatch<Match extends RulerDimensionMatch | null>(match: Match, ruler: Pick<RulerPose, "x" | "y" | "z" | "rotation" | "rotationX" | "rotationZ">, shape: WorkplaneShape): Match {
+  // Where the figure opens the field of a side, it is that side's size, up to the two degrees the field allows.
+  if (!match || match.alignedField) return match;
+  const turn = quaternionForShape({ rotation: ruler.rotation, rotationX: ruler.rotationX, rotationZ: ruler.rotationZ } as WorkplaneShape);
+  const [along, up, across] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)].map((axis) => axis.applyQuaternion(turn));
+  if (standsAlongAxes(shape, [along, up, across])) return match;
+  const { min, max } = measuredShapeExtent(shape, along, up, across, new THREE.Vector3(ruler.x, ruler.y ?? 0, ruler.z));
+  return { ...match, alongOffset: (min.x + max.x) / 2, extentAlong: max.x - min.x };
 }
 
 export type OriginDimensionFrame = {

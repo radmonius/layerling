@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureLanguageLoaded, setLanguage, tPlural, type Language } from "@/lib/i18n";
+import { ensureLanguageLoaded, setLanguage, tPlural } from "@/lib/i18n";
+import { SEVERAL_PLURALS_LANGUAGES } from "./everyLanguage.fixtures";
 
 const EDITOR_SOURCE = readFileSync(
   fileURLToPath(new URL("../../apps/web/src/components/LayerlingEditor.tsx", import.meta.url)),
@@ -40,8 +41,7 @@ describe("audit gp9-07: status counts and singular/plural forms", () => {
     expect(tPlural(1, "status.platesArrangedOnPlateOne", "status.platesArrangedOnPlate", { plate: "Plate 1" })).toBe("Arranged on Plate 1: 1 body.");
     expect(tPlural(21, "status.platesArrangedOnPlateOne", "status.platesArrangedOnPlate", { plate: "Plate 1" })).toBe("Arranged on Plate 1: 21 bodies.");
 
-    const multiPlural: Language[] = ["pl", "cs", "ru", "sl", "ar", "he", "ro"];
-    for (const lang of multiPlural) {
+    for (const lang of SEVERAL_PLURALS_LANGUAGES) {
       await ensureLanguageLoaded(lang);
       await setLanguage(lang, false);
       for (const n of [1, 2, 5, 21]) {
@@ -57,6 +57,11 @@ describe("audit gp9-07: status counts and singular/plural forms", () => {
         expect(tPlural(21, "plates.selectedBodyOne", "plates.selectedBodies", { label: "Стол 1" })).toContain("21 тело");
         expect(tPlural(2, "plates.selectedBodyOne", "plates.selectedBodies", { label: "Стол 1" })).toContain("2 тела");
         expect(tPlural(5, "plates.selectedBodyOne", "plates.selectedBodies", { label: "Стол 1" })).toContain("5 тел");
+      }
+      if (lang === "uk") {
+        expect(tPlural(21, "plates.selectedBodyOne", "plates.selectedBodies", { label: "Пластина 1" })).toContain("21 тіло");
+        expect(tPlural(2, "plates.selectedBodyOne", "plates.selectedBodies", { label: "Пластина 1" })).toContain("2 тіла");
+        expect(tPlural(5, "plates.selectedBodyOne", "plates.selectedBodies", { label: "Пластина 1" })).toContain("5 тіл");
       }
     }
   });

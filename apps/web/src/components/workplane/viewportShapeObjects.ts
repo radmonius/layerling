@@ -27,6 +27,7 @@ import { createDovetailGeometry } from "@/lib/dovetailGeometry";
 import { createSkadisGeometry, skadisNeedsKernel } from "@/lib/skadisGeometry";
 import { createParaboloidGeometry } from "@/lib/roundBodyGeometry";
 import { createCurvedConeGeometry } from "@/lib/curvedCone";
+import { createEggGeometry } from "@/lib/eggGeometry";
 import { createHeadGeometry } from "@/lib/headShape";
 import { createScrewBossGeometry } from "@/lib/screwBoss";
 import { createSnapFitGeometry } from "@/lib/snapFit";
@@ -75,7 +76,7 @@ import { boundsForShapesOfVertices } from "@/lib/editorMeshCore";
 import { customFontRevision, fontChangeCount } from "@/lib/textFonts";
 import { rulerTicks } from "@/lib/rulerDimensions";
 import { horizontalPlacementWorkplane, placementWorkplaneFingerprint, placementWorkplaneIsBase, placementWorkplaneQuaternion, type PlacementWorkplane } from "@/lib/placementWorkplane";
-import { groundFootprintForFrame, type SelectionFrame } from "@/lib/liftGeometry";
+import { groundFootprintForFrame, rememberFrameReach, type SelectionFrame } from "@/lib/liftGeometry";
 import { polygonFlatAngle, regularPolygonFootprintScale } from "@/lib/regularPolygonFootprint";
 import { createRoundedPolygonGeometry } from "@/lib/roundedPolygonGeometry";
 import { roundSideCount } from "@/lib/roundSideCount";
@@ -96,6 +97,7 @@ import { paintedBodyMesh } from "@/lib/paintMesh";
 import { shapeHasAlongDeform, slopePositions } from "@/lib/slopeAlong";
 import { DEFAULT_EDGE_LINE_COLOR } from "@/lib/workplaneGrid";
 import { isNonSolidShape, keepsRoundFootprint, deformsAboutOrigin, extrudeTwistPivot, mirroredAxisCount, mirrorSign, preservesEdgeTreatmentSize, resizedImportedCoordinates, resizedImportedMeshPositions, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasShapeDeform, shapeHasTaper, shapeSupportsTaper, shapeTaperDimensions, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
+import { flushDepthRanks, partDepthRanks } from "@/lib/flushOrder";
 import { sphereTessellation } from "@/lib/sphereTessellation";
 import { torusTessellation } from "@/lib/torusTessellation";
 import { torusBaseGeometry, torusSectionGeometry } from "@/lib/torusGeometry";
@@ -110,19 +112,20 @@ import { RENDER_LAYER_SHAPES } from "@/components/workplane/viewportPicking";
 import {
   buildFlushHatchMesh,
   collectShapeSurfaceMeshes,
-  computeFlushHatch,
   computeFlushHatchBodyBounds,
+  flushHatchSteps,
   updateFlushHatchMesh,
   type FlushHatchBodyInput,
   type FlushHatchMeshInput,
   type FlushHatchPlaneCache,
   type FlushHatchPreparedPlanes,
+  type FlushHatchResult,
 } from "@/lib/flushHatch";
 import { fastCalmEdgesGeometry, fastEdgesGeometry } from "@/lib/fastEdgesGeometry";
 import { createFlaredShapeGeometry } from "@/lib/flaredShapeGeometry";
 import { shapeFlare } from "@/lib/shapeFlare";
 import { buildImportedMeshGeometry, computeImportedBoundsTree, putGeometryOnBase, takePreparedImportedMeshGeometry } from "@/lib/importedMeshDisplay";
-import { RENDER_LAYER_HELPERS, sharedOverlayLineMaterial, sharedShapeGeometryCache, sharedEdgesGeometryCache, sharedShapeMaterialCache, type ThreeState, quaternionForShape, shapeCenter, projectShapeExtent, setObjectRenderLayer, freezeStaticObjectMatrices, trimSharedShapeGeometryCache, releaseSharedShapeGeometry, trimSharedShapeMaterialCache, releaseSharedShapeMaterials, disposeMaterialResource, disposeChildren, disposeObject } from "@/components/workplane/ViewportOverlays";
+import { RENDER_LAYER_HELPERS, sharedOverlayLineMaterial, sharedShapeGeometryCache, sharedEdgesGeometryCache, sharedShapeMaterialCache, type ThreeState, quaternionForShape, shapeCenter, measuredShapeExtent, measuredShapesExtent, projectShapeExtent, setObjectRenderLayer, freezeStaticObjectMatrices, trimSharedShapeGeometryCache, releaseSharedShapeGeometry, trimSharedShapeMaterialCache, releaseSharedShapeMaterials, disposeMaterialResource, disposeChildren, disposeObject } from "@/components/workplane/ViewportOverlays";
 
 export const MIN_SHAPE_SIZE = 0.01;
 export const RENDER_LAYER_MODIFIERS = 3;
@@ -427,6 +430,21 @@ export function tapeShapeTopologyKey(shape: WorkplaneShape): string {
     headNeck: shape.headNeck,
     headTop: shape.headTop,
     headNeckStraight: shape.headNeckStraight,
+    eggParts: shape.eggParts,
+    eggWidth: shape.eggWidth,
+    eggHeight: shape.eggHeight,
+    eggWidest: shape.eggWidest,
+    eggBase: shape.eggBase,
+    eggHole: shape.eggHole,
+    eggWall: shape.eggWall,
+    eggGap: shape.eggGap,
+    eggNeck: shape.eggNeck,
+    eggPitch: shape.eggPitch,
+    eggTeeth: shape.eggTeeth,
+    eggToothHeight: shape.eggToothHeight,
+    eggCrackAt: shape.eggCrackAt,
+    eggCrackWidth: shape.eggCrackWidth,
+    eggCrackDepth: shape.eggCrackDepth,
     screwBossFastener: shape.screwBossFastener,
     // A boss grouped as a hole is drawn as its hole alone (see screwBossCavityMesh).
     screwBossAsHole: shape.kind === "screwBoss" && shape.hole ? true : undefined,
@@ -952,6 +970,7 @@ export function tapeShapeTopologyKey(shape: WorkplaneShape): string {
     textFlush: shape.textFlush,
     textBack: shape.textBack,
     textBackFill: shape.textBackFill,
+    textCable: shape.textCable,
     textLogo: shape.textLogo,
     // A fill or joined text is built by the 2D kernel; until it has loaded the text is drawn plain (#215, #916).
     fillKernel: shape.kind === "text" ? manifoldRevision() : undefined,
@@ -1250,6 +1269,21 @@ export function shapeGeometrySignature(shape: WorkplaneShape): string {
     headNeck: shape.headNeck,
     headTop: shape.headTop,
     headNeckStraight: shape.headNeckStraight,
+    eggParts: shape.eggParts,
+    eggWidth: shape.eggWidth,
+    eggHeight: shape.eggHeight,
+    eggWidest: shape.eggWidest,
+    eggBase: shape.eggBase,
+    eggHole: shape.eggHole,
+    eggWall: shape.eggWall,
+    eggGap: shape.eggGap,
+    eggNeck: shape.eggNeck,
+    eggPitch: shape.eggPitch,
+    eggTeeth: shape.eggTeeth,
+    eggToothHeight: shape.eggToothHeight,
+    eggCrackAt: shape.eggCrackAt,
+    eggCrackWidth: shape.eggCrackWidth,
+    eggCrackDepth: shape.eggCrackDepth,
     screwBossFastener: shape.screwBossFastener,
     // A boss grouped as a hole is drawn as its hole alone (see screwBossCavityMesh).
     screwBossAsHole: shape.kind === "screwBoss" && shape.hole ? true : undefined,
@@ -1777,6 +1811,7 @@ export function shapeGeometrySignature(shape: WorkplaneShape): string {
     textFlush: shape.textFlush,
     textBack: shape.textBack,
     textBackFill: shape.textBackFill,
+    textCable: shape.textCable,
     textLogo: shape.textLogo,
     // A fill or joined text is built by the 2D kernel; until it has loaded the text is drawn plain (#215, #916).
     fillKernel: shape.kind === "text" ? manifoldRevision() : undefined,
@@ -1790,6 +1825,14 @@ export function shapeGeometrySignature(shape: WorkplaneShape): string {
   });
 }
 
+
+/**
+ * How close an own side has to run to a workplane's axis for the handles to stand on that axis: under two hundredths of
+ * a degree. An angle is kept to hundredths, and the normal of a tiny face of an import is off by as much again. The box
+ * round a body turned further than that against the axes is larger than the body, and a pull on one size wrote the others
+ * larger too (2 degrees made a 10 mm wide bar 13.5 mm wide).
+ */
+const ALONG_WORKPLANE = 1 - 5e-8;
 
 /** The dimension of a box (its own width, height or depth) that runs along each axis of a frame. */
 export type BoxFrameDimensions = { x: "width" | "height" | "depth"; y: "width" | "height" | "depth"; z: "width" | "height" | "depth" };
@@ -1812,7 +1855,7 @@ export function boxDimensionsAlongAxes(
   ];
   const along = (axis: PlacementWorkplane["normal"]) => {
     const direction = new THREE.Vector3(axis.x, axis.y, axis.z).normalize();
-    return own.find((entry) => Math.abs(entry.vector.dot(direction)) > 0.999)?.name ?? null;
+    return own.find((entry) => Math.abs(entry.vector.dot(direction)) > ALONG_WORKPLANE)?.name ?? null;
   };
   const x = along(axes.x);
   const y = along(axes.y);
@@ -1891,7 +1934,7 @@ export function selectionFrameForShapes(
   // Nor one the shape is turned on (a box turned 90° on a raised face): its width would become the depth (#1163).
   const singleQuaternion = singleShape ? quaternionForShape(singleShape) : null;
   const alongWorkplane = (axis: THREE.Vector3, workplaneAxis: PlacementWorkplane["normal"]) =>
-    Math.abs(axis.applyQuaternion(singleQuaternion!).dot(new THREE.Vector3(workplaneAxis.x, workplaneAxis.y, workplaneAxis.z).normalize())) > 0.999;
+    Math.abs(axis.applyQuaternion(singleQuaternion!).dot(new THREE.Vector3(workplaneAxis.x, workplaneAxis.y, workplaneAxis.z).normalize())) > ALONG_WORKPLANE;
   // A plain box on a workplane that stands on one of its side faces (Discussion #1351): the handles follow that
   // workplane, as in Tinkercad, and write each size to the box's own dimension that runs along their axis.
   const onSideFace = Boolean(singleShape && workplane && !placementWorkplaneIsBase(workplane))
@@ -1930,7 +1973,9 @@ export function selectionFrameForShapes(
   }
 
   selected.forEach((shape) => {
-    const { min, max } = projectShapeExtent(shape, xAxis, yAxis, zAxis, origin);
+    // One body's frame is its own box, whose sides its handles set. Round several bodies it lies where they really end:
+    // beside a post turned 45 degrees about its own axis it stood 4 mm off, and its figures were not the selection's.
+    const { min, max } = (singleShape ? projectShapeExtent : measuredShapeExtent)(shape, xAxis, yAxis, zAxis, origin);
     localMin.min(min);
     localMax.max(max);
   });
@@ -1944,7 +1989,7 @@ export function selectionFrameForShapes(
   const height = Math.max(MIN_SHAPE_SIZE, localMax.y - localMin.y);
   const depth = Math.max(MIN_SHAPE_SIZE, localMax.z - localMin.z);
 
-  return {
+  const frame: SelectionFrame = {
     ids: selected.map((shape) => shape.id),
     center,
     quaternion,
@@ -1959,6 +2004,12 @@ export function selectionFrameForShapes(
     singleShape,
     ...(lying ? { lying: lying.dimensions } : {}),
   };
+  // The height over the workplane is the bodies' own, not a turned box's corner (liftGeometryForFrame).
+  rememberFrameReach(frame, (axis) => {
+    const { min, max } = measuredShapesExtent(selected, axis, axis, axis, new THREE.Vector3());
+    return { low: min.x, high: max.x };
+  });
+  return frame;
 }
 
 export function refreshFrozenObjectMatrix(object: THREE.Object3D) {
@@ -2147,11 +2198,11 @@ export function syncShapeObjectAppearance(
   if (groupedContent && shape.groupedShapes?.length && !shape.importedMesh) {
     shape.groupedShapes
       .filter((child) => !child.hidden)
-      .forEach((child, childIndex) => {
+      .forEach((child) => {
         const childObject = groupedContent.children.find((entry): entry is THREE.Group => entry instanceof THREE.Group && entry.userData.groupChildId === child.id);
         if (!childObject) return;
         const childShape = groupChildAppearance(shape, child);
-        const childRank = (depthRank + childIndex) % UNSELECTED_DEPTH_BIAS_LEVELS;
+        const childRank = childDepthRank(depthRank, shape, child.id);
         syncShapeObjectAppearance(childObject, childShape, selected, updateSurfaceMaterial, onTextureReady, selectionOutlineColor, childRank, surfaceMaterialsOnly);
       });
     if (!surfaceMaterialsOnly) {
@@ -2273,6 +2324,17 @@ export function applySectionClipping(state: ThreeState | null, plane: THREE.Plan
 const FLUSH_HATCH_DRAG_THROTTLE_MS = 90;
 const FLUSH_HATCH_DRAG_BUDGET_MS = 12;
 const FLUSH_HATCH_MAX_CACHED_PLANE_TRIANGLES = 200_000;
+/**
+ * The hatching is worked out at once for this long; what is left then waits until the hands rest (gp33-23).
+ * All of it waits when the one before took longer: one pair of bodies with much detail can take a quarter of a second.
+ */
+const FLUSH_HATCH_AT_ONCE_MS = 50;
+/** With no more pairs of bodies than this it may take longer, so that a few parts are hatched at once on a slow machine too. */
+const FLUSH_HATCH_FEW_PAIRS = 24;
+const FLUSH_HATCH_FEW_PAIRS_MS = 200;
+/** Without a change for this long, a hatching put off goes on, in slices short enough for a key in between. */
+const FLUSH_HATCH_QUIET_MS = 200;
+const FLUSH_HATCH_SLICE_MS = 10;
 
 type FlushHatchMeshStamp = {
   geometry: THREE.BufferGeometry;
@@ -2303,6 +2365,17 @@ type FlushHatchOverlayCache = {
 };
 
 export const flushHatchOverlayCaches = new WeakMap<ThreeState, FlushHatchOverlayCache>();
+
+/** A hatching put off, and what it is of. */
+type FlushHatchPutOff = { timer: ReturnType<typeof setTimeout>; bodyOrder: string[]; selectedIds: string[] };
+const flushHatchesPutOff = new WeakMap<ThreeState, FlushHatchPutOff>();
+
+function dropFlushHatchPutOff(state: ThreeState) {
+  const putOff = flushHatchesPutOff.get(state);
+  if (!putOff) return;
+  clearTimeout(putOff.timer);
+  flushHatchesPutOff.delete(state);
+}
 
 function attributeVersion(attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null | undefined): number {
   if (!attr) return -1;
@@ -2365,6 +2438,8 @@ function stringArraysEqual(a: readonly string[], b: readonly string[]): boolean 
  * When `throttled` is true (during interactive drag/transform), updates are rate-limited
  * and paused automatically if the previous computation exceeded the drag budget, then
  * refreshed immediately once the drag ends.
+ * A hatching that takes long, with many parts selected, does not hold up the key or the drop: it is taken away at once,
+ * as it would lie in the wrong place, and comes back when nothing has changed for a moment.
  */
 export function syncFlushHatchOverlay(
   state: ThreeState | null,
@@ -2375,6 +2450,7 @@ export function syncFlushHatchOverlay(
   if (!state?.flushHatchLayer) return;
   state.flushHatchSelectedIds = [...selectedIds];
   if (!enabled || selectedIds.length === 0 || state.officialShapeLayerActive || state.shapeRecords.size < 2) {
+    dropFlushHatchPutOff(state);
     flushHatchOverlayCaches.delete(state);
     if (state.flushHatchLayer.children.length > 0) {
       disposeChildren(state.flushHatchLayer);
@@ -2385,6 +2461,7 @@ export function syncFlushHatchOverlay(
 
   const now = typeof performance !== "undefined" ? performance.now() : Date.now();
   if (throttled) {
+    dropFlushHatchPutOff(state);
     if ((state.flushHatchLastDurationMs ?? 0) > FLUSH_HATCH_DRAG_BUDGET_MS) {
       const prev = flushHatchOverlayCaches.get(state);
       if (prev) {
@@ -2407,6 +2484,7 @@ export function syncFlushHatchOverlay(
   const nextBodies = new Map<string, FlushHatchCachedBody>();
   const nextBodyOrder: string[] = [];
   const bodies: FlushHatchBodyInput[] = [];
+  const objects: THREE.Object3D[] = [];
   let anyBodyChanged = !prevCache;
   let totalCachedPlaneTriangles = 0;
 
@@ -2433,6 +2511,7 @@ export function syncFlushHatchOverlay(
     nextBodies.set(id, entry);
     nextBodyOrder.push(id);
     bodies.push({ id, meshes, bounds: entry.bounds });
+    objects.push(record.object);
   });
 
   const layerChildren = state.flushHatchLayer.children;
@@ -2474,6 +2553,10 @@ export function syncFlushHatchOverlay(
     return;
   }
 
+  const waiting = flushHatchesPutOff.get(state);
+  if (waiting && !anyBodyChanged && stringArraysEqual(waiting.bodyOrder, nextBodyOrder) && stringArraysEqual(waiting.selectedIds, selectedIds)) return;
+  dropFlushHatchPutOff(state);
+
   const planeCache: FlushHatchPlaneCache = {
     get(bodyId, distTol) {
       const entry = nextBodies.get(bodyId);
@@ -2507,50 +2590,98 @@ export function syncFlushHatchOverlay(
     },
   };
 
-  const result = computeFlushHatch(bodies, selectedIds, { planeCache });
-  const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - start;
-  state.flushHatchLastSyncMs = start;
-  state.flushHatchLastDurationMs = elapsed;
+  const chosen = [...selectedIds];
+  const run = flushHatchSteps(bodies, chosen, { planeCache });
+  let elapsed = performance.now() - start;
+  /** Goes on with it for this long, the first few pairs for that long. The result once it is through. */
+  const workOut = (milliseconds: number, fewPairsMilliseconds = milliseconds): FlushHatchResult | null => {
+    const from = performance.now();
+    let step = run.next();
+    for (let pairs = 1; !step.done && performance.now() - from < (pairs < FLUSH_HATCH_FEW_PAIRS ? fewPairsMilliseconds : milliseconds); pairs += 1) step = run.next();
+    elapsed += performance.now() - from;
+    return step.done ? step.value : null;
+  };
+  const show = (result: FlushHatchResult) => {
+    state.flushHatchLastSyncMs = start;
+    state.flushHatchLastDurationMs = elapsed;
+    const activeOverlay = showFlushHatch(state, result);
+    flushHatchOverlayCaches.set(state, {
+      bodies: nextBodies,
+      bodyOrder: nextBodyOrder,
+      selectedIds: chosen,
+      sectionPlane: state.sectionPlane,
+      overlay: activeOverlay,
+      totalCachedPlaneTriangles,
+    });
+  };
 
-  const clippingPlanes = state.sectionPlane ? [state.sectionPlane] : null;
-  let activeOverlay: THREE.Group | null = null;
-  if (result.triangleCount === 0) {
-    if (state.flushHatchLayer.children.length > 0) {
-      disposeChildren(state.flushHatchLayer);
-      state.needsRender = true;
-    }
-  } else {
-    const existing =
-      state.flushHatchLayer.children.length === 1 &&
-      state.flushHatchLayer.children[0] instanceof THREE.Group &&
-      state.flushHatchLayer.children[0].name === "FlushHatchOverlay"
-        ? (state.flushHatchLayer.children[0] as THREE.Group)
-        : null;
-    if (existing) {
-      if (updateFlushHatchMesh(existing, result, clippingPlanes)) {
-        state.needsRender = true;
-      }
-      activeOverlay = existing;
-    } else {
-      disposeChildren(state.flushHatchLayer);
-      const overlay = buildFlushHatchMesh(result, clippingPlanes);
-      if (overlay) {
-        setObjectRenderLayer(overlay, RENDER_LAYER_PREVIEWS);
-        state.flushHatchLayer.add(overlay);
-        activeOverlay = overlay;
-      }
-      state.needsRender = true;
-    }
+  const slowBefore = (state.flushHatchLastDurationMs ?? 0) > FLUSH_HATCH_AT_ONCE_MS;
+  const result = slowBefore ? null : workOut(FLUSH_HATCH_AT_ONCE_MS, FLUSH_HATCH_FEW_PAIRS_MS);
+  if (result) {
+    show(result);
+    return;
   }
 
+  if (state.flushHatchLayer.children.length > 0) {
+    disposeChildren(state.flushHatchLayer);
+    state.needsRender = true;
+  }
+  state.flushHatchLastSyncMs = start;
+  // A drag that begins before it is through must know that it takes long.
+  state.flushHatchLastDurationMs = Math.max(state.flushHatchLastDurationMs ?? 0, elapsed);
+  // Without an overlay and an order: the planes found so far stay, and nothing takes this for a hatching that is drawn.
   flushHatchOverlayCaches.set(state, {
-    bodies: nextBodies,
-    bodyOrder: nextBodyOrder,
-    selectedIds: [...selectedIds],
-    sectionPlane: state.sectionPlane,
-    overlay: activeOverlay,
-    totalCachedPlaneTriangles,
+    bodies: nextBodies, bodyOrder: [], selectedIds: chosen, sectionPlane: state.sectionPlane, overlay: null, totalCachedPlaneTriangles,
   });
+  // In the middle of a drag nothing comes back while the hand rests: the drop asks for it again.
+  if (throttled) return;
+  const goOn = () => {
+    // Moved or gone without a word: begin again with what is there now.
+    const stays = ({ id, meshes }: FlushHatchBodyInput, index: number) =>
+      state.shapeRecords.get(id)?.object === objects[index] && objects[index].visible && meshStampsMatch(nextBodies.get(id)!.stamps, meshes);
+    if (!bodies.every(stays)) {
+      dropFlushHatchPutOff(state);
+      syncFlushHatchOverlay(state, enabled, chosen);
+      return;
+    }
+    const through = workOut(FLUSH_HATCH_SLICE_MS);
+    if (through) {
+      flushHatchesPutOff.delete(state);
+      show(through);
+    } else {
+      putOff.timer = setTimeout(goOn, 0);
+    }
+  };
+  const putOff: FlushHatchPutOff = { timer: setTimeout(goOn, FLUSH_HATCH_QUIET_MS), bodyOrder: nextBodyOrder, selectedIds: chosen };
+  flushHatchesPutOff.set(state, putOff);
+}
+
+/** Draws a hatching in place of the one before; null where there is nothing to hatch. */
+function showFlushHatch(state: ThreeState, result: FlushHatchResult): THREE.Group | null {
+  const clippingPlanes = state.sectionPlane ? [state.sectionPlane] : null;
+  const layer = state.flushHatchLayer;
+  if (result.triangleCount === 0) {
+    if (layer.children.length > 0) {
+      disposeChildren(layer);
+      state.needsRender = true;
+    }
+    return null;
+  }
+  const existing = layer.children.length === 1 && layer.children[0] instanceof THREE.Group && layer.children[0].name === "FlushHatchOverlay"
+    ? layer.children[0]
+    : null;
+  if (existing) {
+    if (updateFlushHatchMesh(existing, result, clippingPlanes)) state.needsRender = true;
+    return existing;
+  }
+  disposeChildren(layer);
+  const overlay = buildFlushHatchMesh(result, clippingPlanes);
+  if (overlay) {
+    setObjectRenderLayer(overlay, RENDER_LAYER_PREVIEWS);
+    layer.add(overlay);
+  }
+  state.needsRender = true;
+  return overlay;
 }
 
 /** The bodies the view shows now, also while the edge tools draw them on their own (#2234). */
@@ -2706,12 +2837,14 @@ export function rebuildShapes(
 
   const selected = new Set(selectedIds);
   const visibleShapes = shapes.filter((shape) => !shape.hidden);
-  const shapeRank = new Map<string, number>();
-  shapes.forEach((shape, index) => shapeRank.set(shape.id, index % UNSELECTED_DEPTH_BIAS_LEVELS));
+  const shapeRank = flushDepthRanks(shapes, selected, UNSELECTED_DEPTH_BIAS_LEVELS);
+  // Measurements hang on bodies that are not drawn, too.
+  state.undrawnShapes = new Map((useOfficialModifierRendering ? shapes : shapes.filter((shape) => shape.hidden)).map((shape) => [shape.id, shape]));
 
   if (useOfficialModifierRendering) {
     activeColorPreview.delete(state);
     previewedColorIds.delete(state);
+    dropFlushHatchPutOff(state);
     flushHatchOverlayCaches.delete(state);
     disposeChildren(state.shapeLayer);
     if (state.flushHatchLayer?.children.length) {
@@ -2951,6 +3084,9 @@ export function rebuildModifierEdges(
     state.modifierLayer.add(line);
   });
   setModifierEdgeHover(state, edges, hoverId, selectedIds, previewActive, failedIds);
+  // That one asks for a frame only where the pointer is or was on an edge. The edges come from the worker, long after the
+  // tool's own redraw: without a frame of their own they were not seen before the view moved.
+  state.needsRender = true;
 }
 
 /**
@@ -3459,9 +3595,20 @@ function mergedGroupLook(shape: WorkplaneShape): WorkplaneShape {
 export const UNSELECTED_DEPTH_BIAS_LEVELS = 4;
 
 /**
+ * The depth step of a part of a group or bundle. Of a selected body's flush parts only the front one keeps the
+ * selected step, or they would flicker into each other.
+ */
+function childDepthRank(depthRank: number, parent: WorkplaneShape, childId: string) {
+  const partRank = partDepthRanks(parent, UNSELECTED_DEPTH_BIAS_LEVELS).get(childId) ?? 0;
+  const step = (depthRank + partRank) % UNSELECTED_DEPTH_BIAS_LEVELS;
+  return depthRank >= UNSELECTED_DEPTH_BIAS_LEVELS || partRank > 0 ? step + UNSELECTED_DEPTH_BIAS_LEVELS : step;
+}
+
+/**
  * Hardware polygonOffset depth bias for coplanar faces: holes gently lead selected solids, selected solids gently lead
- * unselected solids, and unselected solids take distinct small positive steps (0..3) from their list order so two flush
- * unselected bodies stop Z-fighting without extra render passes or losing Early-Z.
+ * unselected solids, and unselected solids take distinct small positive steps (0..3, flushDepthRanks: the smaller of two
+ * touching bodies in front) so two flush bodies stop Z-fighting without extra render passes or losing Early-Z. A rank of
+ * 4 or more marks a selected body that stands behind another selected one: it takes its own step, not the selected one.
  * The units are whole steps: Chrome and Edge on Windows (ANGLE on Direct3D 11) cut them to whole numbers, so -0.5 was 0
  * and faces looked at square on still tied (Antigravity). Everything drawn on a face comes after them: the tints at -3
  * (the history pick, the plate's grid bands and label, the layer view), lines, section caps and marks at -4, the
@@ -3471,7 +3618,7 @@ export const UNSELECTED_DEPTH_BIAS_LEVELS = 4;
 export function shapeSurfacePolygonOffset(hole: boolean, selected: boolean, depthRank = 0, mode: FlushFacesMode = flushFaces) {
   if (mode === "flicker") return { bias: "none" as const, polygonOffset: false, polygonOffsetFactor: 0, polygonOffsetUnits: 0 };
   if (hole) return { bias: "hole" as const, polygonOffset: true, polygonOffsetFactor: -0.75, polygonOffsetUnits: -2 };
-  if (selected) return { bias: "selected" as const, polygonOffset: true, polygonOffsetFactor: -0.4, polygonOffsetUnits: -1 };
+  if (selected && depthRank < UNSELECTED_DEPTH_BIAS_LEVELS) return { bias: "selected" as const, polygonOffset: true, polygonOffsetFactor: -0.4, polygonOffsetUnits: -1 };
   const normalizedRank = ((Math.trunc(depthRank) % UNSELECTED_DEPTH_BIAS_LEVELS) + UNSELECTED_DEPTH_BIAS_LEVELS) % UNSELECTED_DEPTH_BIAS_LEVELS;
   if (normalizedRank === 0) {
     return { bias: "none" as const, polygonOffset: false, polygonOffsetFactor: 0, polygonOffsetUnits: 0 };
@@ -3688,9 +3835,9 @@ export function createShapeObject(
     content.userData.groupedShapeContent = true;
     shape.groupedShapes
       .filter((child) => !child.hidden)
-      .forEach((child, childIndex) => {
+      .forEach((child) => {
         const childShape = groupChildAppearance(shape, child);
-        const childRank = (depthRank + childIndex) % UNSELECTED_DEPTH_BIAS_LEVELS;
+        const childRank = childDepthRank(depthRank, shape, child.id);
         const childObject = createShapeObject(childShape, showEdges, onTextureReady, acceleratedPicking, selectionOutlineColor, childRank);
         childObject.userData.groupChildId = child.id;
         content.add(childObject);
@@ -4057,6 +4204,9 @@ export function createShapeObject(
       break;
     case "rib":
       addMesh(group, sharedShapeGeometry(geometryCacheKey, () => createRibGeometry({ ...shape, width, depth, height })), material, shape);
+      break;
+    case "egg":
+      addMesh(group, sharedShapeGeometry(geometryCacheKey, () => createEggGeometry(shape)), material, shape);
       break;
     case "head":
       addMesh(group, sharedShapeGeometry(geometryCacheKey, () => createHeadGeometry(width, height, depth, shape.headCrown, shape.headJaw, shape.headNeck, shape.headTop, roundSideCount(shape.sides, width, depth), shape.headNeckStraight)), material, shape);
@@ -4839,6 +4989,7 @@ export function addMesh(
   const prepared = taperGeometryForShape(based, shape, scale);
   const mesh = new THREE.Mesh(prepared, material);
   mesh.userData.shapeSurface = true;
+  mesh.userData.shapeKind = shape.kind;
   retainSharedShapeGeometry(mesh, prepared);
   retainSharedShapeMaterials(mesh, material);
   if (group.userData.acceleratedPicking !== false) {
@@ -4868,7 +5019,7 @@ export function addShapeEdgeDecorations(group: THREE.Group, mesh: THREE.Mesh, pr
   const complexEdges =
     shape.kind === "mesh" ||
     Boolean(shape.importedMesh) ||
-    ["cone", "pyramid", "trapezohedron", "roof", "roundRoof", "halfSphere", "paraboloid", "curvedCone", "head", "torus", "tube", "ring", "star", "gear", "hirth", "pulley", "bearing", "wedge", "cove", "archPart", "pictureFrame", "windowFrame", "cagedLadder", "entryStairs", "gratingPlatform", "brick", "braille", "pipeClamp", "polygon", "heart", "crescent", "sector", "slot", "dovetail", "vesaPlate", "skadis", "screwBoss", "snapFit", "latch", "rib", "hinge", "gridfinity", "knurl", "teardrop", "keyhole", "arrow", "port", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "honeycomb", "patties", "loft"].includes(shape.kind);
+    ["cone", "pyramid", "trapezohedron", "roof", "roundRoof", "halfSphere", "paraboloid", "curvedCone", "head", "egg", "torus", "tube", "ring", "star", "gear", "hirth", "pulley", "bearing", "wedge", "cove", "archPart", "pictureFrame", "windowFrame", "cagedLadder", "entryStairs", "gratingPlatform", "brick", "braille", "pipeClamp", "polygon", "heart", "crescent", "sector", "slot", "dovetail", "vesaPlate", "skadis", "screwBoss", "snapFit", "latch", "rib", "hinge", "gridfinity", "knurl", "teardrop", "keyhole", "arrow", "port", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "honeycomb", "patties", "loft"].includes(shape.kind);
   const importedTriangleCount = shape.importedMesh?.triangleCount ?? 0;
   // A vase's relief has an edge at every rib: drawn like a heavy imported mesh, without the lines.
   const frameTriangleCount = shape.kind === "pictureFrame" ? (prepared.index ? prepared.index.count : (prepared.getAttribute("position")?.count ?? 0)) / 3 : 0;
@@ -4899,7 +5050,7 @@ export function addShapeEdgeDecorations(group: THREE.Group, mesh: THREE.Mesh, pr
       // A slope along folds its curved top in short pieces the same way.
       // A part of a twisted group or bundle is cut into the group's bands (applyGroupedContentTaper) and folds the same way.
       const twisted = Math.abs(shape.extrudeTwist ?? 0) > 1e-6 || shapeHasAlongDeform(shape) || Boolean(prepared.userData.twistBanded);
-      const selectedThreshold = shape.importedMesh ? NORMAL_IMPORTED_SELECTION_EDGE_ANGLE : shape.kind === "thread" || shape.kind === "sector" || (shape.kind === "arrow" && shape.arrowStyle === "curved") || (shape.kind === "polygon" && (shape.cornerFillet ?? 0) > 0) || twisted || Boolean(shapeFlare(shape)) || (shape.transparent && !shape.hole) ? 25 : 1;
+      const selectedThreshold = shape.importedMesh ? NORMAL_IMPORTED_SELECTION_EDGE_ANGLE : shape.kind === "thread" || shape.kind === "egg" || shape.kind === "sector" || (shape.kind === "arrow" && shape.arrowStyle === "curved") || (shape.kind === "polygon" && (shape.cornerFillet ?? 0) > 0) || twisted || Boolean(shapeFlare(shape)) || (shape.transparent && !shape.hole) ? 25 : 1;
       // A part-coloured group's surface can carry extra corners for its colour boundaries; its lines follow the plain mesh.
       const edgeSource = (prepared.userData.edgesSource as THREE.BufferGeometry | undefined) ?? prepared;
       // Every kite of a trapezohedron is planar, so a 1° threshold shows all kite-to-kite creases even at 24 sides without showing diagonal splits.
@@ -5047,6 +5198,23 @@ function holdsColoredCutGroup(group: WorkplaneShape): boolean {
   return (group.groupedShapes ?? []).some((child) => Boolean(child.groupedShapes?.length) && ((Boolean(child.importedMesh) && groupShowsPartColors(child)) || holdsColoredCutGroup(child)));
 }
 
+/** The volume a mesh's triangles enclose, negative when they are wound inside out; measured about its middle. */
+function signedVolume(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute("position");
+  const index = geometry.index;
+  const middle = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute).getCenter(new THREE.Vector3());
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let volume = 0;
+  const count = index ? index.count : position.count;
+  for (let offset = 0; offset + 2 < count; offset += 3) {
+    a.fromBufferAttribute(position, index ? index.getX(offset) : offset).sub(middle);
+    b.fromBufferAttribute(position, index ? index.getX(offset + 1) : offset + 1).sub(middle);
+    c.fromBufferAttribute(position, index ? index.getX(offset + 2) : offset + 2).sub(middle);
+    volume += a.dot(b.cross(c)) / 6;
+  }
+  return volume;
+}
+
 export function buildPartColoredMeshGeometry(
   mesh: NonNullable<WorkplaneShape["importedMesh"]>,
   parts: WorkplaneShape[],
@@ -5111,8 +5279,12 @@ export function buildPartColoredMeshGeometry(
           if (flatColored !== source) flatColored.dispose();
           return;
         }
-        const ranges = (part.kind === "gridfinity" || painted) && Array.isArray(node.material) && source.groups.length > 0 ? source.groups : [null];
+        // A painted body inside a bundle: its paint is on its own mesh, the bundle itself has none.
+        const nodePainted = painted || Boolean(source.userData.paintColors);
+        const ranges = (part.kind === "gridfinity" || node.userData.shapeKind === "gridfinity" || nodePainted) && Array.isArray(node.material) && source.groups.length > 0 ? source.groups : [null];
         const flat = ranges[0] && source.index ? source.toNonIndexed() : source;
+        // An import may come wound inside out: its faces then look inwards, as a mirrored part's do.
+        const insideOut = Boolean(part.importedMesh && !part.groupedShapes?.length) && signedVolume(source) < 0;
         ranges.forEach((range) => {
           const material = Array.isArray(node.material) ? node.material[range?.materialIndex ?? 0] : node.material;
           const geometry = range
@@ -5125,8 +5297,8 @@ export function buildPartColoredMeshGeometry(
           probe.raycast = acceleratedRaycast;
           const color = material instanceof THREE.MeshStandardMaterial ? material.color.clone() : new THREE.Color(part.color);
           // A paint colour's faces meet the part's own colour along an edge that changes the colour: a key of their own.
-          const partKey = painted && range ? `${part.id}#${range.materialIndex}` : part.groupedShapes?.length ? `${part.id}:${node.id}` : part.id;
-          solids.push({ probe, box: geometry.boundingBox ?? new THREE.Box3(), color, partKey, order: partIndex, mirrored: node.matrixWorld.determinant() < 0 });
+          const partKey = nodePainted && range ? `${part.id}:${part.groupedShapes?.length ? node.id : ""}#${range.materialIndex}` : part.groupedShapes?.length ? `${part.id}:${node.id}` : part.id;
+          solids.push({ probe, box: geometry.boundingBox ?? new THREE.Box3(), color, partKey, order: partIndex, mirrored: (node.matrixWorld.determinant() < 0) !== insideOut });
         });
         if (flat !== source) flat.dispose();
       });
@@ -5183,7 +5355,13 @@ export function buildPartColoredMeshGeometry(
     let bestError = Number.POSITIVE_INFINITY;
     for (const solid of solids) {
       if (!solid.box.containsPoint(point) && solid.box.distanceToPoint(point) > probeOffset * 2) continue;
+      // Only faces turned the same way give a surface here: a part standing on a floor has its underside in the floor's
+      // plane, and it coloured the whole long floor triangle running past it (Tournesol01 on PR #2758). Culled in the
+      // search itself, so a part's back face just in front does not hide its own right face behind it.
+      const material = solid.probe.material as THREE.MeshBasicMaterial;
+      material.side = solid.mirrored ? THREE.BackSide : THREE.FrontSide;
       const hit = surfaceRay.intersectObject(solid.probe, false)[0];
+      material.side = THREE.DoubleSide;
       if (!hit) continue;
       const error = Math.abs(hit.distance - probeOffset);
       if (error < bestError - 1e-7 || (Math.abs(error - bestError) <= 1e-7 && best && stablePartOrder(solid, best) < 0)) {

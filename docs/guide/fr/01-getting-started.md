@@ -11,7 +11,7 @@ layerling est un logiciel de modélisation pour l'impression 3D qui fonctionne d
 
 Ouvrez [layerling.com](https://layerling.com/). Sur la page d'accueil, cliquez sur {{ui:dashboard.createDesign}}. L'éditeur s'ouvre avec un plan de travail vierge, la grille sur laquelle chaque forme prend vie.
 
-Si vous avez déjà un fichier à poursuivre, utilisez {{ui:dashboard.importGeometry}}. Cela fonctionne aussi bien pour les fichiers de conception layerling (`.lyl`) que pour les fichiers STL, OBJ, 3MF, STEP ou SVG.
+Si vous avez déjà un fichier à poursuivre, utilisez {{ui:dashboard.importGeometry}}. Cela fonctionne aussi bien pour les fichiers de conception layerling (`.lyl`) que pour les fichiers STL, OBJ, 3MF, STEP ou SVG. Vous pouvez aussi faire glisser le fichier depuis votre gestionnaire de fichiers sur la page d'accueil.
 
 Tous vos designs apparaissent ensuite sur la page d'accueil avec une image d'aperçu. Ils sont conservés dans le stockage de votre navigateur et enregistrés automatiquement après chaque modification, il n'y a donc pas de bouton d'enregistrement. **layerling n'assume aucune responsabilité pour les conceptions conservées dans le navigateur.** Un navigateur peut avoir des défaillances, et une mise à jour peut causer des problèmes. Sauvegardez donc vos conceptions de temps en temps avec {{ui:dashboard.backupAll}} sur la page d'accueil, ou enregistrez-les sous forme de fichiers. Une sauvegarde revient avec {{ui:dashboard.restoreBackup}}. La façon d'emballer les designs dans un fichier et de les transmettre est expliquée dans [Fichiers et enregistrement](chapter:files-and-saving). Si vous souhaitez un rappel, activez {{ui:workspace.confirmTabClose}} dans les réglages (la roue dentée de la barre de titre) : le navigateur demande alors confirmation avant de fermer ou de recharger un onglet contenant une conception ouverte. Ce réglage vaut pour chaque projet de ce navigateur.
 
@@ -34,7 +34,7 @@ Passez la souris sur un bouton pour voir son nom. Si vous ne savez pas ce que fa
 
 ### Coller
 
-{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) ajoute à la conception ce que vous avez copié avec {{ui:editor.tool.copy}}. {{ui:common.duplicate}} copie et colle en une étape. Un collage place chaque pièce un peu à côté de l'endroit où elle était. Les pièces venant d'un autre programme peuvent atterrir loin du plateau ; pour elles, il y a {{ui:workspace.pasteCentered}} dans les réglages, sous {{ui:workspace.controls}} : un collage pose alors les pièces ensemble au milieu du plan de travail et les y dépose. Pour coller à un endroit précis, fais un clic droit à cet endroit et choisis {{ui:contextMenu.pasteHere}}, ou pointe l'endroit et appuie sur [[Ctrl]]+[[Shift]]+[[V]]. Les pièces arrivent ensemble, leur milieu sur cet endroit, posées sur le plan de travail.
+{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) ajoute à la conception ce que vous avez copié avec {{ui:editor.tool.copy}}. {{ui:common.duplicate}} copie et colle en une étape. Un collage place chaque pièce un peu à côté de l'endroit où elle était. Les pièces venant d'un autre programme peuvent atterrir loin du plateau ; pour elles, il y a {{ui:workspace.pasteCentered}} dans les réglages, sous {{ui:workspace.controls}} : un collage pose alors les pièces ensemble au milieu du plan de travail et les y dépose. Pour coller à un endroit précis, faites un clic droit à cet endroit et choisissez {{ui:contextMenu.pasteHere}}, ou pointez l'endroit et appuyez sur [[Ctrl]]+[[Shift]]+[[V]]. Les pièces arrivent ensemble, leur milieu sur cet endroit, posées sur le plan de travail.
 
 ### Supprimer
 
@@ -54,7 +54,7 @@ Passez la souris sur un bouton pour voir son nom. Si vous ne savez pas ce que fa
 
 ### Renommer la conception
 
-{{ui:editor.renameProject}} : le crayon à côté du nom tout en haut. Tapez le nouveau nom et appuyez sur [[Enter]].
+{{ui:editor.renameProject}} : le crayon à côté du nom tout en haut. Tapez le nouveau nom et appuyez sur [[Enter]]. Le bouton à côté, {{ui:dashboard.nameAndDescription}}, ouvre une seule fenêtre pour les deux, le nom et la description.
 
 ### Nom du modèle
 
@@ -82,7 +82,7 @@ Le nom de la conception ({{ui:confirm.projectName}}) se trouve tout en haut. Cli
 
 ### Unité et échelle
 
-Le commutateur **mm | in** à côté de {{ui:inspector.snapGrid}} change l'unité, la grille du plateau et le pas d'accrochage, pour cette conception. Lorsque la conception contient des briques de construction ou utilise l'unité **stud**, un troisième bouton **stud** apparaît à côté. Le bouton de l'unité active indique l'échelle choisie dans les paramètres (cm, m ou ft au lieu de mm ou in), et son infobulle affiche l'échelle complète, par exemple 1:10 (centimètres).
+Le commutateur **mm | in** à côté de {{ui:inspector.snapGrid}} change l'unité, la grille du plateau et le pas d'accrochage, pour cette conception. Lorsque la conception contient des briques de construction ou utilise l'unité **stud**, un troisième bouton {{icon:BrickUnitIcon}} apparaît à côté. Le bouton de l'unité active indique l'échelle choisie dans les paramètres (cm, m ou ft au lieu de mm ou in), et son infobulle affiche l'échelle complète, par exemple 1:10 (centimètres).
 
 ### Le pied de page
 
@@ -95,7 +95,7 @@ La barre affiche aussi le nom du motif ; un clic dessus permet de le renommer sa
 
 ### Aperçu et présentation
 
-Pour regarder le modèle sans l'éditeur autour, [[Ctrl]]+[[Alt]]+[[P]] active l'{{ui:viewMode.preview}} : le ruban, la ligne de titre, le pied de page, la liste des objets, les propriétés et la barre de caméra disparaissent, le plan de travail avec sa grille et le cube de vue restent. [[Ctrl]]+[[Alt]]+[[F]] active la {{ui:viewMode.presentation}} : il ne reste que le modèle, sans plan de travail ni sélection, et le navigateur remplit l'écran, pour montrer un modèle ou pour une capture d'écran propre. La même touche, [[Esc]] ou le bouton en haut à droite remet tout comme avant ; les deux se trouvent aussi dans la recherche de commandes. Ils fonctionnent aussi dans une esquisse ouverte : dans l'aperçu, on continue à dessiner, et [[Esc]] termine d'abord la ligne, l'outil et la sélection, puis la vue ; la présentation montre le dessin seul, à déplacer et à zoomer, sans le plateau tournant. Dans la présentation, [[T]] ou le bouton {{ui:viewMode.turntable}} fait tourner la vue lentement autour du modèle, pour le montrer ou pour une courte vidéo d'écran ; glisser avec la souris l'arrête.
+Pour regarder le modèle sans l'éditeur autour, [[Ctrl]]+[[Alt]]+[[P]] active l'{{ui:viewMode.preview}} : le ruban, la ligne de titre, le pied de page, la liste des objets, les propriétés et la barre de caméra disparaissent, le plan de travail avec sa grille et le cube de vue restent. [[Ctrl]]+[[Alt]]+[[F]] active la {{ui:viewMode.presentation}} : il ne reste que le modèle, sans plan de travail ni sélection, et le navigateur remplit l'écran, pour montrer un modèle ou pour une capture d'écran propre. La même touche, [[Esc]] ou le bouton en haut à droite remet tout comme avant ; les deux se trouvent aussi dans la recherche de commandes. Ils fonctionnent aussi dans une esquisse ouverte : dans l'aperçu, on continue à dessiner, et [[Esc]] termine d'abord la ligne, l'outil et la sélection, puis la vue ; la présentation montre le dessin seul, à déplacer et à zoomer, sans le plateau tournant. Dans la présentation, [[T]] ou le bouton {{ui:viewMode.turntable}} fait tourner la vue lentement autour du modèle, pour le montrer ou pour une courte vidéo d'écran ; glisser avec la souris l'arrête. Avec plusieurs plateaux, le plateau tournant tourne autour des pièces du plateau actuel, et en quittant la présentation, on retrouve la vue et le zoom d'avant.
 
 ![Le mode aperçu : il ne reste que le plan de travail avec sa grille, le cube de vue et le modèle, et en haut à droite le bouton Quitter l'aperçu.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ C'est ainsi que sont créés les perçages, fentes et poches. Le chapitre [Solid
 
 Lorsque vous ouvrez à nouveau layerling après une mise à jour, une carte sur la page d'accueil liste ce qui a été ajouté depuis votre dernière visite : chaque version depuis lors, la plus récente en premier. Après une longue absence, vous pouvez faire défiler l'intérieur de la carte. En dessous, {{ui:whatsNew.earlier}} affiche également les versions antérieures à votre dernière visite. Fermez-la avec {{ui:whatsNew.dismiss}} et elle restera masquée jusqu'à la prochaine mise à jour. {{ui:whatsNew.footerLink}} dans le pied de page de la page d'accueil affiche à tout moment les derniers ajouts. Dans l'éditeur, le bouton {{ui:whatsNew.footerLink}} à côté de {{ui:editor.guide}} en haut à droite, ou la recherche de commandes, ouvre la même liste ; elle reste ouverte à côté de votre modèle pendant que vous essayez les nouveautés. Le navigateur se souvient de la dernière version consultée, et aucune donnée personnelle ne quitte votre machine.
 
-De temps en temps, une deuxième carte s'affiche au-dessus : un message de l'auteur de layerling, par exemple au sujet d'une pause pendant laquelle les réponses prennent plus de temps. Elle n'apparaît que pendant les jours prévus, et {{ui:whatsNew.dismiss}} la fait disparaître.
+De temps en temps, une deuxième carte s'affiche au-dessus : un message de l'auteur de layerling, par exemple au sujet d'une pause pendant laquelle les réponses prennent plus de temps. Elle n'apparaît que pendant les jours prévus, et {{ui:announcement.hide}} la fait disparaître. Certains messages, comme des vœux de fin d'année, restent affichés les premiers jours et ne peuvent être masqués qu'ensuite.
 
 Sur une copie locale de layerling sur votre ordinateur ou serveur, la notification "Mise à jour disponible" comporte un bouton, {{ui:update.previewShow}}, qui liste ce que la mise à jour apporte avant de l'installer. La liste n'est récupérée sur GitHub que lorsque vous cliquez sur le bouton.
 

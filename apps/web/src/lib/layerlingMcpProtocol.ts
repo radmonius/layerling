@@ -1,3 +1,5 @@
+import { MAGNET_POCKET_SHAPES } from "@/lib/magnetPocket";
+import { normalizeHexColor } from "@/lib/coloredImport";
 import { colorWithoutName } from "@/lib/cssColorNames";
 import type { PlacementWorkplane } from "@/lib/placementWorkplane";
 import type { GridSize, GroupResizeMode, ShapeKind, TagBack, WorkplaneShape, WorkplaneWorkspaceSettings } from "@/types/layerling";
@@ -122,8 +124,12 @@ export type LayerlingMcpShapeSummary = {
   cornerFillets?: number[];
   /** A name tag's logo: where it stands, its size, and whether it is drawn with the letters or alone. */
   textLogo?: { place: string; size: number; draw: string };
-  children?: LayerlingMcpShapeSummary[];
+  /** A group's parts. Of a group with many, the last `childrenInBrief` only say what names them. */
+  children?: (LayerlingMcpShapeSummary | LayerlingMcpPartInBrief)[];
+  childrenInBrief?: number;
 };
+
+export type LayerlingMcpPartInBrief = Pick<LayerlingMcpShapeSummary, "id" | "name" | "kind" | "hole"> & { groupedCount?: number };
 
 export type LayerlingMcpSceneSummary = {
   projectId: string | null;
@@ -366,15 +372,31 @@ export function mcpResolveObjectIds<T extends { id: string }>(value: unknown, po
 /** The fields of create_shape and update_object for which null is an answer of its own: it takes the pivot, the frame, the edge or the curve off. */
 const MCP_NULL_FIELDS = new Set(["rotationPivot", "stroke", "letterEdge", "textPath"]);
 
+/** The actions that take a null as a field left out. Not every one does: layer_text takes the cable channel off by null. */
+const MCP_NULL_LEFT_OUT = new Set(["create_shape", "update_object", "array_objects", "wrap_around_cylinder"]);
+
 /**
- * The parameters of create_shape and update_object without those sent as null: some assistants send null for every field
- * they do not use, and a width of null counted as given, so the body kept its old size beside its new teeth.
+ * A colour as a body keeps it: "#rrggbb". A word that is none was stored as it came: the answer said done, the view drew
+ * the body white and a file written had the default blue (audit gp34-77). An empty text stays what it is to each command.
+ */
+function mcpColor(value: string) {
+  const color = colorWithoutName(value);
+  if (!color.trim() || /^#[0-9a-f]{6}$/i.test(color)) return color;
+  const hex = normalizeHexColor(color);
+  if (!hex) throw new Error(`color must be a colour as #rrggbb or its English name, not "${color.slice(0, 40)}"`);
+  return hex;
+}
+
+/**
+ * The parameters of these actions without those sent as null: some assistants send null for every field they do not
+ * use, and a width of null counted as given, so the body kept its old size beside its new teeth, and a spacingX of null
+ * put every copy of a row on the same spot.
  * A colour given by its name ("red") becomes its "#rrggbb" in every action.
  */
 export function mcpShapeParams(action: string, given: Record<string, unknown>): Record<string, unknown> {
-  const color = typeof given.color === "string" ? colorWithoutName(given.color) : given.color;
+  const color = typeof given.color === "string" ? mcpColor(given.color) : given.color;
   const params = color === given.color ? given : { ...given, color };
-  if (action !== "create_shape" && action !== "update_object") return params;
+  if (!MCP_NULL_LEFT_OUT.has(action)) return params;
   const entries = Object.entries(params);
   const kept = entries.filter(([key, value]) => value !== null || MCP_NULL_FIELDS.has(key));
   return kept.length === entries.length ? params : Object.fromEntries(kept);
@@ -447,6 +469,7 @@ const MCP_LID_SPLITS = ["none", "each", "custom", "doors"] as const;
 export function mcpValidateMakeLidParams(params: Record<string, unknown>, lidTypes: readonly string[]) {
   mcpCheckEnum(params.type, lidTypes, "type", { caseInsensitive: true });
   mcpCheckEnum(params.split, MCP_LID_SPLITS, "split", { caseInsensitive: true });
+  mcpCheckEnum(params.magnetShape, MAGNET_POCKET_SHAPES, "magnetShape", { caseInsensitive: true });
   mcpCheckPositiveNumbers(params, ["thickness", "depth", "wall", "gasketWidth", "gasketDepth", "gasketRise"], { allowNumericString: true });
   mcpCheckPositiveNumbers(params, ["gap"], { allowZero: true, allowNumericString: true });
   mcpCheckFiniteNumbers(

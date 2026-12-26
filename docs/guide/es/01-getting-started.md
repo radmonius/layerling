@@ -11,7 +11,7 @@ layerling es un programa de diseño para impresión 3D que funciona directamente
 
 Abre [layerling.com](https://layerling.com/). En la página de inicio, haz clic en {{ui:dashboard.createDesign}}. Se abre el editor con un plano de trabajo vacío: la cuadrícula sobre la que va tomando forma todo.
 
-Si ya tienes un archivo con el que quieres seguir trabajando, usa {{ui:dashboard.importGeometry}}. Sirve tanto para diseños de layerling (`.lyl`) como para archivos STL, OBJ, 3MF, STEP o SVG.
+Si ya tienes un archivo con el que quieres seguir trabajando, usa {{ui:dashboard.importGeometry}}. Sirve tanto para diseños de layerling (`.lyl`) como para archivos STL, OBJ, 3MF, STEP o SVG. También puedes arrastrar el archivo desde el explorador de archivos hasta la página de inicio.
 
 Todos tus diseños aparecen después en la página de inicio, con una imagen de vista previa. Se guardan en el almacenamiento de tu navegador, automáticamente después de cada cambio, así que no hay botón de guardar. **layerling no se hace responsable de los diseños guardados en el navegador.** Un navegador puede fallar, o una actualización suya puede dar problemas, así que de vez en cuando haz una copia de seguridad de tus diseños con {{ui:dashboard.backupAll}}, en la página de inicio, o guárdalos como archivos. Una copia de seguridad se recupera con {{ui:dashboard.restoreBackup}}. Cómo meter diseños en un archivo y pasárselos a otras personas lo explica [Archivos y guardado](chapter:files-and-saving). Si quieres un aviso, activa {{ui:workspace.confirmTabClose}} en los ajustes (la rueda dentada de la fila del título): el navegador preguntará antes de cerrar o recargar una pestaña con un diseño abierto. Este ajuste vale para todos los diseños de este navegador.
 
@@ -54,7 +54,7 @@ Pasa el ratón por encima de un botón para ver su nombre. Si no tienes claro qu
 
 ### Cambiar nombre del diseño
 
-{{ui:editor.renameProject}}: el lápiz que hay junto al nombre, arriba del todo. Escribe el nombre nuevo y pulsa [[Intro]].
+{{ui:editor.renameProject}}: el lápiz que hay junto al nombre, arriba del todo. Escribe el nombre nuevo y pulsa [[Intro]]. El botón de al lado, {{ui:dashboard.nameAndDescription}}, abre una sola ventana para ambas cosas, el nombre y la descripción.
 
 ### Nombre del diseño
 
@@ -82,7 +82,7 @@ El nombre del diseño ({{ui:confirm.projectName}}) está arriba del todo. Haz cl
 
 ### Unidad y escala
 
-El interruptor **mm | in**, junto a {{ui:inspector.snapGrid}}, cambia en este diseño la unidad, la cuadrícula de la placa y el paso de ajuste. Cuando el diseño incluye bloques de construcción o usa unidades **stud**, aparece un tercer botón **stud** junto a ellos. El botón de la unidad activa muestra la escala elegida en los ajustes (cm, m o ft en lugar de mm o in) y su descripción emergente indica la escala completa, por ejemplo 1:10 (centímetros).
+El interruptor **mm | in**, junto a {{ui:inspector.snapGrid}}, cambia en este diseño la unidad, la cuadrícula de la placa y el paso de ajuste. Cuando el diseño incluye bloques de construcción o usa unidades **stud**, aparece un tercer botón {{icon:BrickUnitIcon}} junto a ellos. El botón de la unidad activa muestra la escala elegida en los ajustes (cm, m o ft en lugar de mm o in) y su descripción emergente indica la escala completa, por ejemplo 1:10 (centímetros).
 
 ### El pie de página
 
@@ -95,7 +95,7 @@ La barra también muestra el nombre del diseño; haz clic en él para cambiarlo 
 
 ### Vista previa y presentación
 
-Para mirar el modelo sin el editor alrededor, [[Ctrl]]+[[Alt]]+[[P]] activa la {{ui:viewMode.preview}}: desaparecen la cinta, la fila del título, el pie, la lista de objetos, las propiedades y la barra de la cámara, y se quedan el plano de trabajo con su rejilla y el cubo de vista. [[Ctrl]]+[[Alt]]+[[F]] activa la {{ui:viewMode.presentation}}: solo queda el modelo, sin plano de trabajo ni selección, y el navegador llena la pantalla, para enseñar un diseño o para una captura de pantalla limpia. La misma tecla, [[Esc]] o el botón de arriba a la derecha lo devuelve todo como estaba; ambas están también en la búsqueda de comandos. También funcionan en un boceto abierto: en la vista previa se sigue dibujando, y [[Esc]] termina primero la línea, la herramienta y la selección, y después la vista; la presentación muestra solo el dibujo, para moverlo y ampliarlo, sin la plataforma giratoria. En la presentación, [[T]] o el botón {{ui:viewMode.turntable}} gira la vista despacio alrededor del modelo, para mostrarlo o para un vídeo corto de pantalla; arrastrar con el ratón la detiene.
+Para mirar el modelo sin el editor alrededor, [[Ctrl]]+[[Alt]]+[[P]] activa la {{ui:viewMode.preview}}: desaparecen la cinta, la fila del título, el pie, la lista de objetos, las propiedades y la barra de la cámara, y se quedan el plano de trabajo con su rejilla y el cubo de vista. [[Ctrl]]+[[Alt]]+[[F]] activa la {{ui:viewMode.presentation}}: solo queda el modelo, sin plano de trabajo ni selección, y el navegador llena la pantalla, para enseñar un diseño o para una captura de pantalla limpia. La misma tecla, [[Esc]] o el botón de arriba a la derecha lo devuelve todo como estaba; ambas están también en la búsqueda de comandos. También funcionan en un boceto abierto: en la vista previa se sigue dibujando, y [[Esc]] termina primero la línea, la herramienta y la selección, y después la vista; la presentación muestra solo el dibujo, para moverlo y ampliarlo, sin la plataforma giratoria. En la presentación, [[T]] o el botón {{ui:viewMode.turntable}} gira la vista despacio alrededor del modelo, para mostrarlo o para un vídeo corto de pantalla; arrastrar con el ratón la detiene. Con varias placas de impresión, el plato giratorio gira alrededor de las piezas de la placa actual, y al salir de la presentación vuelven la vista y el zoom que tenías.
 
 ![El modo de vista previa: solo quedan el plano de trabajo con su cuadrícula, el cubo de vista y el modelo, y arriba a la derecha el botón Salir de la vista previa.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Así se hacen orificios, ranuras y huecos. El capítulo [Sólidos y orificios](c
 
 Cuando vuelves a abrir layerling después de una actualización, una tarjeta en la página de inicio muestra lo que se ha añadido desde tu última visita: cada versión publicada desde entonces, empezando por la más reciente. Si llevabas mucho tiempo sin entrar, desplázate hacia abajo dentro de la tarjeta. Debajo, {{ui:whatsNew.earlier}} añade también las versiones anteriores a tu última visita. Ciérrala con {{ui:whatsNew.dismiss}} y no volverá a aparecer hasta la próxima actualización. {{ui:whatsNew.footerLink}}, en el pie de la página de inicio, vuelve a mostrar las últimas novedades cuando quieras. En el editor, el botón {{ui:whatsNew.footerLink}} junto a {{ui:editor.guide}}, arriba a la derecha, o la búsqueda de comandos abre la misma lista; se queda abierta junto a tu diseño mientras pruebas lo nuevo. El navegador recuerda la última versión que viste, y nada sobre ti sale de él.
 
-De vez en cuando aparece encima una segunda tarjeta: un aviso del autor de layerling, por ejemplo sobre una pausa en la que las respuestas tardan más. Solo se muestra en los días para los que está pensada, y {{ui:whatsNew.dismiss}} la oculta.
+De vez en cuando aparece encima una segunda tarjeta: un aviso del autor de layerling, por ejemplo sobre una pausa en la que las respuestas tardan más. Solo se muestra en los días para los que está pensada, y {{ui:announcement.hide}} la oculta. Algunos avisos, como una felicitación de fiestas, se quedan fijos los primeros días y solo después se pueden ocultar.
 
 En una copia de layerling instalada en tu propio ordenador o servidor, el aviso «Actualización disponible» tiene un botón, {{ui:update.previewShow}}, que muestra lo que trae la actualización antes de instalarla. La lista se descarga de GitHub solo cuando pulsas el botón.
 

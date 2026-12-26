@@ -1,4 +1,7 @@
+import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
+import { frameBounds, presentationCameraOf, restorePresentationCamera, stepCameraTurn, syncViewCube, type PresentationCameraSnapshot } from "@/components/workplane/cameraRig";
+import { clearanceFocusBox } from "@/components/workplane/ClearanceMarkOverlay";
 import { RENDER_LAYER_HELPERS, setObjectRenderLayer, type ThreeState } from "@/components/workplane/ViewportOverlays";
 import type { ClearanceBox } from "@/lib/clearanceCheck";
 import type { FindingLevel } from "@/lib/findings";
@@ -35,9 +38,8 @@ const HINT_COLOR = "#f2c230";
 const PROBLEM_COLOR = "#e5484d";
 const GHOST_COLOR = "#9aa4b2";
 
-type Saved = { position: THREE.Vector3; target: THREE.Vector3; zoom: number; up: THREE.Vector3; flat: boolean };
 const groups = new WeakMap<ThreeState, THREE.Group>();
-const savedCameras = new WeakMap<ThreeState, Saved>();
+const savedCameras = new WeakMap<ThreeState, PresentationCameraSnapshot>();
 const lowerPlanes = new WeakMap<ThreeState, THREE.Plane>();
 
 function signedArea(flat: number[]) {
@@ -192,27 +194,42 @@ export function syncLayerViewOverlay(state: ThreeState, view: LayerView | null) 
   state.needsRender = true;
 }
 
-/** Keeps the camera as it was when the layer view opened, once. */
+/** Keeps the camera as it was when the layer view opened, once: a turn of the view cube under way as it ends, not a point halfway. */
 export function saveLayerViewCamera(state: ThreeState) {
   if (savedCameras.has(state)) return;
-  const camera = state.camera;
-  savedCameras.set(state, { position: camera.position.clone(), target: state.controls.target.clone(), zoom: camera.zoom, up: camera.up.clone(), flat: Boolean((camera as THREE.OrthographicCamera).isOrthographicCamera) });
+  if (state.cameraTurn) stepCameraTurn(state, Number.POSITIVE_INFINITY);
+  savedCameras.set(state, presentationCameraOf(state));
 }
 
-/** Puts the camera back where it was when the layer view opened. */
+/** The camera from before the layer view while that is open: what a design left meanwhile opens with again. */
+export function cameraBeforeLayerView(state: ThreeState): PresentationCameraSnapshot | null {
+  return savedCameras.get(state) ?? null;
+}
+
+/**
+ * Puts the camera back where it was when the layer view opened, as leaving the presentation does: a view still gliding
+ * stops, and a projection switched or a saved view shown meanwhile is taken back too.
+ */
 export function restoreLayerViewCamera(state: ThreeState) {
   const saved = savedCameras.get(state);
   savedCameras.delete(state);
-  if (!saved) return;
-  state.cameraTurn = null;
-  state.camera.position.copy(saved.position);
-  state.camera.up.copy(saved.up);
-  // A flat camera's zoom is its size on screen; put on a perspective camera (the projection switched while the layer
-  // view was open) it blew the view up several times over (Antigravity, round 31). Only the same kind of camera takes it.
-  if (saved.flat === Boolean((state.camera as THREE.OrthographicCamera).isOrthographicCamera)) state.camera.zoom = saved.zoom;
-  state.controls.target.copy(saved.target);
-  state.camera.lookAt(saved.target);
-  state.camera.updateProjectionMatrix();
-  state.controls.update();
-  state.needsRender = true;
+  if (saved) restorePresentationCamera(state, saved);
+}
+
+/** A finding clicked brings the camera to its place, as in the print check; moving through the layers leaves it alone. */
+export function useLayerViewFocus(stateRef: RefObject<ThreeState | null>, viewCubeRef: RefObject<HTMLDivElement | null>, view: LayerView | null) {
+  const focusRef = useRef<LayerView["focus"]>(null);
+  // Opened again by its button, the view shows the last finding still, but nobody clicked: the camera stays.
+  const handledRef = useRef(0);
+  focusRef.current = view?.focus ?? null;
+  const request = view?.focus ? view.request : 0;
+  useEffect(() => {
+    const state = stateRef.current;
+    const focus = focusRef.current;
+    if (!state || !focus || !request || request === handledRef.current) return;
+    handledRef.current = request;
+    frameBounds(state, clearanceFocusBox({ box: focus }));
+    syncViewCube(state, viewCubeRef.current);
+    state.needsRender = true;
+  }, [request, stateRef, viewCubeRef]);
 }

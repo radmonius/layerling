@@ -11,7 +11,7 @@ A layerling egy 3D nyomtatáshoz készült tervezőprogram, amely közvetlenül 
 
 Nyisd meg a [layerling.com](https://layerling.com/) oldalt. A kezdőlapon kattints az {{ui:dashboard.createDesign}} gombra. Megnyílik a szerkesztő egy üres munkasíkkal: ez az a rács, amelyen minden elkészül.
 
-Ha már van egy fájlod, amellyel folytatnád, használd a {{ui:dashboard.importGeometry}} lehetőséget. Ez layerling tervekkel (`.lyl`) és STL, OBJ, 3MF, STEP vagy SVG fájlokkal is működik.
+Ha már van egy fájlod, amellyel folytatnád, használd a {{ui:dashboard.importGeometry}} lehetőséget. Ez layerling tervekkel (`.lyl`) és STL, OBJ, 3MF, STEP vagy SVG fájlokkal is működik. A fájlt a fájlkezelőből a kezdőlapra is húzhatod.
 
 A terveid később előnézeti képpel jelennek meg a kezdőlapon. A böngésződ tárolójában maradnak, és minden változtatás után automatikusan mentődnek, ezért nincs mentés gomb. **A layerling nem vállal felelősséget a böngészőben tárolt tervekért.** Egy böngésző meghibásodhat, vagy egy böngészőfrissítés gondot okozhat, ezért időnként készíts biztonsági mentést a terveidről a kezdőlapon a(z) {{ui:dashboard.backupAll}} gombbal, vagy mentsd őket fájlként. Egy biztonsági mentést a(z) {{ui:dashboard.restoreBackup}} hoz vissza. Hogy hogyan csomagolhatsz terveket fájlba és adhatod tovább őket, azt a [Fájlok és mentés](chapter:files-and-saving) fejezet írja le. Ha emlékeztetőt szeretnél, kapcsold be a beállításokban (a címsorban lévő fogaskerék) a {{ui:workspace.confirmTabClose}} opciót: a böngésző ilyenkor rákérdez, mielőtt egy nyitott tervet tartalmazó lapot bezárnál vagy újratöltenél. A beállítás ennek a böngészőnek minden tervére érvényes.
 
@@ -54,7 +54,7 @@ Vidd az egeret egy gomb fölé, és látod a nevét. Ha nem vagy biztos benne, m
 
 ### Terv átnevezése
 
-{{ui:editor.renameProject}}: a ceruza a név mellett egészen fent. Írd be az új nevet, és nyomd meg az [[Enter]] billentyűt.
+{{ui:editor.renameProject}}: a ceruza a név mellett egészen fent. Írd be az új nevet, és nyomd meg az [[Enter]] billentyűt. A mellette lévő gomb, a {{ui:dashboard.nameAndDescription}}, egyetlen ablakot nyit mindkettőhöz, a névhez és a leíráshoz.
 
 ### A terv neve
 
@@ -82,7 +82,7 @@ A terv neve ({{ui:confirm.projectName}}) egészen fent áll. Kattints rá, írj,
 
 ### Mértékegység és méretarány
 
-A {{ui:inspector.snapGrid}} melletti **mm | in** kapcsoló átváltja a mértékegységet, a lap rácsát és a rögzítési lépést ennél a tervnél. Ha a terv építőkockákat tartalmaz vagy **stud** egységet használ, megjelenik mellettük egy harmadik, **stud** gomb is. A használt egység gombja a beállításokban választott méretarányt mutatja (cm, m vagy ft a mm vagy in helyett), a buboréksúgója pedig a teljes méretarányt, például 1:10 (centiméter).
+A {{ui:inspector.snapGrid}} melletti **mm | in** kapcsoló átváltja a mértékegységet, a lap rácsát és a rögzítési lépést ennél a tervnél. Ha a terv építőkockákat tartalmaz vagy **stud** egységet használ, megjelenik mellettük egy harmadik {{icon:BrickUnitIcon}} gomb is. A használt egység gombja a beállításokban választott méretarányt mutatja (cm, m vagy ft a mm vagy in helyett), a buboréksúgója pedig a teljes méretarányt, például 1:10 (centiméter).
 
 ### Az oldal alja
 
@@ -95,7 +95,7 @@ A sáv a terv nevét is mutatja; rákattintva átnevezheted a tervet anélkül, 
 
 ### Előnézet és bemutató
 
-Ha a modellt a szerkesztő nélkül szeretnéd nézni, a [[Ctrl]]+[[Alt]]+[[P]] bekapcsolja az {{ui:viewMode.preview}} nézetet: eltűnik a szalag, a címsor, a lábléc, az objektumlista, a tulajdonságok és a kamerasáv, a munkasík a rácsával és a nézetkocka marad. A [[Ctrl]]+[[Alt]]+[[F]] bekapcsolja a {{ui:viewMode.presentation}} nézetet: csak a modell marad, munkasík és kijelölés nélkül, a böngésző pedig kitölti a képernyőt, egy terv bemutatásához vagy tiszta képernyőképhez. Ugyanaz a billentyű, az [[Esc]] vagy a jobb felső gomb mindent visszaállít; mindkettő megtalálható a parancskeresőben is. Nyitott vázlatban is működnek: az előnézetben tovább rajzolhatsz, és az [[Esc]] előbb a vonalat, az eszközt és a kijelölést zárja le, csak aztán a nézetet; a bemutató csak a rajzot mutatja, mozgatva és nagyítva, forgatás nélkül. A bemutatóban a [[T]] vagy a {{ui:viewMode.turntable}} gomb lassan körbeforgatja a nézetet a modell körül, bemutatáshoz vagy rövid képernyővideóhoz; egérrel húzva megáll.
+Ha a modellt a szerkesztő nélkül szeretnéd nézni, a [[Ctrl]]+[[Alt]]+[[P]] bekapcsolja az {{ui:viewMode.preview}} nézetet: eltűnik a szalag, a címsor, a lábléc, az objektumlista, a tulajdonságok és a kamerasáv, a munkasík a rácsával és a nézetkocka marad. A [[Ctrl]]+[[Alt]]+[[F]] bekapcsolja a {{ui:viewMode.presentation}} nézetet: csak a modell marad, munkasík és kijelölés nélkül, a böngésző pedig kitölti a képernyőt, egy terv bemutatásához vagy tiszta képernyőképhez. Ugyanaz a billentyű, az [[Esc]] vagy a jobb felső gomb mindent visszaállít; mindkettő megtalálható a parancskeresőben is. Nyitott vázlatban is működnek: az előnézetben tovább rajzolhatsz, és az [[Esc]] előbb a vonalat, az eszközt és a kijelölést zárja le, csak aztán a nézetet; a bemutató csak a rajzot mutatja, mozgatva és nagyítva, forgatás nélkül. A bemutatóban a [[T]] vagy a {{ui:viewMode.turntable}} gomb lassan körbeforgatja a nézetet a modell körül, bemutatáshoz vagy rövid képernyővideóhoz; egérrel húzva megáll. Több nyomtatólemez esetén a forgótányér az aktuális lemez alkatrészei körül forog, és a bemutatóból kilépve visszakapod a korábbi nézetet és nagyítást.
 
 ![Az előnézeti mód: csak a rácsos munkasík, a nézetkocka és a modell marad, jobbra fent az Előnézet elhagyása gomb.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Példaként egy lyukas kockát építünk.
 
 Ha egy frissítés után újra megnyitod a layerlinget, a kezdőlapon egy kártya felsorolja, mi került be azóta, hogy utoljára itt jártál: minden azóta megjelent verziót, a legújabbal kezdve. Hosszabb távollét után a kártyán belül görgethetsz lefelé. Alattuk a {{ui:whatsNew.earlier}} a legutóbbi látogatásod előtti verziókat is hozzáadja. Az {{ui:whatsNew.dismiss}} gombbal bezárod, és a következő frissítésig nem jelenik meg. A kezdőlap láblécében a {{ui:whatsNew.footerLink}} bármikor újra megmutatja a legutóbbi újdonságokat. A szerkesztőben ugyanezt a listát nyitja meg a jobb felső sarokban, a {{ui:editor.guide}} mellett lévő {{ui:whatsNew.footerLink}} gomb vagy a parancskeresés; nyitva marad a terved mellett, amíg kipróbálod az újdonságokat. A böngésző megjegyzi az utoljára látott verziót, és rólad semmi sem hagyja el.
 
-Időnként egy második kártya is megjelenik fölötte: a layerling szerzőjének üzenete, például egy szünetről, amikor a válaszok tovább tartanak. Csak a neki szánt napokon látszik, és a {{ui:whatsNew.dismiss}} elrejti.
+Időnként egy második kártya is megjelenik fölötte: a layerling szerzőjének üzenete, például egy szünetről, amikor a válaszok tovább tartanak. Csak a neki szánt napokon látszik, és a {{ui:announcement.hide}} elrejti. Némelyik, például egy ünnepi köszöntő, az első napokban a helyén marad, és csak utána rejthető el.
 
 A layerling saját gépen vagy szerveren futó példányán a „Frissítés érhető el” értesítésben van egy {{ui:update.previewShow}} gomb, amely telepítés előtt felsorolja, mit hoz a frissítés. A listát csak akkor tölti le a GitHubról, amikor megnyomod a gombot.
 

@@ -10,7 +10,7 @@ import { ProjectNameField } from "@/components/workplane/ProjectNameField";
 import { comboLabel } from "@/lib/keyNames";
 import { pressedKey } from "@/lib/keyPressed";
 import { copiedSurfaceTexture } from "@/lib/surfaceTextureMemory";
-import { editorEditKeysHeld, editorKeysHeld, modalHoldsKeys } from "@/lib/editorKeyTargets";
+import { editorEditKeysHeld, editorKeysHeld } from "@/lib/editorKeyTargets";
 import { escapeWasHandled, markEscapeHandled } from "@/lib/escapeHandled";
 import { parseMeasurementInput } from "@/lib/measurementUnits";
 import { FOCUS_MODE_CHANGE_EVENT, FOCUS_MODE_SHORTCUT } from "@/lib/focusMode";
@@ -19,7 +19,7 @@ import { ShapeMenuPanel } from "@/components/workplane/ShapeMenuPanel";
 import { MyShapeTileButton } from "@/components/workplane/MyShapesSection";
 import { ShapeLibraryList } from "@/components/workplane/ShapeLibraryList";
 import { LIBRARY_TOOL_IDS, storeRecentShape } from "@/lib/shapeLibrarySections";
-import { AlertTriangle, ClipboardPaste, Copy, Eraser, PanelLeft, ArchiveRestore, ArrowDownToLine, ArrowLeftRight, BookmarkPlus, ArrowUpFromLine, BookOpen, Check, CircleHelp, Percent, Circle as CircleIcon, Eye, EyeOff, FilePlus2, Hexagon as HexagonIcon, FolderPlus, ListTree, Maximize2, Minimize2, Palette, Pentagon as PentagonIcon, Pin, PinOff, Presentation, Rotate3d, Route as RouteIcon, ScanEye, Search, Sparkles, Split, Square as SquareIcon, Star as StarIcon, Triangle as TriangleIcon, X } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Copy, Eraser, PanelLeft, ArchiveRestore, ArrowDownToLine, ArrowLeftRight, BookmarkPlus, ArrowUpFromLine, BookOpen, Check, CircleHelp, Percent, Circle as CircleIcon, Eye, EyeOff, FilePlus2, FileText, Hexagon as HexagonIcon, FolderPlus, ListTree, Maximize2, Minimize2, Palette, Pentagon as PentagonIcon, Pin, PinOff, Presentation, Rotate3d, Route as RouteIcon, ScanEye, Search, Sparkles, Split, Square as SquareIcon, Star as StarIcon, Triangle as TriangleIcon, X } from "lucide-react";
 import { OPEN_FILE_BACKUPS_EVENT } from "@/lib/fileBackups";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -299,6 +299,7 @@ export function SecondaryToolbar({
   toolbarMode,
   projectName,
   onProjectNameChange,
+  onEditProjectDetails,
   onToolbarModeChange,
   outlinerOpen,
   onToggleOutliner,
@@ -514,6 +515,8 @@ export function SecondaryToolbar({
   toolbarMode: ToolbarMode;
   projectName: string;
   onProjectNameChange?: (name: string) => void;
+  /** Opens the window with the design's name and description (Discussion #2998). */
+  onEditProjectDetails?: () => void;
   onToolbarModeChange: (mode: ToolbarMode) => void;
   outlinerOpen: boolean;
   onToggleOutliner: () => void;
@@ -1125,7 +1128,7 @@ export function SecondaryToolbar({
       if (event.isComposing) return;
       if (event.key !== "Escape" || shapesPinnedRef.current) return;
       // Emptying the search or ending a rename in My shapes keeps the panel, and a dialog above it has the key itself.
-      if (event.defaultPrevented || escapeWasHandled(event) || modalHoldsKeys() || viewModeRef.current) return;
+      if (event.defaultPrevented || escapeWasHandled(event) || editorKeysHeld() || viewModeRef.current) return;
       // On the document: after React's handlers in the panel, ahead of the editor's listener on the window, which
       // would otherwise take the selection away too (round 24).
       markEscapeHandled(event);
@@ -1144,7 +1147,7 @@ export function SecondaryToolbar({
       if (!sketchSvgMenuRef.current?.contains(event.target as Node)) setSketchSvgMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys() || viewModeRef.current) return;
+      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || editorKeysHeld() || viewModeRef.current) return;
       markEscapeHandled(event);
       setSketchSvgMenuOpen(false);
     };
@@ -1191,7 +1194,7 @@ export function SecondaryToolbar({
     };
     // Ahead of the editor, which would otherwise take the selection away with the same key (Antigravity, round 20).
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys() || viewModeRef.current) return;
+      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || editorKeysHeld() || viewModeRef.current) return;
       markEscapeHandled(event);
       setVisibilityOpen(false);
     };
@@ -1523,6 +1526,7 @@ export function SecondaryToolbar({
       plain("view-presentation", viewMode === "presentation" ? t("viewMode.leavePresentation") : t("viewMode.presentation"), t("shortcuts.group.view"), Boolean(onViewModeChange), () => onViewModeChange?.(viewMode === "presentation" ? null : "presentation"), { icon: Presentation, active: viewMode === "presentation" }),
     ];
     const settingsCommand = plain("settings", t("editor.workspaceSettings"), t("editor.group.help"), true, () => window.dispatchEvent(new Event("layerling:open-workspace-settings")), { icon: ToolbarSettingsIcon });
+    const detailsCommand = onEditProjectDetails ? [plain("name-and-description", t("dashboard.nameAndDescription"), t("editor.group.file"), true, onEditProjectDetails, { icon: FileText })] : [];
     if (toolbarMode === "sketch") {
       const modeGroup = t("palette.group.mode");
       const modeCommand = plain("mode-geometry", t("palette.switchGeometry"), modeGroup, true, () => selectToolbarMode("geometry"));
@@ -1534,6 +1538,7 @@ export function SecondaryToolbar({
           plain("sketch-sweep", t("sketch.sweep"), createGroup, true, () => startSketch("sweep")),
           plain("sketch-edit", t("sketch.editTo3d"), createGroup, canEditSketch, onEditSketch),
           modeCommand,
+          ...detailsCommand,
           settingsCommand,
           ...helpCommands,
         ];
@@ -1577,6 +1582,7 @@ export function SecondaryToolbar({
         plain("sketch-cancel", t("sketch.cancel"), finishGroup, true, onSketchCancel),
         ...viewModeCommands,
         modeCommand,
+        ...detailsCommand,
         settingsCommand,
         ...helpCommands,
       ];
@@ -1646,6 +1652,7 @@ export function SecondaryToolbar({
       plain("export", t("editor.export"), fileGroup, true, () => onTopPanel("export"), { icon: ToolbarVectorExportIcon }),
       plain("file-backups", t("backups.title"), fileGroup, true, () => window.dispatchEvent(new Event(OPEN_FILE_BACKUPS_EVENT)), { icon: ArchiveRestore, keywords: ["backup", "backups", "version", "versions", "restore", "sicherung", "fassung", "wiederherstellen"] }),
       plain("attachments", t("editor.attachments"), fileGroup, true, () => onTopPanel("attachments"), { icon: ToolbarAttachmentsIcon, keywords: ["attachment", "file", "notes", "instructions", "readme", "anhang", "datei"] }),
+      ...detailsCommand,
       settingsCommand,
       plain("focus-mode", focusMode ? t("focusMode.leave") : t("focusMode.enter"), t("shortcuts.group.view"), Boolean(onFocusModeChange), () => onFocusModeChange?.(!focusMode), { icon: focusMode ? Minimize2 : Maximize2, active: focusMode }),
       ...viewModeCommands,
@@ -1913,6 +1920,20 @@ export function SecondaryToolbar({
     },
   };
 
+  // Beside the name, in the title row and in the bar of focus mode: the window with the name and the description.
+  const detailsButton = onEditProjectDetails ? (
+    <button
+      className="action-icon-button toolbar-project-details"
+      type="button"
+      aria-label={t("dashboard.nameAndDescription")}
+      title={t("dashboard.nameAndDescription")}
+      data-layerling-tool="name-and-description"
+      onClick={onEditProjectDetails}
+    >
+      <FileText size={17} aria-hidden="true" />
+    </button>
+  ) : null;
+
   return (
     <div className="secondary-toolbar" onContextMenu={onToolbarContextMenu} {...longPressHandlers}>
       {favoriteMenu ? <FavoriteContextMenu menu={favoriteMenu} favorites={favorites} onClose={closeFavoriteMenu} /> : null}
@@ -1965,6 +1986,7 @@ export function SecondaryToolbar({
         </div>
         <div className="toolbar-project-name">
           <ProjectNameField projectName={projectName} onProjectNameChange={onProjectNameChange} />
+          {detailsButton}
         </div>
         <div className="toolbar-title-row-actions">
           {/* Focus mode (Discussion #1554): this row and the footer make room, a small bar over the view keeps the tabs. */}
@@ -2574,7 +2596,12 @@ export function SecondaryToolbar({
           onSettings={() => window.dispatchEvent(new Event("layerling:open-workspace-settings"))}
           onLeave={() => onFocusModeChange(false)}
           showSearch={!simpleMode}
-          nameField={<ProjectNameField className="focus-mode-bar-name" projectName={projectName} onProjectNameChange={onProjectNameChange} />}
+          nameField={(
+            <>
+              <ProjectNameField className="focus-mode-bar-name" projectName={projectName} onProjectNameChange={onProjectNameChange} />
+              {detailsButton}
+            </>
+          )}
         />
       ) : null}
     </div>

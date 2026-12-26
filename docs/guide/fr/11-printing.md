@@ -13,7 +13,7 @@ Trois choses se produisent :
 
 - Le plan de travail prend la taille du lit d'impression.
 - Dans le coin du plan de travail apparaissent le nom de l'imprimante et son volume de fabrication. Si l'écriture gêne, désactivez-la avec {{ui:workspace.showPlateLabels}} sous {{ui:workspace.workplane}} ; cela vaut également pour le nom du design à l’avant gauche.
-- layerling **avertit** quand quelque chose ne rentre pas. Pour garder des pièces à côté du plateau sans le message, désactive {{ui:workspace.warnBedOverhang}} sous {{ui:workspace.workplane}} ; l'export avertit quand même.
+- layerling **avertit** quand quelque chose ne rentre pas. Pour garder des pièces à côté du plateau sans le message, désactivez {{ui:workspace.warnBedOverhang}} sous {{ui:workspace.workplane}} ; l'export avertit quand même.
 
 La plupart des profils d’imprimante proviennent d’OrcaSlicer. Si vous préférez travailler sans imprimante, choisissez {{ui:workspace.printerNone}}. Vous pouvez également définir manuellement la taille du plan de travail.
 
@@ -46,7 +46,7 @@ Quelques règles empiriques pour la direction :
 
 ## Trouver les surplombs
 
-Dans le menu à côté de l'œil ({{ui:editor.visibilityOptions}}), **Afficher les surplombs** active les surplombs. Chaque face qui pointe vers le bas à plus de 45° est alors hachurée en rouge et blanc - c'est là que l'imprimante aurait besoin de supports. Ce qui reste sur l'assiette reste clair. Ainsi, vous voyez en concevant si une sphère, un arc ou un trou horizontal s'imprime sans supports ; le [trou en forme de larme](chapter:threads-and-mechanics) est fait exactement pour cela. Tournez la pièce ou posez-la sur une autre face avec {{ui:editor.tool.layFlat}}, et les hachures suivent immédiatement.
+Dans le menu à côté de l'œil ({{ui:editor.visibilityOptions}}), **Afficher les surplombs** active les surplombs. Chaque face qui pointe vers le bas à plus de 45° est alors hachurée en rouge et blanc - c'est là que l'imprimante aurait besoin de supports. Ce qui repose sur le plateau reste clair. Ainsi, vous voyez en concevant si une sphère, un arc ou un trou horizontal s'imprime sans supports ; le [trou en forme de larme](chapter:threads-and-mechanics) est fait exactement pour cela. Tournez la pièce ou posez-la sur une autre face avec {{ui:editor.tool.layFlat}}, et les hachures suivent immédiatement.
 
 La pente que gère votre imprimante est définie dans les paramètres sous {{ui:workspace.appearance}} : de 30° (attention) à 70° (pour les imprimantes avec un bon refroidissement des pièces). Une face située à l’intérieur d’un autre corps ou posée sur lui peut rester hachurée, mais elle ne compte ni dans les chiffres sous la vue ni dans la vérification d’impression : elle s’imprime comme l’intérieur de ce corps.
 

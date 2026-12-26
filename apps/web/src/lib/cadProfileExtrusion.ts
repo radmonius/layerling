@@ -48,6 +48,7 @@ import { shapeDrillPointAngle, shapeDrillPointLength } from "@/lib/drillPoint";
 import { shapeCylinderSlice } from "@/lib/cylinderAngle";
 import { cornerReliefArcs, shapeCornerReliefDiameter } from "@/lib/cornerRelief";
 import { curvedConeSection } from "@/lib/curvedCone";
+import { eggFields, eggIsTurned, eggLoop, eggPlan, eggWholeOutline } from "@/lib/eggPlan";
 import { headLoftStations, headSection } from "@/lib/headShape";
 import { trapezohedronFaces } from "@/lib/trapezohedronShape";
 import { vaseExactSection } from "@/lib/vaseExact";
@@ -86,7 +87,7 @@ type Point = { x: number; z: number };
 type Arc = { cx: number; cz: number; rx: number; rz: number; start: number; end: number };
 type Corner = { start: Point; end: Point; arc?: Arc };
 
-export const CAD_PROFILE_SHAPE_KINDS = new Set<WorkplaneShape["kind"]>(["polygon", "star", "heart", "crescent", "sector", "slot", "honeycomb", "windowFrame", "vesaPlate", "gear", "pulley", "bearing", "knurl", "dovetail", "teardrop", "keyhole", "arrow", "port", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "ellipse", "cylinder", "tube", "ring", "halfSphere", "paraboloid", "curvedCone", "head", "sphere", "cone", "pyramid", "trapezohedron", "wedge", "roof", "cove", "roundRoof", "roundedBox", "text", "bentTube", "loft", "spring", "vase"]);
+export const CAD_PROFILE_SHAPE_KINDS = new Set<WorkplaneShape["kind"]>(["polygon", "star", "heart", "crescent", "sector", "slot", "honeycomb", "windowFrame", "vesaPlate", "gear", "pulley", "bearing", "knurl", "dovetail", "teardrop", "keyhole", "arrow", "port", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "ellipse", "cylinder", "tube", "ring", "halfSphere", "paraboloid", "curvedCone", "egg", "head", "sphere", "cone", "pyramid", "trapezohedron", "wedge", "roof", "cove", "roundRoof", "roundedBox", "text", "bentTube", "loft", "spring", "vase"]);
 
 function shortestAngleDelta(from: number, to: number) {
   let delta = to - from;
@@ -1026,7 +1027,16 @@ function widenedTextRegions(shape: WorkplaneShape, components: Array<{ outer: Po
  * curves themselves are exact. Null for bevelled or deformed text (those stay on
  * the mesh path) or when the font cannot be read.
  */
-export function textGlyphProfiles(shape: WorkplaneShape) {
+export function textGlyphProfiles(shape: WorkplaneShape, options?: { /** The letters before a name tag's pocket, back text and cable channel, for a caller that cuts them itself (stepExport). */ uncut?: boolean }): ReturnType<typeof glyphProfilesOf> {
+  if (options?.uncut && (shape.textFlush?.pocket || shape.textBack)) {
+    // Where a pocket or back text is, the display leaves the letter edge off (textFill), so the letters are plain here too.
+    const { textFlush: _flush, textBack: _back, textBackFill: _fill, textEdge: _edge, ...plain } = shape;
+    return glyphProfilesOf(plain, options);
+  }
+  return glyphProfilesOf(shape, options);
+}
+
+function glyphProfilesOf(shape: WorkplaneShape, options?: { uncut?: boolean }) {
   // Taper, twist and lean reshape the display mesh the outlines are matched
   // to; such a text, like a baked or already treated one, keeps its mesh.
   if (shape.kind !== "text" || shape.importedMesh || shape.cadBrep || shapeHasShapeDeform(shape)) return null;
@@ -1038,6 +1048,8 @@ export function textGlyphProfiles(shape: WorkplaneShape) {
   if (shape.textFlush?.pocket) return null;
   // Text on a tag's back, sunk into its underside or filling it, is the display mesh's alone too.
   if (shape.textBack) return null;
+  // A cable channel along a tag's underside (Discussion #2887) is cut into the display mesh only, too.
+  if (shape.textCable && !shape.textCurved && !shape.textVertical && !options?.uncut) return null;
   const width = shapeWidth(shape);
   const depth = shapeDepth(shape);
   if (![width, depth, shape.height].every((value) => Number.isFinite(value) && value > 0)) return null;
@@ -1473,6 +1485,12 @@ export function cadProfileForShapeKind(shape: WorkplaneShape, designedRound = fa
       if (section.top > 1e-9) segments.push({ kind: "line", x: 0, z: shape.height });
       segments.push({ kind: "line", x: 0, z: 0 });
       return { loops: [{ x: 0, z: 0, segments }], frame: { kind: "revolution", height: shape.height, local: upright(depth / width) } };
+    }
+    case "egg": {
+      // The whole egg (eggPlan.ts): two quarter ellipses turned round the axis. Cracked or in halves it is a part of its own.
+      if (!eggIsTurned(shape)) return null;
+      const plan = eggPlan(shape);
+      return { loops: [eggLoop(eggWholeOutline(plan))], frame: { kind: "revolution", height: plan.eggHeight, local: upright() } };
     }
     case "head": {
       // The blank head's half-section (headShape.ts): quadratic Bezier curves from the neck opening over the
@@ -2675,7 +2693,7 @@ export const EXACT_SINCE_MESH_NUMBERED: ReadonlySet<WorkplaneShape["kind"]> = ne
 
 /**
  * Whether the body, or a part of its group, is one of `EXACT_SINCE_MESH_NUMBERED` that now goes as its exact body. One
- * that still goes as its mesh (a patterned frame edge, a SKÅDIS accessory other than the slot back and its peg, a pattern or building over the limits), and
+ * that still goes as its mesh (a patterned frame edge, a SKÅDIS accessory other than the slot back and its peg, the Nordic Box and Cup among them, a pattern or building over the limits), and
  * a part inside a hull, intersection or loft (sent as that group's mesh), keeps the numbers it always had.
  */
 export function hasExactSinceMeshNumberedPart(shape: WorkplaneShape): boolean {
@@ -2742,12 +2760,16 @@ export function cadModifierEnergyChainForShape(shape: WorkplaneShape): CadModifi
  * A screw boss, snap-fit or rib (#1246) as the exact body its display mesh draws, or null for one that has to stay its
  * mesh. The shape's fields go to `enclosureSolid.ts`, which builds the body from the same plan as the mesh; a screw
  * boss set as a hole takes that along, so its body is its pocket alone (#1288). They take no taper or extrude deform.
+ *
+ * `forStep`: the Nordic Box and Cup have an exact body for STEP files only. The edge tools go on taking them as their
+ * mesh: that is what saved edge treatments numbered, and a cup's rim is 176 edges there and 8 on the exact body, so
+ * the saved ones could not be found again.
  */
-export function cadModifierEnclosureForShape(shape: WorkplaneShape): CadModifierEnclosurePart | null {
+export function cadModifierEnclosureForShape(shape: WorkplaneShape, { forStep = false }: { forStep?: boolean } = {}): CadModifierEnclosurePart | null {
   if (
     shape.kind !== "screwBoss" && shape.kind !== "snapFit" && shape.kind !== "latch" && shape.kind !== "rib" &&
     shape.kind !== "pipeClamp" && shape.kind !== "gratingPlatform" && shape.kind !== "entryStairs" && shape.kind !== "cagedLadder" &&
-    shape.kind !== "pictureFrame" && shape.kind !== "patties" && shape.kind !== "skadis" && shape.kind !== "archPart" && shape.kind !== "brick" && shape.kind !== "braille"
+    shape.kind !== "pictureFrame" && shape.kind !== "patties" && shape.kind !== "skadis" && shape.kind !== "archPart" && shape.kind !== "brick" && shape.kind !== "braille" && shape.kind !== "egg"
   ) return null;
   if (shape.importedMesh || shape.groupedShapes?.length || shape.cadBrep || shape.imagePlate || shapeHasShapeDeform(shape)) return null;
   const width = shapeWidth(shape);
@@ -2761,13 +2783,18 @@ export function cadModifierEnclosureForShape(shape: WorkplaneShape): CadModifier
     if (shape.pictureFrame?.edge && shape.pictureFrame.edge !== "plain") return null;
     return { kind: "pictureFrame", fields: { settings: shape.pictureFrame, width, depth, height }, transform };
   }
+  if (shape.kind === "egg") {
+    // A whole egg is a turned profile (cadProfileForShapeKind); a cracked one and the halves are built at their own box, as their mesh is.
+    return eggIsTurned(shape) ? null : { kind: "egg", fields: eggFields(shape), transform };
+  }
   if (shape.kind === "patties") {
     const fields = { patties: shape.patties, width: Math.max(1,width), depth: Math.max(1,depth), height: Math.max(PATTIES_MIN_HEIGHT,height) };
     return pattiesCanBuild(fields) ? { kind: "patties", fields, transform } : null;
   }
   if (shape.kind === "skadis") {
     const fields = skadisCadPart({ ...shape, width, depth, height });
-    return fields ? { kind: "skadis", fields, transform } : null;
+    if (!fields || (!forStep && "part" in fields && (fields.part === "bin" || fields.part === "cup"))) return null;
+    return { kind: "skadis", fields, transform };
   }
   if (shape.kind === "archPart") {
     const fields = archSolidPlan(shape);

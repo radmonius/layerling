@@ -40,7 +40,7 @@ const SHAPE_DEFAULT_FIELDS = [
   // A flare at the foot or top (#2486).
   "flareBottom", "flareTop", "flareChamfer",
   // Print-in-place plain bearing (Discussion #2894).
-  "bearingBore", "bearingOuterDiameter", "bearingWidth", "bearingClearance", "bearingRidgeDepth",
+  "bearingBore", "bearingOuterDiameter", "bearingWidth", "bearingClearance", "bearingRidgeDepth", "eggParts", "eggWidth", "eggHeight", "eggWidest", "eggBase", "eggHole", "eggWall", "eggGap", "eggNeck", "eggPitch", "eggTeeth", "eggToothHeight", "eggCrackAt", "eggCrackWidth", "eggCrackDepth",
   // Grade 1 & Grade 2 English Braille (Discussions #2908 & #2947).
   "brailleGrade", "brailleDotDiameter", "brailleDotHeight", "brailleDotSpacing", "brailleCellSpacing", "brailleLineSpacing", "braillePlate", "braillePlateThickness", "brailleMargin",
 ] as const;
@@ -105,10 +105,15 @@ export function shapeDefaultsFromShape(shape: WorkplaneShape, existing: ShapeCus
   // a hook with a holder style carries the arm reach inside depth while the style itself is not stored.
   const skadisOtherPart = shape.kind === "skadis" && normalizeSkadisPart(shape.skadisPart) !== "hook";
   const skadisWithHolder = shape.kind === "skadis" && !skadisOtherPart && normalizeSkadisHookStyle(shape.skadisHookStyle) !== "standard";
-  const boxFollowsSettings = shape.kind === "latch" || shape.kind === "bearing" || shape.kind === "pulley" || shape.kind === "bentTube" || shape.kind === "braille" || skadisOtherPart;
+  const boxFollowsSettings = shape.kind === "latch" || shape.kind === "bearing" || shape.kind === "egg" || shape.kind === "pulley" || shape.kind === "bentTube" || shape.kind === "braille" || skadisOtherPart;
   if (!boxFollowsSettings && shape.kind !== "vesaPlate" && shape.kind !== "thread" && shape.kind !== "loft" && !onPath) {
-    take("width", shapeWidth(shape), shapeWidth(app));
-    if (!skadisWithHolder) take("depth", shapeDepth(shape), shapeDepth(app));
+    // A curved arrow starts as a circle, and one measure alone is its diameter (makeShapeFromAsset): a stretched one keeps
+    // both, or an oval 40 x 30 came back as a circle of 30.
+    const curvedArrow = shape.kind === "arrow" && shape.arrowStyle === "curved";
+    const start = curvedArrow ? makeShapeFromAsset(asset, undefined, { arrowStyle: "curved" }) : app;
+    const bothSides = curvedArrow && !(sameValue(shapeWidth(shape), shapeWidth(start)) && sameValue(shapeDepth(shape), shapeDepth(start)));
+    take("width", shapeWidth(shape), bothSides ? undefined : shapeWidth(start));
+    if (!skadisWithHolder) take("depth", shapeDepth(shape), bothSides ? undefined : shapeDepth(start));
   }
   if (!boxFollowsSettings) take("height", shape.height, app.height);
   // The pattern itself is a setting of the one card, which starts with 75 (Antigravity round 39, point 27): a plate of the

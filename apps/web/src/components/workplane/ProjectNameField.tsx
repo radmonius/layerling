@@ -1,5 +1,6 @@
 "use client";
 
+import { sliceStartSafe } from "@/lib/exportNames";
 import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { markEscapeHandled } from "@/lib/escapeHandled";
@@ -37,7 +38,9 @@ export function ProjectNameField({
     return () => document.removeEventListener("pointerdown", finishEdit, true);
   }, []);
   const commit = (value: string) => {
-    const nextName = value.trim().slice(0, 80);
+    // Left as it was: a name longer than can be typed here (an imported file's, a server design's) is not cut for it.
+    if (value === projectName) return;
+    const nextName = sliceStartSafe(value.trim(), 80);
     if (!nextName) {
       setDraft(projectName);
       return;

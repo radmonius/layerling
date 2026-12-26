@@ -2,12 +2,14 @@ import type { SketchLoftPlace, SketchLoftSection } from "@/lib/cadSketchLoft";
 import { cloneAsGroupChild } from "@/lib/editorBooleans";
 import { getManifoldRuntime } from "@/lib/editorMeshCore";
 import { cadShapeFromSketchLoft } from "@/lib/editorSketchCad";
+import { signedDegrees } from "@/lib/geometryRotation";
 import { t } from "@/lib/i18n";
 import { isIconLayerBody } from "@/lib/iconTag";
 import { createLocalId } from "@/lib/localIds";
 import { silhouetteSketchProfile } from "@/lib/sketchCadProfile";
 import { keyringSketchProfile, sketchOutlineBounds } from "@/lib/sketchKeyring";
 import { sketchPoseOf } from "@/lib/sketchPlacement";
+import { withSharedSeeThrough } from "@/lib/selectionTransparency";
 import { sketchBodyStretch, stretchedSketchProfile } from "@/lib/sketchResize";
 import { strokedSketchProfile } from "@/lib/sketchStroke";
 import { canonicalizeShape } from "@/lib/workplaneShapes";
@@ -20,14 +22,15 @@ import type { SketchProfile, WorkplaneShape } from "@/types/layerling";
  * bodies stay inside it as a group does, so Edit group opens them again and builds the loft anew.
  */
 
-/** About half a degree: a body tipped by less than that still lies flat. */
-const FLAT = 0.5;
+/** A tenth of a degree: what many turns leave over still lies flat, a tilt somebody set does not (#3012). */
+const FLAT = 0.1;
 
 // Read where the sketch lies: an edge treatment bakes a body's turn into its exact body and keeps it in its sketch pose
 // (Antigravity round 28).
 const tipped = (shape: WorkplaneShape) => {
   const posed = sketchPoseOf(shape);
-  return Math.abs(posed.rotationX ?? 0) > FLAT || Math.abs(posed.rotationZ ?? 0) > FLAT;
+  // Signed: a tilt of -0.05° is kept as 359.95°.
+  return Math.abs(signedDegrees(posed.rotationX ?? 0)) > FLAT || Math.abs(signedDegrees(posed.rotationZ ?? 0)) > FLAT;
 };
 
 export type SketchLoftPair = { ok: true; lower: WorkplaneShape; upper: WorkplaneShape } | { ok: false; reason: string };
@@ -109,7 +112,7 @@ export async function buildSketchLoftFromSelection(shapes: readonly WorkplaneSha
       groupedBaseHeight: body.height,
       groupedShapes: [lower, upper].map((part) => cloneAsGroupChild(part, body.x, body.z, body.elevation ?? 0)),
     });
-    return { group };
+    return { group: withSharedSeeThrough(group, [lower, upper]) };
   } catch (error) {
     return { group: null, failureNotice: error instanceof Error && error.message ? error.message : t("status.loftFailed") };
   }

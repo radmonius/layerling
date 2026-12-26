@@ -11,7 +11,7 @@ layerling er et designprogram til 3D-print der kører direkte i din browser. Du 
 
 Åbn [layerling.com](https://layerling.com/). Klik på {{ui:dashboard.createDesign}} på startsiden. Editoren åbner med et tomt arbejdsplan, det gitter som alt tager form på.
 
-Har du allerede en fil du vil fortsætte med, så brug {{ui:dashboard.importGeometry}}. Det virker for layerling-designs (`.lyl`) samt STL-, OBJ-, 3MF-, STEP- eller SVG-filer.
+Har du allerede en fil du vil fortsætte med, så brug {{ui:dashboard.importGeometry}}. Det virker for layerling-designs (`.lyl`) samt STL-, OBJ-, 3MF-, STEP- eller SVG-filer. Du kan også trække filen fra din filhåndtering over på startsiden.
 
 Alle dine designs vises senere på startsiden med et forhåndsbillede. De gemmes i din browsers lager og gemmes automatisk efter hver ændring, så der er ingen gem-knap. Hvordan du pakker designs i en fil og giver dem videre er dækket i [Filer og lagring](chapter:files-and-saving). Hvis du ønsker en påmindelse, så slå {{ui:workspace.confirmTabClose}} til i indstillingerne (tandhjulet i titelrækken): Browseren spørger så, før en fane med et åbent design lukkes eller genindlæses. Indstillingen gælder for alle designs i denne browser.
 Men sikkerhedskopiér dine designs ind imellem: en browser kan fejle, og en browseropdatering kan give problemer, og **layerling påtager sig intet ansvar for designs, der opbevares i browseren.** Det gør du fra startsiden med {{ui:dashboard.backupAll}}, eller du gemmer designs som filer. En sikkerhedskopi hentes tilbage med {{ui:dashboard.restoreBackup}}.
@@ -55,7 +55,7 @@ Hold musen over en knap for at se dens navn. Er du i tvivl om, hvad en knap gør
 
 ### Omdøb design
 
-{{ui:editor.renameProject}}: blyanten ved siden af navnet helt øverst. Skriv det nye navn og tryk [[Enter]].
+{{ui:editor.renameProject}}: blyanten ved siden af navnet helt øverst. Skriv det nye navn og tryk [[Enter]]. Knappen ved siden af, {{ui:dashboard.nameAndDescription}}, åbner ét vindue til begge dele, navnet og beskrivelsen.
 
 ### Designnavn
 
@@ -83,7 +83,7 @@ Designets navn ({{ui:confirm.projectName}}) står helt øverst. Klik på det, sk
 
 ### Enhed og skala
 
-Kontakten **mm | in** ved siden af {{ui:inspector.snapGrid}} ændrer enheden, pladens gitter og fangtrinnet for dette design. Når designet indeholder byggeklodser eller bruger **stud**-enheder, vises en tredje knap **stud** ved siden af. Knappen for den valgte enhed viser den skala, du valgte i indstillingerne (cm, m eller ft i stedet for mm eller in), og værktøjstippet viser hele skalaen, for eksempel 1:10 (centimeter).
+Kontakten **mm | in** ved siden af {{ui:inspector.snapGrid}} ændrer enheden, pladens gitter og fangtrinnet for dette design. Når designet indeholder byggeklodser eller bruger **stud**-enheder, vises en tredje knap {{icon:BrickUnitIcon}} ved siden af. Knappen for den valgte enhed viser den skala, du valgte i indstillingerne (cm, m eller ft i stedet for mm eller in), og værktøjstippet viser hele skalaen, for eksempel 1:10 (centimeter).
 
 ### Sidefoden
 
@@ -96,7 +96,7 @@ Bjælken viser også designets navn; klik på det for at omdøbe designet uden a
 
 ### Eksempel og præsentation
 
-For at se modellen uden editoren omkring tænder [[Ctrl]]+[[Alt]]+[[P]] for {{ui:viewMode.preview}}: båndet, titellinjen, sidefoden, objektlisten, egenskaberne og kamerabjælken forsvinder, og arbejdsplanet med gitteret og visningskuben bliver. [[Ctrl]]+[[Alt]]+[[F]] tænder for {{ui:viewMode.presentation}}: kun modellen er tilbage, uden arbejdsplan og markering, og browseren fylder skærmen, til at vise et design frem eller til et rent skærmbillede. Samme tast, [[Esc]] eller knappen øverst til højre bringer alt tilbage, som det var; begge findes også i kommandosøgningen. De virker også i en åben skitse: I eksemplet tegner du videre, og [[Esc]] afslutter først linjen, værktøjet og markeringen, derefter visningen; præsentationen viser kun tegningen, som kan flyttes og zoomes, uden drejeskiven. I præsentationen drejer [[T]] eller knappen {{ui:viewMode.turntable}} visningen langsomt om modellen, til at vise den frem eller til en kort skærmvideo; træk med musen holder den.
+For at se modellen uden editoren omkring tænder [[Ctrl]]+[[Alt]]+[[P]] for {{ui:viewMode.preview}}: båndet, titellinjen, sidefoden, objektlisten, egenskaberne og kamerabjælken forsvinder, og arbejdsplanet med gitteret og visningskuben bliver. [[Ctrl]]+[[Alt]]+[[F]] tænder for {{ui:viewMode.presentation}}: kun modellen er tilbage, uden arbejdsplan og markering, og browseren fylder skærmen, til at vise et design frem eller til et rent skærmbillede. Samme tast, [[Esc]] eller knappen øverst til højre bringer alt tilbage, som det var; begge findes også i kommandosøgningen. De virker også i en åben skitse: I eksemplet tegner du videre, og [[Esc]] afslutter først linjen, værktøjet og markeringen, derefter visningen; præsentationen viser kun tegningen, som kan flyttes og zoomes, uden drejeskiven. I præsentationen drejer [[T]] eller knappen {{ui:viewMode.turntable}} visningen langsomt om modellen, til at vise den frem eller til en kort skærmvideo; træk med musen holder den. Med flere byggeplader drejer drejeskiven om delene på den aktuelle plade, og når du forlader præsentationen, får du visningen og zoomen fra før tilbage.
 
 ![Forhåndsvisningstilstanden: kun arbejdsplanet med gitter, visningskuben og modellen er tilbage, og knappen Forlad forhåndsvisning øverst til højre.](shot:preview-mode)
 
@@ -120,7 +120,7 @@ Sådan laves borehuller, slidser og lommer. Kapitlet [Solider og huller](chapter
 
 Når du åbner layerling igen efter en opdatering, viser et kort på startsiden hvad der er tilføjet siden du var her sidst: hver version siden da, den nyeste først. Efter et langt fravær scroller du ned i kortet. Nedenunder tilføjer {{ui:whatsNew.earlier}} også versionerne fra før dit seneste besøg. Luk det med {{ui:whatsNew.dismiss}} og det forbliver væk indtil næste opdatering. {{ui:whatsNew.footerLink}} i sidefoden på startsiden viser de seneste tilføjelser igen til enhver tid. I editoren åbner knappen {{ui:whatsNew.footerLink}} ved siden af {{ui:editor.guide}} øverst til højre den samme liste, og det gør kommandosøgningen også; den bliver åben ved siden af dit design, mens du prøver det nye. Browseren husker den seneste version du så, og intet om dig forlader den.
 
-Nu og da står der et andet kort over det: en besked fra layerlings forfatter, for eksempel om en pause, hvor svar tager længere tid. Det vises kun i de dage, det er tænkt til, og {{ui:whatsNew.dismiss}} lægger det væk.
+Nu og da står der et andet kort over det: en besked fra layerlings forfatter, for eksempel om en pause, hvor svar tager længere tid. Det vises kun i de dage, det er tænkt til, og {{ui:announcement.hide}} lægger det væk. Nogle, for eksempel en julehilsen, bliver stående de første dage og kan først skjules derefter.
 
 På en kopi af layerling på din egen computer eller server har meddelelsen "Opdatering tilgængelig" en knap, {{ui:update.previewShow}}, der viser hvad opdateringen bringer før du installerer den. Listen hentes fra GitHub først når du trykker på knappen.
 

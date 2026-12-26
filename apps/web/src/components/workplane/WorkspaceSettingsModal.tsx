@@ -4,6 +4,13 @@ import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { RibbonButtonsSetting } from "@/components/workplane/RibbonButtonsSetting";
 import { ViewBarButtonsSetting } from "@/components/workplane/ViewBarButtonsSetting";
 import type { GuideSection } from "@/lib/guideLinks";
+import {
+  DEFAULT_EGG_GAP, DEFAULT_EGG_HEIGHT, DEFAULT_EGG_HOLE, DEFAULT_EGG_NECK, DEFAULT_EGG_PARTS, DEFAULT_EGG_PITCH, DEFAULT_EGG_WALL, DEFAULT_EGG_WIDTH, EGG_PARTS, MAX_EGG_GAP, MAX_EGG_HOLE,
+  MAX_EGG_NECK, MAX_EGG_PITCH, MAX_EGG_SIZE, MAX_EGG_WALL, MIN_EGG_GAP, MIN_EGG_NECK, MIN_EGG_PITCH, MIN_EGG_SIZE, MIN_EGG_WALL,
+} from "@/lib/eggPlan";
+import {
+  DEFAULT_EGG_CRACK_DEPTH, DEFAULT_EGG_CRACK_WIDTH, DEFAULT_EGG_TEETH, MAX_EGG_CRACK_DEPTH, MAX_EGG_CRACK_WIDTH, MAX_EGG_TEETH, MIN_EGG_CRACK_DEPTH, MIN_EGG_CRACK_WIDTH, MIN_EGG_TEETH,
+} from "@/lib/eggCrack";
 import { MAX_OVERHANG_ANGLE, MIN_OVERHANG_ANGLE } from "@/lib/overhangLimits";
 import { ArchiveRestore, ArrowDownWideNarrow, Box as BoxIcon, ChevronDown, ChevronUp, Download, GripVertical, Grid3X3, History, MousePointer2, Palette, PanelTop, Plus, RotateCcw, Ruler, Search, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -102,7 +109,7 @@ import {
   MIN_BENT_TUBE_SIZE,
   MIN_BENT_TUBE_WALL,
 } from "@/lib/bentTubeGeometry";
-import { numberLocale, t, type MessageKey } from "@/lib/i18n";
+import { numberLocale, shownNumber, t, type MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
 import {
   readStartCornerRulerPlace,
@@ -125,7 +132,7 @@ import { DEFAULT_GRIDFINITY_TRAY_SIZE, normalizeGridfinityType } from "@/lib/gri
 import { selectWholeValue } from "@/lib/numberField";
 import { normalizeHexColor } from "@/lib/coloredImport";
 import { SOLID_COLORS } from "@/lib/solidColors";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import {
   DEFAULT_PULLEY_BELT_WIDTH,
   DEFAULT_PULLEY_BORE,
@@ -323,11 +330,12 @@ const BENT_TUBE_OUTER_PROFILE_OPTIONS: Array<{ value: BentTubeProfile; label: Me
 type ShapeSpecialNumberKey = "steps" | "sides" | "arrowShaft" | "arrowHead" | "arrowHeadWidth" | "arrowAngle" | "keyholeShank" | "keyholeLip" | "bevel" | "segments" | "topRadius" | "baseRadius" | "teeth" | "toothSize" | "toothWidth" | "centerHoleSize" | "helixAngle" | "helixQuality" | "gearPressureAngle" | "gearBacklash" | "gearRim" | "threadDiameter" | "threadPitch" | "threadClearance" | "threadBoltClearance" | "threadAxialClearance" | "threadQuality" | "threadChamfer" | "threadHeadChamfer" | "springTurns" | "springWire" | "springInner" | "springQuality" | "topWidth" | "topDepth" | "starPoints" | "starInnerSize" | "starOuterFillet" | "starInnerFillet" | "starQuality" | "heartTipFillet" | "heartQuality" | "crescentThickness" | "crescentTipFillet" | "crescentQuality" | "honeycombCellSize" | "honeycombWallThickness" | "honeycombFrameWidth" | "dovetailNeckWidth" | "dovetailClearance" | "skadisClearance" | "skadisFillet" | "skadisRound" | "skadisArm" | "skadisArmThickness" | "skadisTip" | "skadisOpening" | "skadisForkGap" | "skadisLabelHeight" | "skadisLabelThickness" | "skadisNotchWidth" | "skadisNotchDepth" | "hingeKnuckles" | "hingePinDiameter" | "hingeLeafThickness" | "hingeClearance" | "screwHoleShaft" | "screwHoleHeadDepth" | "screwHoleAngle" | "cornerFillet" | "topBottomFillet" | "roundedBoxQuality" | "bentTubeSize" | "bentTubeProfileWidth" | "bentTubeWall" | "bentTubeQuality" | "knurlCount" | "knurlDepth" | "knurlAngle" | "knurlChamfer"
   | "loftBottomWidth" | "loftBottomDepth" | "loftTopWidth" | "loftTopDepth" | "loftWall"
   | "pulleyDiameter" | "pulleyGrooveAngle" | "pulleyGrooveDepth" | "pulleyGrooveWidth" | "pulleyRopeDiameter" | "pulleyBeltWidth" | "pulleyFlange" | "pulleyFlangeRise" | "pulleyHubHeight" | "pulleyHubDiameter"
+  | "eggWidth" | "eggHeight" | "eggHole" | "eggWall" | "eggNeck" | "eggPitch" | "eggGap" | "eggTeeth" | "eggCrackWidth" | "eggCrackDepth"
   | "bearingBore" | "bearingOuterDiameter" | "bearingWidth" | "bearingClearance" | "bearingRidgeDepth"
   | "wormStarts" | "wormDiameterFactor" | "ratchetToothDepth";
 type ShapeSpecialField =
   | { type: "number"; key: ShapeSpecialNumberKey; label: string; defaultValue: number; min: number; max: number; step?: number; unit?: string }
-  | { type: "select"; key: "font" | "gearType" | "gearProfile" | "wormHand" | "ratchetDirection" | "pulleyGroove" | "threadRole" | "threadHead" | "threadHand" | "threadProfile" | "springHand" | "springForm" | "springPattern" | "springEnds" | "bentTubeProfile" | "bentTubeInnerProfile" | "knurlPattern" | "gridfinityType" | "loftBottomOutline" | "loftTopOutline" | "arrowStyle"; label: string; defaultValue: string; options: Array<{ value: string; label: string }> }
+  | { type: "select"; key: "font" | "gearType" | "gearProfile" | "wormHand" | "ratchetDirection" | "pulleyGroove" | "threadRole" | "threadHead" | "threadHand" | "threadProfile" | "springHand" | "springForm" | "springPattern" | "springEnds" | "bentTubeProfile" | "bentTubeInnerProfile" | "knurlPattern" | "gridfinityType" | "loftBottomOutline" | "loftTopOutline" | "arrowStyle" | "eggParts"; label: string; defaultValue: string; options: Array<{ value: string; label: string }> }
   | { type: "text"; key: "text"; label: string; defaultValue: string; maxLength: number };
 
 function clamp(value: number, min: number, max: number) {
@@ -392,6 +400,21 @@ export function specialFieldsForShape(
   if (kind === "trapezohedron") {
     return [
       { type: "number", key: "sides", label: t("prop.sides"), defaultValue: defaults.sides ?? 5, min: 3, max: 24, step: 1 },
+    ];
+  }
+  if (kind === "egg") {
+    return [
+      { type: "select", key: "eggParts", label: t("prop.eggParts"), defaultValue: defaults.eggParts ?? DEFAULT_EGG_PARTS, options: EGG_PARTS.map((parts) => ({ value: parts, label: t(`eggParts.${parts}`) })) },
+      { type: "number", key: "eggWidth", label: t("prop.width"), defaultValue: defaults.eggWidth ?? DEFAULT_EGG_WIDTH, min: MIN_EGG_SIZE, max: MAX_EGG_SIZE, unit: "mm" },
+      { type: "number", key: "eggHeight", label: t("prop.height"), defaultValue: defaults.eggHeight ?? DEFAULT_EGG_HEIGHT, min: MIN_EGG_SIZE, max: MAX_EGG_SIZE, unit: "mm" },
+      { type: "number", key: "eggHole", label: t("prop.eggHole"), defaultValue: defaults.eggHole ?? DEFAULT_EGG_HOLE, min: 0, max: MAX_EGG_HOLE, step: 0.5, unit: "mm" },
+      { type: "number", key: "eggWall", label: t("prop.bentTubeWall"), defaultValue: defaults.eggWall ?? DEFAULT_EGG_WALL, min: MIN_EGG_WALL, max: MAX_EGG_WALL, step: 0.1, unit: "mm" },
+      { type: "number", key: "eggNeck", label: t("prop.eggNeck"), defaultValue: defaults.eggNeck ?? DEFAULT_EGG_NECK, min: MIN_EGG_NECK, max: MAX_EGG_NECK, step: 0.5, unit: "mm" },
+      { type: "number", key: "eggPitch", label: t("prop.pitch"), defaultValue: defaults.eggPitch ?? DEFAULT_EGG_PITCH, min: MIN_EGG_PITCH, max: MAX_EGG_PITCH, step: 0.1, unit: "mm" },
+      { type: "number", key: "eggGap", label: t("prop.bearingClearance"), defaultValue: defaults.eggGap ?? DEFAULT_EGG_GAP, min: MIN_EGG_GAP, max: MAX_EGG_GAP, step: 0.05, unit: "mm" },
+      { type: "number", key: "eggTeeth", label: t("prop.eggTeeth"), defaultValue: defaults.eggTeeth ?? DEFAULT_EGG_TEETH, min: MIN_EGG_TEETH, max: MAX_EGG_TEETH, step: 1 },
+      { type: "number", key: "eggCrackWidth", label: t("prop.eggCrackWidth"), defaultValue: defaults.eggCrackWidth ?? DEFAULT_EGG_CRACK_WIDTH, min: MIN_EGG_CRACK_WIDTH, max: MAX_EGG_CRACK_WIDTH, step: 0.1, unit: "mm" },
+      { type: "number", key: "eggCrackDepth", label: t("prop.eggCrackDepth"), defaultValue: defaults.eggCrackDepth ?? DEFAULT_EGG_CRACK_DEPTH, min: MIN_EGG_CRACK_DEPTH, max: MAX_EGG_CRACK_DEPTH, step: 0.1, unit: "mm" },
     ];
   }
   if (kind === "bearing") {
@@ -868,7 +891,7 @@ export function WorkspaceSettingsModal({
   // Ein gebogenes Rohr bekommt seinen Rahmen ganz aus Profil und Segmenten.
   // Ein Uebergang bekommt Breite und Tiefe aus seinen beiden Enden, nur die Hoehe ist frei.
   // A GT2 pulley's box follows from its teeth, belt width, flanges and hub; a bearing's from its outer diameter and width.
-  const selectedShapeDimensionKeys: Array<"width" | "depth" | "height"> = selectedShapeKind === "bentTube" || selectedShapeKind === "pulley" || selectedShapeKind === "bearing" || selectedShapeKind === "braille"
+  const selectedShapeDimensionKeys: Array<"width" | "depth" | "height"> = selectedShapeKind === "bentTube" || selectedShapeKind === "pulley" || selectedShapeKind === "bearing" || selectedShapeKind === "egg" || selectedShapeKind === "braille"
     ? []
     : selectedShapeKind === "loft"
     ? ["height"]
@@ -1718,7 +1741,7 @@ export function WorkspaceSettingsModal({
                     </select>
                     <small>{t(MOUSE_SCHEME_HINTS[workspace.mouseScheme] ?? MOUSE_SCHEME_HINTS.layerling)}</small>
                   </label>
-                  <SpaceMouseSetting />
+                  <SpaceMouseSetting startPage={forNewDesigns} />
                   <WorkspaceToggle
                     label={t("workspace.cameraInertia")}
                     description={workspace.fastMode ? t("workspace.offInFastMode") : t("workspace.cameraInertiaHint")}
@@ -2118,7 +2141,7 @@ export function WorkspaceSettingsModal({
                               if (event.key === "Enter") event.currentTarget.blur();
                             }}
                           />
-                          <small>{t("workspace.appDefault", { value: `${selectedShapeAppDefaults[key]} mm` })}</small>
+                          <small>{t("workspace.appDefault", { value: `${shownNumber(selectedShapeAppDefaults[key])} mm` })}</small>
                         </label>
                       ))}
                     </div>
@@ -2182,7 +2205,7 @@ export function WorkspaceSettingsModal({
                                   }}
                                 />
                                 <small>{t(selectedShapePlayStart[field.key] !== undefined ? "workspace.fitTestDefault" : "workspace.appDefault", {
-                                    value: `${field.step === 1 ? Math.round(field.defaultValue) : Number(field.defaultValue.toFixed(workspace.accuracy))}${field.unit ? ` ${field.unit}` : ""}`,
+                                    value: `${field.step === 1 ? Math.round(field.defaultValue) : shownNumber(Number(field.defaultValue.toFixed(workspace.accuracy)))}${field.unit ? ` ${field.unit}` : ""}`,
                                   })}</small>
                               </label>
                             );
@@ -2831,7 +2854,7 @@ function CustomSnapGridList({
   const [sizeDrafts, setSizeDrafts] = useState<Record<number, string>>({});
   const [nameDrafts, setNameDrafts] = useState<Record<number, string>>({});
   // The row being dragged and where it would land; the rows show that order until the grip is let go.
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const [drag, setDrag] = useState<{ from: number; to: number; pointerId: number; heldBy: Element | null } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // A measure moved with the arrow keys keeps the focus on its grip, so the next press moves it further.
   const gripToFocus = useRef<number | null>(null);
@@ -2896,23 +2919,23 @@ function CustomSnapGridList({
                 aria-label={t("workspace.customSnapGridMove")}
                 title={t("workspace.customSnapGridMove")}
                 onPointerDown={(event) => {
-                  if (event.button !== 0) return;
+                  if (event.button !== 0 || dragHeldByAnotherPointer(drag, event.pointerId)) return;
                   capturePointer(event.currentTarget, event.pointerId);
-                  setDrag({ from: index, to: index });
+                  setDrag({ from: index, to: index, pointerId: event.pointerId, heldBy: event.currentTarget });
                 }}
                 onPointerMove={(event) => {
-                  if (drag?.from !== index) return;
+                  if (drag?.from !== index || drag.pointerId !== event.pointerId) return;
                   scrollNearEdge(event.clientY);
                   const to = dropIndexAt(event.clientY, index);
-                  if (to !== drag.to) setDrag({ from: index, to });
+                  if (to !== drag.to) setDrag({ ...drag, to });
                 }}
                 onPointerUp={(event) => {
-                  if (drag?.from !== index) return;
+                  if (drag?.from !== index || drag.pointerId !== event.pointerId) return;
                   setDrag(null);
                   move(index, dropIndexAt(event.clientY, index));
                 }}
-                onPointerCancel={() => setDrag(null)}
-                onLostPointerCapture={() => setDrag(null)}
+                onPointerCancel={(event) => { if (drag?.pointerId === event.pointerId) setDrag(null); }}
+                onLostPointerCapture={(event) => { if (drag?.pointerId === event.pointerId) setDrag(null); }}
                 onKeyDown={(event) => {
                   if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
                   event.preventDefault();
@@ -2978,7 +3001,7 @@ function CustomSnapGridList({
             <span>mm</span>
           </label>
           <span className="workspace-custom-snap-steps" aria-hidden="true">
-            {customSnapGridDivisors(grid).map((divisor) => Number((grid.size / divisor).toFixed(4))).join(" · ")}
+            {customSnapGridDivisors(grid).map((divisor) => shownNumber(Number((grid.size / divisor).toFixed(4)))).join(" · ")}
           </span>
           <label className="workspace-custom-snap-parts">
             <input

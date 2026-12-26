@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
 import type { GuideSection } from "@/lib/guideLinks";
 import { useMovablePanel } from "@/lib/useMovablePanel";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import {
   clampShapeMenuLength,
   parseShapeMenuSize,
@@ -37,6 +37,7 @@ const RESIZE_HANDLES: { id: string; x: -1 | 0 | 1; y: 0 | 1 }[] = [
 
 type ResizeDrag = {
   pointerId: number;
+  heldBy: Element | null;
   x: -1 | 0 | 1;
   y: 0 | 1;
   startX: number;
@@ -159,7 +160,7 @@ export function ShapeMenuPanel({
   }, [movable]);
 
   const onHandleDown = useCallback((event: PointerEvent<HTMLElement>, x: -1 | 0 | 1, y: 0 | 1) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragHeldByAnotherPointer(dragRef.current, event.pointerId)) return;
     const measured = measurePanel();
     const position = movable.currentPosition();
     const panel = movable.panelRef.current;
@@ -172,6 +173,7 @@ export function ShapeMenuPanel({
     const areaHeight = area.clientHeight;
     dragRef.current = {
       pointerId: event.pointerId,
+      heldBy: event.currentTarget,
       x,
       y,
       startX: event.clientX,
@@ -225,7 +227,7 @@ export function ShapeMenuPanel({
     const dy = y === 0 ? 0 : arrow[1] * KEY_STEP * measured.scale;
     if (dx === 0 && dy === 0) return;
     const drag: ResizeDrag = {
-      pointerId: -1,
+      pointerId: -1, heldBy: null,
       x,
       y,
       startX: 0,

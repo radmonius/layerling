@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import type * as THREE from "three";
 import type { ThreeState } from "@/components/workplane/ViewportOverlays";
@@ -27,7 +27,7 @@ const PAGE_STEP = 0.8;
 const REPEAT_DELAY_MS = 350;
 const REPEAT_EVERY_MS = 30;
 
-type Drag = { axis: Axis; pointerId: number; startPx: number; trackPx: number; metrics: ScrollAxisMetrics; window: number; moved: number; direction: THREE.Vector3 };
+type Drag = { axis: Axis; pointerId: number; heldBy: Element | null; startPx: number; trackPx: number; metrics: ScrollAxisMetrics; window: number; moved: number; direction: THREE.Vector3 };
 
 export function ViewScrollbars({ threeRef }: { threeRef: MutableRefObject<ThreeState | null> }) {
   useLanguage();
@@ -181,14 +181,17 @@ export function ViewScrollbars({ threeRef }: { threeRef: MutableRefObject<ThreeS
     if (repeat.current.interval !== null) window.clearInterval(repeat.current.interval);
     repeat.current = { timer: null, interval: null };
   };
+  /** Ends a drag whose pointer is gone; the bar it lit goes dark. */
+  const dropDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    trackX.current?.classList.remove("dragging");
+    trackY.current?.classList.remove("dragging");
+  };
   useEffect(() => {
     const clearOnBlur = () => {
       stopRepeat();
-      if (drag.current) {
-        drag.current = null;
-        trackX.current?.classList.remove("dragging");
-        trackY.current?.classList.remove("dragging");
-      }
+      dropDrag();
     };
     window.addEventListener("blur", clearOnBlur);
     return () => {
@@ -219,7 +222,8 @@ export function ViewScrollbars({ threeRef }: { threeRef: MutableRefObject<ThreeS
   };
 
   const onTrackDown = (axis: Axis) => (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragHeldByAnotherPointer(drag.current, event.pointerId)) return;
+    dropDrag();
     event.preventDefault();
     const now = read();
     const track = (axis === "x" ? trackX : trackY).current;
@@ -238,6 +242,7 @@ export function ViewScrollbars({ threeRef }: { threeRef: MutableRefObject<ThreeS
     drag.current = {
       axis,
       pointerId: event.pointerId,
+      heldBy: event.currentTarget,
       startPx: axis === "x" ? event.clientX : event.clientY,
       trackPx,
       metrics,

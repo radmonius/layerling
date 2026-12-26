@@ -11,7 +11,7 @@ layerling är ett designprogram för 3D-utskrift som körs direkt i webbläsaren
 
 Öppna [layerling.com](https://layerling.com/). Klicka på {{ui:dashboard.createDesign}} på startsidan. Redigeraren öppnas med en tom arbetsyta, rutnätet där allting tar form.
 
-Om du redan har en fil att fortsätta arbeta med väljer du {{ui:dashboard.importGeometry}}. Det fungerar för layerling-designer (`.lyl`) liksom för STL-, OBJ-, 3MF-, STEP- och SVG-filer.
+Om du redan har en fil att fortsätta arbeta med väljer du {{ui:dashboard.importGeometry}}. Det fungerar för layerling-designer (`.lyl`) liksom för STL-, OBJ-, 3MF-, STEP- och SVG-filer. Du kan också dra filen från filhanteraren till startsidan.
 
 Alla dina designer visas senare på startsidan med en förhandsgranskningsbild. De lagras i webbläsarens lokala utrymme och sparas automatiskt efter varje ändring, så det finns ingen spara-knapp. **layerling tar inget ansvar för designer som lagras i webbläsaren.** En webbläsare kan krascha eller få problem efter en uppdatering, så säkerhetskopiera dina designer då och då med {{ui:dashboard.backupAll}} på startsidan eller spara dem som filer. En säkerhetskopia läses tillbaka med {{ui:dashboard.restoreBackup}}. Hur du packar designer i en fil och delar dem vidare beskrivs i [Filer och lagring](chapter:files-and-saving). Om du vill ha en påminnelse slår du på {{ui:workspace.confirmTabClose}} i inställningarna (kugghjulet i rubrikraden): då frågar webbläsaren innan en flik med en öppen design stängs eller laddas om. Inställningen gäller för alla designer i den här webbläsaren.
 
@@ -34,7 +34,7 @@ Håll muspekaren över en knapp för att se dess namn. Om du är osäker på vad
 
 ### Klistra in
 
-{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) lägger till det du kopierade med {{ui:editor.tool.copy}} i designen. {{ui:common.duplicate}} kopierar och klistrar in i ett enda steg. När du klistrar in hamnar varje del en aning vid sidan av originalet. Delar från ett annat program kan hamna långt utanför plattan, och för dem finns {{ui:workspace.pasteCentered}} i inställningarna under {{ui:workspace.controls}}: då läggs delarna samlat mitt på arbetsytan. Vill du klistra in på ett visst ställe högerklickar du där och väljer {{ui:contextMenu.pasteHere}}, eller pekar på stället och trycker [[Ctrl]]+[[Shift]]+[[V]]. Delarna hamnar då tillsammans med sin mitt på stället och står på arbetsplanet.
+{{ui:editor.tool.paste}} ([[Ctrl]]+[[V]]) lägger till det du kopierade med {{ui:editor.tool.copy}} i designen. {{ui:common.duplicate}} kopierar och klistrar in i ett enda steg. När du klistrar in hamnar varje del en aning vid sidan av originalet. Delar från ett annat program kan hamna långt utanför plattan, och för dem finns {{ui:workspace.pasteCentered}} i inställningarna under {{ui:workspace.controls}}: då läggs delarna samlat mitt på arbetsytan. Vill du klistra in på ett visst ställe högerklickar du där och väljer {{ui:contextMenu.pasteHere}}, eller pekar på stället och trycker [[Ctrl]]+[[Shift]]+[[V]]. Delarna hamnar då tillsammans med sin mitt på stället och står på arbetsytan.
 
 ### Ta bort
 
@@ -54,7 +54,7 @@ Håll muspekaren över en knapp för att se dess namn. Om du är osäker på vad
 
 ### Byt namn på design
 
-{{ui:editor.renameProject}}: pennan bredvid namnet längst upp. Skriv det nya namnet och tryck [[Enter]].
+{{ui:editor.renameProject}}: pennan bredvid namnet längst upp. Skriv det nya namnet och tryck [[Enter]]. Knappen bredvid, {{ui:dashboard.nameAndDescription}}, öppnar ett enda fönster för båda, namnet och beskrivningen.
 
 ### Designnamn
 
@@ -82,7 +82,7 @@ Designens namn ({{ui:confirm.projectName}}) står längst upp. Klicka på det, s
 
 ### Enhet och skala
 
-Omkopplaren **mm | in** bredvid {{ui:inspector.snapGrid}} byter enhet, plattans rutnät och fäststeget för den aktuella designen. När designen innehåller byggklossar eller använder enheten **stud** visas en tredje knapp **stud** bredvid. Knappen för den valda enheten visar den skala du valt i inställningarna (cm, m eller ft i stället för mm eller in), och verktygstipset visar hela skalan, till exempel 1:10 (centimeter).
+Omkopplaren **mm | in** bredvid {{ui:inspector.snapGrid}} byter enhet, plattans rutnät och fäststeget för den aktuella designen. När designen innehåller byggklossar eller använder enheten **stud** visas en tredje knapp {{icon:BrickUnitIcon}} bredvid. Knappen för den valda enheten visar den skala du valt i inställningarna (cm, m eller ft i stället för mm eller in), och verktygstipset visar hela skalan, till exempel 1:10 (centimeter).
 
 ### Sidfoten
 
@@ -95,9 +95,9 @@ Listen visar också designens namn; klicka på det för att byta namn utan att l
 
 ### Förhandsvisning och presentation
 
-För att titta på modellen utan redigeraren runt omkring slår [[Ctrl]]+[[Alt]]+[[P]] på {{ui:viewMode.preview}}: menyfliksområdet, titelraden, sidfoten, objektlistan, egenskaperna och kamerafältet försvinner, och arbetsplanet med rutnätet och vykuben blir kvar. [[Ctrl]]+[[Alt]]+[[F]] slår på {{ui:viewMode.presentation}}: bara modellen blir kvar, utan arbetsplan och markering, och webbläsaren fyller skärmen, för att visa upp en design eller för en ren skärmbild. Samma tangent, [[Esc]] eller knappen uppe till höger ger tillbaka allt som det var; båda finns också i kommandosökningen. De fungerar också i en öppen skiss: i förhandsvisningen ritar du vidare, och [[Esc]] avslutar först linjen, verktyget och markeringen, sedan vyn; presentationen visar bara ritningen, som kan flyttas och zoomas, utan vridning. I presentationen snurrar [[T]] eller knappen {{ui:viewMode.turntable}} vyn långsamt runt modellen, för att visa den eller för en kort skärmvideo; att dra med musen håller den.
+För att titta på modellen utan redigeraren runt omkring slår [[Ctrl]]+[[Alt]]+[[P]] på {{ui:viewMode.preview}}: menyfliksområdet, titelraden, sidfoten, objektlistan, egenskaperna och kamerafältet försvinner, och arbetsytan med rutnätet och vykuben blir kvar. [[Ctrl]]+[[Alt]]+[[F]] slår på {{ui:viewMode.presentation}}: bara modellen blir kvar, utan arbetsyta och markering, och webbläsaren fyller skärmen, för att visa upp en design eller för en ren skärmbild. Samma tangent, [[Esc]] eller knappen uppe till höger ger tillbaka allt som det var; båda finns också i kommandosökningen. De fungerar också i en öppen skiss: i förhandsvisningen ritar du vidare, och [[Esc]] avslutar först linjen, verktyget och markeringen, sedan vyn; presentationen visar bara ritningen, som kan flyttas och zoomas, utan vridning. I presentationen snurrar [[T]] eller knappen {{ui:viewMode.turntable}} vyn långsamt runt modellen, för att visa den eller för en kort skärmvideo; att dra med musen håller den. Med flera byggplattor roterar vridbordet runt delarna på den aktuella plattan, och när du lämnar presentationen får du tillbaka vyn och zoomen från tidigare.
 
-![Förhandsgranskningsläget: bara arbetsplanet med rutnät, vykuben och modellen finns kvar, och knappen Lämna förhandsgranskning uppe till höger.](shot:preview-mode)
+![Förhandsgranskningsläget: bara arbetsytan med rutnät, vykuben och modellen finns kvar, och knappen Lämna förhandsgranskning uppe till höger.](shot:preview-mode)
 
 ## Din första del
 
@@ -119,7 +119,7 @@ Så här görs borrhål, spår och fickor. Kapitlet [Solider och hål](chapter:s
 
 När du öppnar layerling igen efter en uppdatering visar ett kort på startsidan vad som har tillkommit sedan ditt senaste besök: varje version sedan dess, med den nyaste först. Efter en längre tids uppehåll rullar du ned i kortet. Nedtill lägger {{ui:whatsNew.earlier}} även till versionerna från före ditt senaste besök. Stäng kortet med {{ui:whatsNew.dismiss}} så håller det sig borta tills nästa uppdatering kommer. {{ui:whatsNew.footerLink}} i sidfoten på startsidan visar de senaste nyheterna igen när som helst. I redigeraren öppnar knappen {{ui:whatsNew.footerLink}} bredvid {{ui:editor.guide}} uppe till höger, eller kommandosökningen, samma lista; den ligger kvar bredvid designen medan du provar nyheterna. Webbläsaren kommer ihåg vilken version du såg senast, och ingen information om dig lämnar datorn.
 
-Ibland står ett andra kort ovanför: ett meddelande från layerlings upphovsman, till exempel om ett uppehåll då svar dröjer längre. Det visas bara under de dagar det är tänkt för, och {{ui:whatsNew.dismiss}} tar bort det.
+Ibland står ett andra kort ovanför: ett meddelande från layerlings upphovsman, till exempel om ett uppehåll då svar dröjer längre. Det visas bara under de dagar det är tänkt för, och {{ui:announcement.hide}} tar bort det. Vissa, till exempel en julhälsning, står kvar de första dagarna och kan döljas först därefter.
 
 På en kopia av layerling på din egen dator eller server har meddelandet om tillgänglig uppdatering en knapp, {{ui:update.previewShow}}, som visar vad uppdateringen innehåller innan du installerar den. Listan hämtas från GitHub först när du trycker på knappen.
 

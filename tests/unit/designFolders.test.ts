@@ -19,7 +19,7 @@ import {
   suggestDesignFolderName,
   type DesignFolder,
 } from "@/lib/designFolders";
-import { backupEntryPaths, backupFolderPaths, packBackup, unpackBackup, unpackBackupFolders } from "@/lib/projectBackup";
+import { backupEntryPaths, backupFolderPaths, createBackupWriter, packBackup, unpackBackup, unpackBackupFolders } from "@/lib/projectBackup";
 
 /* Folders for the designs of this browser (#496). */
 
@@ -132,6 +132,27 @@ describe("changing folders", () => {
     expect(moveDesignFolder(clash, "b", null).find((folder) => folder.id === "b")?.name).toBe("Shelf 2");
   });
 
+  it("keeps folders with the longest names apart after a reload when one moves or its parent is deleted", () => {
+    const long = "a".repeat(80);
+    const clash: DesignFolder[] = [
+      { id: "a", name: long, parentId: null, createdAt: 1 },
+      { id: "p", name: "Parent", parentId: null, createdAt: 2 },
+      { id: "b", name: long, parentId: "p", createdAt: 3 },
+    ];
+    const numbered = `${"a".repeat(78)} 2`;
+    const namesAfterReload = (list: unknown) => childFolders(normalizeDesignFolders(JSON.parse(JSON.stringify(list))), null).map((entry) => entry.name);
+    expect(namesAfterReload(moveDesignFolder(clash, "b", null)).sort()).toEqual([numbered, long, "Parent"].sort());
+    expect(namesAfterReload(deleteDesignFolder(clash, [], "p").folders).sort()).toEqual([numbered, long].sort());
+  });
+
+  it("leaves no space at the end of a name cut at the limit, so it stays the same after a reload", () => {
+    const cut = "a".repeat(79);
+    const made = createDesignFolder([], `${cut} x`, null, "n", 1);
+    expect(made[0].name).toBe(cut);
+    expect(renameDesignFolder(made, "n", `${cut} y`)[0].name).toBe(cut);
+    expect(normalizeDesignFolders([{ id: "n", name: `${cut} x`, parentId: null, createdAt: 1 }])[0].name).toBe(cut);
+  });
+
   it("deletes a folder and nothing in it: designs and folders move one level up", () => {
     const { folders: left, designs: kept } = deleteDesignFolder(folders, designs, "a");
     expect(left.map((folder) => folder.id).sort()).toEqual(["b", "c"]);
@@ -203,6 +224,39 @@ describe("folders in a backup", () => {
     expect(unpackBackupFolders(zip)).toEqual([["Brackets", "Shelf"], ["Garden"]]);
     // They are no designs.
     expect(unpackBackup(zip).map((entry) => entry.name)).toEqual(["Cup.lyl"]);
+  });
+
+  it("restores same-named designs to distinct folders when only the spacing differs", async () => {
+    const paths = [["Workshop", "Box A"], ["Workshop", "Box  A"]];
+    const writer = createBackupWriter();
+    const files = backupEntryPaths(paths.map((folder) => ({ name: "Test  part", folder })));
+    files.forEach((file, index) => writer.add(file, Uint8Array.of(index + 1)));
+
+    const entries = unpackBackup(new Uint8Array(await writer.finish().arrayBuffer()));
+    expect(entries).toEqual(paths.map((folder, index) => ({
+      folder, name: "Test part.lyl", bytes: Uint8Array.of(index + 1),
+    })));
+  });
+
+  it("restores both empty folders even when their parent names differ only in spacing", async () => {
+    const paths = [["Box A", "Empty"], ["Box  A", "Empty"]];
+    const writer = createBackupWriter();
+    for (const path of backupFolderPaths(paths)) writer.add(path, new Uint8Array());
+
+    const empty = unpackBackupFolders(new Uint8Array(await writer.finish().arrayBuffer()));
+    let restored: DesignFolder[] = [];
+    let id = 0;
+    for (const path of empty) {
+      restored = ensureFolderPath(restored, path, () => String(++id), 1).folders;
+    }
+    const leaves = restored.filter((folder) => folder.name === "Empty");
+    expect(leaves.map((folder) => folderPathNames(restored, folder.id))).toEqual(paths);
+  });
+
+  it("leaves no space at either end of a folder's name, also after its dots are gone and it is cut (PR #2979)", () => {
+    const long = `${"a".repeat(118)}   b`;
+    const folders = [[".  Box"], [`.${" ".repeat(130)}x`], ["...   "], [long], [". .hidden"]];
+    expect(backupFolderPaths(folders)).toEqual(["Box", "x", "folder", "a".repeat(118), "hidden"].map((name) => `Folders/${name}/`));
   });
 
   it("makes a path safe however a folder is called", () => {

@@ -11,7 +11,7 @@ layerling ist ein Konstruktionsprogramm für den 3D-Druck, das direkt im Browser
 
 Öffne [layerling.com](https://layerling.com/). Auf der Startseite klickst du auf {{ui:dashboard.createDesign}}. Damit öffnet sich der Editor mit einer leeren Arbeitsebene, dem Gitter, auf dem alles entsteht.
 
-Hast du schon eine Datei, die du weiterbearbeiten willst, nimmst du {{ui:dashboard.importGeometry}}. Das geht mit layerling-Entwürfen (`.lyl`) genauso wie mit STL-, OBJ-, 3MF-, STEP- oder SVG-Dateien.
+Hast du schon eine Datei, die du weiterbearbeiten willst, nimmst du {{ui:dashboard.importGeometry}}. Das geht mit layerling-Entwürfen (`.lyl`) genauso wie mit STL-, OBJ-, 3MF-, STEP- oder SVG-Dateien. Du kannst die Datei auch aus dem Dateimanager auf die Startseite ziehen.
 
 Alle deine Entwürfe erscheinen später auf der Startseite mit einem Vorschaubild. Sie liegen im Speicher deines Browsers und werden bei jeder Änderung automatisch gesichert. Ein Knopf zum Speichern gibt es deshalb nicht. **layerling übernimmt keine Verantwortung für Entwürfe, die im Browser gespeichert sind.** Ein Browser kann Fehler machen, und ein Update kann Probleme bereiten. Sichere deine Entwürfe deshalb von Zeit zu Zeit mit {{ui:dashboard.backupAll}} auf der Startseite oder speichere sie als Dateien. Eine Sicherung holst du mit {{ui:dashboard.restoreBackup}} zurück. Wie du Entwürfe in eine Datei packst und weitergibst, steht im Kapitel [Dateien und Speichern](chapter:dateien-und-speichern). Wenn du eine Gedächtnisstütze möchtest, schalte in den Einstellungen (Zahnrad in der Titelzeile) {{ui:workspace.confirmTabClose}} ein: Der Browser fragt dann, bevor ein Tab mit offenem Entwurf geschlossen oder neu geladen wird. Die Einstellung gilt für jeden Entwurf in diesem Browser.
 
@@ -54,7 +54,7 @@ Fahre mit der Maus über einen Knopf, dann siehst du seinen Namen. Wenn du nicht
 
 ### Entwurf umbenennen
 
-{{ui:editor.renameProject}}: der Stift neben dem Namen ganz oben. Tippe den neuen Namen und drücke [[Enter]].
+{{ui:editor.renameProject}}: der Stift neben dem Namen ganz oben. Tippe den neuen Namen und drücke [[Enter]]. Der Knopf daneben, {{ui:dashboard.nameAndDescription}}, öffnet ein Fenster für beides, den Namen und die Beschreibung.
 
 ### Entwurfsname
 
@@ -82,7 +82,7 @@ Der Name des Entwurfs ({{ui:confirm.projectName}}) steht ganz oben. Klicke ihn a
 
 ### Einheit und Maßstab
 
-Der Schalter **mm | in** neben {{ui:inspector.snapGrid}} ändert die Einheit, das Raster der Platte und die Fangstufe, für diesen Entwurf. Enthält der Entwurf Bausteine oder nutzt er die Einheit **stud**, erscheint daneben eine dritte Taste **stud**. Die Taste der gewählten Einheit nennt den Maßstab aus den Einstellungen (cm, m oder ft statt mm oder in), ihr Hinweistext den ganzen Maßstab, zum Beispiel 1:10 (Zentimeter).
+Der Schalter **mm | in** neben {{ui:inspector.snapGrid}} ändert die Einheit, das Raster der Platte und die Fangstufe, für diesen Entwurf. Enthält der Entwurf Bausteine oder nutzt er die Einheit **stud**, erscheint daneben eine dritte Taste {{icon:BrickUnitIcon}}. Die Taste der gewählten Einheit nennt den Maßstab aus den Einstellungen (cm, m oder ft statt mm oder in), ihr Hinweistext den ganzen Maßstab, zum Beispiel 1:10 (Zentimeter).
 
 ### Die Fußzeile
 
@@ -95,7 +95,7 @@ Die Leiste zeigt auch den Namen des Entwurfs; ein Klick darauf benennt ihn um, o
 
 ### Vorschau und Präsentation
 
-Um das Modell ohne den Editor drumherum anzusehen, schaltet [[Strg]]+[[Alt]]+[[P]] die {{ui:viewMode.preview}} ein: Menüband, Titelzeile, Fußzeile, Objektliste, Eigenschaften und Kameraleiste verschwinden, die Arbeitsebene mit ihrem Raster und der Ansichtswürfel bleiben. [[Strg]]+[[Alt]]+[[F]] schaltet die {{ui:viewMode.presentation}} ein: Nur das Modell bleibt, ohne Arbeitsebene und Auswahl, und der Browser füllt den Bildschirm, zum Vorführen eines Entwurfs oder für ein sauberes Bildschirmfoto. Dieselbe Taste, [[Esc]] oder der Knopf oben rechts stellt alles wieder her, wie es war; beide stehen auch in der Befehlssuche. Sie gehen auch in einer offenen Skizze: In der Vorschau zeichnest du weiter, und [[Esc]] beendet erst die Linie, das Werkzeug und die Auswahl, dann die Ansicht; die Präsentation zeigt nur die Zeichnung zum Verschieben und Zoomen, ohne Drehteller. In der Präsentation dreht [[T]] oder der Knopf {{ui:viewMode.turntable}} die Ansicht langsam um das Modell, zum Vorführen oder für ein kurzes Bildschirmvideo; Ziehen mit der Maus hält sie an.
+Um das Modell ohne den Editor drumherum anzusehen, schaltet [[Strg]]+[[Alt]]+[[P]] die {{ui:viewMode.preview}} ein: Menüband, Titelzeile, Fußzeile, Objektliste, Eigenschaften und Kameraleiste verschwinden, die Arbeitsebene mit ihrem Raster und der Ansichtswürfel bleiben. [[Strg]]+[[Alt]]+[[F]] schaltet die {{ui:viewMode.presentation}} ein: Nur das Modell bleibt, ohne Arbeitsebene und Auswahl, und der Browser füllt den Bildschirm, zum Vorführen eines Entwurfs oder für ein sauberes Bildschirmfoto. Dieselbe Taste, [[Esc]] oder der Knopf oben rechts stellt alles wieder her, wie es war; beide stehen auch in der Befehlssuche. Sie gehen auch in einer offenen Skizze: In der Vorschau zeichnest du weiter, und [[Esc]] beendet erst die Linie, das Werkzeug und die Auswahl, dann die Ansicht; die Präsentation zeigt nur die Zeichnung zum Verschieben und Zoomen, ohne Drehteller. In der Präsentation dreht [[T]] oder der Knopf {{ui:viewMode.turntable}} die Ansicht langsam um das Modell, zum Vorführen oder für ein kurzes Bildschirmvideo; Ziehen mit der Maus hält sie an. Bei mehreren Druckplatten dreht der Drehteller um die Teile der aktuellen Platte, und wer die Präsentation verlässt, bekommt Ansicht und Zoom von vorher zurück.
 
 ![Der Vorschau-Modus: nur die Arbeitsebene mit Raster, der Ansichtswürfel und das Modell bleiben, oben rechts der Knopf zum Verlassen der Vorschau.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Genau so entstehen Bohrungen, Nuten und Taschen. Das Kapitel [Körper und Ausspa
 
 Wenn du layerling nach einer Aktualisierung wieder öffnest, zeigt dir eine Karte auf der Startseite, was seit deinem letzten Besuch dazugekommen ist: jede Version seitdem, die neueste zuerst. Warst du lange weg, rollst du in der Karte nach unten. Darunter holt {{ui:whatsNew.earlier}} auch die Versionen von vor deinem letzten Besuch dazu. Mit {{ui:whatsNew.dismiss}} schließt du sie, und sie bleibt bis zur nächsten Aktualisierung weg. {{ui:whatsNew.footerLink}} in der Fußzeile der Startseite zeigt die letzten Neuerungen jederzeit wieder. Im Editor öffnet der Knopf {{ui:whatsNew.footerLink}} neben {{ui:editor.guide}} oben rechts dieselbe Liste, ebenso die Befehlssuche; sie bleibt neben deinem Entwurf offen, während du das Neue ausprobierst. Der Browser merkt sich die zuletzt gesehene Version, und nichts über dich verlässt ihn.
 
-Ab und zu steht darüber eine zweite Karte: eine Nachricht vom Autor von layerling, etwa zu einer Pause, in der Antworten länger dauern. Sie erscheint nur in den Tagen, für die sie gedacht ist, und {{ui:whatsNew.dismiss}} blendet sie aus.
+Ab und zu steht darüber eine zweite Karte: eine Nachricht vom Autor von layerling, etwa zu einer Pause, in der Antworten länger dauern. Sie erscheint nur in den Tagen, für die sie gedacht ist, und {{ui:announcement.hide}} blendet sie aus. Manche, etwa ein Festtagsgruß, bleiben die ersten Tage stehen und lassen sich erst danach ausblenden.
 
 Bei einer Kopie von layerling auf deinem eigenen Rechner oder Server hat der Hinweis „Update verfügbar“ einen Knopf, {{ui:update.previewShow}}, der auflistet, was das Update bringt, bevor du es einspielst. Die Liste wird nur beim Drücken des Knopfs von GitHub geholt.
 

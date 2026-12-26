@@ -8,10 +8,13 @@ import {
   fitCone,
   fitCylinder,
   fitPlane,
+  fitSlightCone,
   fitSphere,
   fitTorus,
+  hypot3,
   maxDistance,
   maxOf,
+  minOf,
   norm,
   refine,
   sameSurface,
@@ -61,6 +64,8 @@ export type MeshSegmentation = {
   tolerance: number;
   /** True when the search hit its time budget and stopped early, leaving remaining triangles as facets. */
   timedOut?: boolean;
+  /** Somewhere a cone fits that is almost a cylinder and was not taken (SegmentationOptions.slightCones); looked for with `freeNumbers` or `noteSlightCones` only. */
+  slightConeSeen?: boolean;
 };
 
 export type SegmentationOptions = {
@@ -72,6 +77,25 @@ export type SegmentationOptions = {
    * are only joined where that takes no fitting.
    */
   budgetMs?: number;
+  /**
+   * The end of everything, the flat faces and the joining too, counted from the start: what is not reached by then is
+   * a facet for each triangle. A caller that gives the search a share of its time only says here when all of it is
+   * up; default half a second after budgetMs.
+   */
+  finishMs?: number;
+  /**
+   * No saved edge or face number refers to the result (Make exact, the STEP export): a ring is then found whole where
+   * its strips were a face each. Left out, every mesh comes out with the faces and the numbers it always had, which a
+   * fillet saved on a mesh is found again by.
+   */
+  freeNumbers?: boolean;
+  /**
+   * Take cones of less than half a degree to the side too (a post that tapers by a hair), down to 0.06. Left out, they
+   * are not, as on a mesh a little off its surfaces a cylinder passes for one; `slightConeSeen` then tells.
+   */
+  slightCones?: boolean;
+  /** Tell in `slightConeSeen` also without `freeNumbers`. The faces found are the same. */
+  noteSlightCones?: boolean;
 };
 
 /** Corners at the same place (to a tenth of a micrometre) become one point. */
@@ -133,6 +157,9 @@ const SMOOTH_ANGLE = 50 * DEG;
 /** A triangle of a curved face faces this close to the surface's own normal at its middle. */
 const NORMAL_SLACK = 35 * DEG;
 
+/** Steps the first guess at a ring gets to come near enough: made from a narrow band, it has the tube right and the ring's own radius up to half too small. */
+const RING_APPROACH = 8;
+
 /** How far a corner may lie off its surface, unless told otherwise: float accuracy of an STL of this size, at least 2 µm. */
 export function defaultTolerance(diagonal: number) {
   return Math.max(0.002, diagonal * 1e-5);
@@ -154,8 +181,19 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
   if (T < 4) return null;
   const startedAt = Date.now();
   let timedOut = false;
+  let slightConeSeen = false;
+  // Patches it is looked for on. A figure has none on ten thousand of them; a tapered face showed after 350 at the latest.
+  let slightConeLooks = (options.freeNumbers || options.noteSlightCones) && !options.slightCones ? 500 : 0;
   const overdue = () => {
     if (options.budgetMs !== undefined && Date.now() - startedAt > options.budgetMs) {
+      timedOut = true;
+      return true;
+    }
+    return false;
+  };
+  const finishMs = options.finishMs ?? (options.budgetMs === undefined ? undefined : options.budgetMs + 500);
+  const late = () => {
+    if (finishMs !== undefined && Date.now() - startedAt > finishMs) {
       timedOut = true;
       return true;
     }
@@ -270,8 +308,10 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
   };
   const byArea = [...Array(T).keys()].sort((a, b) => areas[b] - areas[a]);
   const tentative = new Set<number>();
+  let asked = 0;
   for (const seed of byArea) {
     if (regionOfTriangle[seed] >= 0) continue;
+    if ((asked += 1) % 256 === 0 && late()) break;
     const { tris, plane } = growPlane(seed, (t) => regionOfTriangle[t] < 0, COPLANAR_ANGLE);
     const id = addRegion(plane, tris, false);
     // A strip of a divided curve: most of its outline runs along shallow creases (a cylinder's strip may still end at
@@ -394,7 +434,7 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     const vn: V3[] = new Array(ids.length);
     for (let i = 0; i < ids.length; i += 1) {
       const x = sumX[i], y = sumY[i], z = sumZ[i];
-      const l = Math.hypot(x, y, z);
+      const l = hypot3(x, y, z);
       vn[i] = l > 0 ? [x / l, y / l, z / l] : [0, 0, 1];
     }
     return { ids, points, normals: vn };
@@ -404,14 +444,17 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     return sign * dot(n, normals[t]) >= Math.cos(NORMAL_SLACK);
   };
   const KINDS = ["cylinder", "cone", "sphere", "torus"] as const;
-  const fitKind = (kind: (typeof KINDS)[number], tris: number[], precomputed?: { points: V3[]; normals: V3[] }): AnalyticSurface | null => {
+  type Kind = (typeof KINDS)[number] | "slightCone";
+  const kindsLookedFor: readonly Kind[] = options.slightCones ? [...KINDS, "slightCone"] : KINDS;
+  const fitKind = (kind: Kind, tris: number[], precomputed?: { points: V3[]; normals: V3[] }, approach?: number): AnalyticSurface | null => {
     const { points, normals: vn } = precomputed ?? cornersWithNormals(tris);
     if (points.length < 6) return null;
     // A closed-form fit far off is not refined: on a freeform patch most kinds are, and refining them all is slow.
-    const fit = { gate: Math.max(tolerance * 50, diagonal * 2e-3), iterations: 15 };
+    const fit = { gate: Math.max(tolerance * 50, diagonal * 2e-3), iterations: 15, approach };
     try {
       if (kind === "cylinder") return fitCylinder(points, vn, fit);
       if (kind === "cone") return fitCone(points, vn, fit);
+      if (kind === "slightCone") return fitSlightCone(points, vn, fit);
       if (kind === "sphere") return fitSphere(points, fit);
       return fitTorus(points, vn, fit);
     } catch {
@@ -446,17 +489,17 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
    * that fit the corners, the one whose chords stand off least wins, the simpler one when they are about even.
    */
   type Candidate = { surface: AnalyticSurface; sign: number; tris: number[]; chord: number };
-  const fitCurved = (seed: number, patch: number[]): Candidate[] => {
+  const fitCurved = (seed: number, patch: number[], kinds: readonly Kind[]): Candidate[] => {
     const found: Candidate[] = [];
     const patchCorners = cornersWithNormals(patch);
     if (patchCorners.points.length < 6) return found;
     if (maxDistance(fitPlane(patchCorners.points), patchCorners.points) <= tolerance) return found;
-    for (const kind of KINDS) {
+    for (const kind of kinds) {
       let tris = patch;
       for (let round = 0; round < 4 && tris.length >= 3; round += 1) {
         const currentCorners = round === 0 ? patchCorners : cornersWithNormals(tris);
         const s = fitKind(kind, tris, currentCorners);
-        if (!s || !surfaceIsSane(s, diagonal)) break;
+        if (!s || !surfaceIsSane(s, diagonal, kind === "slightCone" || options.slightCones)) break;
         const off = tris.map((t) => worstOff(s, t));
         if (off.every((d) => d <= tolerance)) {
           const sign = Math.sign(tris.reduce((sum, t) => sum + dot(surfaceNormal(s, centroids[t]), normals[t]) * areas[t], 0)) || 1;
@@ -474,7 +517,12 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     }
     return found;
   };
-  const growCurved = (seedTris: number[], start: { surface: AnalyticSurface; sign: number }, limit = Infinity) => {
+  /**
+   * A face growing from a patch: it stops at a limit of triangles and goes on from there when given more room. The
+   * trials below ask for more and more room, and began again from the patch each time, and once more for the face
+   * itself: most of the time went into growing the same triangles over again.
+   */
+  const growingFrom = (seedTris: number[], start: { surface: AnalyticSurface; sign: number }) => {
     let { surface } = start;
     const { sign } = start;
     const tris = seedTris.slice();
@@ -491,29 +539,42 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
       }
       fittedAt = tris.length;
     };
-    for (let round = 0; round < 200; round += 1) {
-      const rejected = new Set<number>();
-      for (let i = 0; i < tris.length; i += 1) {
-        // Out of time: the face ends here, and what it has not reached is left for facets.
-        if (i % 256 === 255 && overdue()) return { tris, surface };
-        const t = tris[i];
-        for (let k = 0; k < 3; k += 1) {
-          const o = neighbors[t * 3 + k];
-          if (inRegion.has(o) || !isFree(o) || crease(t, k) > SMOOTH_ANGLE) continue;
-          if (tris.length >= limit) return { tris, surface };
-          if (!fits(o)) { rejected.add(o); continue; }
-          inRegion.add(o);
-          tris.push(o);
-          if (tris.length > fittedAt * 1.5 + 4) refit();
+    // Where it is: the round, the triangle looked at and its side, and who was turned away in this round.
+    let round = 0;
+    let i = 0;
+    let k = 0;
+    let rejected = new Set<number>();
+    let done = false;
+    const upTo = (limit: number) => {
+      for (; !done && round < 200; round += 1) {
+        for (; i < tris.length; i += 1) {
+          // Out of time: the face ends here, and what it has not reached is left for facets.
+          if (k === 0 && i % 256 === 255 && overdue()) return { tris, surface };
+          const t = tris[i];
+          for (; k < 3; k += 1) {
+            const o = neighbors[t * 3 + k];
+            if (inRegion.has(o) || !isFree(o) || crease(t, k) > SMOOTH_ANGLE) continue;
+            if (tris.length >= limit) return { tris, surface };
+            if (!fits(o)) { rejected.add(o); continue; }
+            inRegion.add(o);
+            tris.push(o);
+            if (tris.length > fittedAt * 1.5 + 4) refit();
+          }
+          k = 0;
         }
+        // A surface fitted to a small patch can be a hair off further away: fit to all of it once more and try again.
+        if (rejected.size === 0 || fittedAt === tris.length) break;
+        refit();
+        if (![...rejected].some((t) => fits(t))) break;
+        i = 0;
+        rejected = new Set();
       }
-      // A surface fitted to a small patch can be a hair off further away: fit to all of it once more and try again.
-      if (rejected.size === 0 || fittedAt === tris.length) break;
-      refit();
-      if (![...rejected].some((t) => fits(t))) break;
-    }
-    return { tris, surface };
+      done = true;
+      return { tris, surface };
+    };
+    return { upTo };
   };
+  const growCurved = (seedTris: number[], start: { surface: AnalyticSurface; sign: number }) => growingFrom(seedTris, start).upTo(Infinity);
   const spanOf = (angles: number[]) => {
     const sorted = angles.slice().sort((x, y) => x - y);
     let gap = sorted[0] + 2 * Math.PI - sorted[sorted.length - 1];
@@ -560,7 +621,7 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
   const attempted = new Set<number>();
   // Each triangle's score once, not twice per comparison of the sort (Antigravity, 04.12.2026; the same order).
   const scores = new Float64Array(T);
-  const free = [...Array(T).keys()].filter(isFree);
+  const free = late() ? [] : [...Array(T).keys()].filter(isFree);
   for (const t of free) scores[t] = interiorScore(t);
   const remaining = free.sort((a, b) => scores[b] - scores[a]);
   function interiorScore(t: number) {
@@ -583,7 +644,12 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
         if (patch.length < 3) continue;
         if (triedPatches.some((prev) => prev.length === patch.length && prev.every((t, i) => t === patch[i]))) continue;
         triedPatches.push(patch);
-        candidates.push(...fitCurved(seed, patch));
+        candidates.push(...fitCurved(seed, patch, kindsLookedFor));
+        if (slightConeLooks > 0) {
+          slightConeLooks -= 1;
+          slightConeSeen = fitCurved(seed, patch, ["slightCone"]).length > 0;
+          if (slightConeSeen) slightConeLooks = 0;
+        }
       }
       // The smaller patches only where the larger ones found nothing (a narrow face between two others).
       if (candidates.length > 0) break;
@@ -602,11 +668,11 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
       continue;
     }
     // Those that reach the trial's limit try again with more room, until one of them stops before the others.
-    let contenders = candidates.map((candidate) => ({ candidate, area: 0, full: true }));
+    let contenders = candidates.map((candidate) => ({ candidate, growing: growingFrom(candidate.tris, candidate), area: 0, full: true }));
     for (let limit = 300; contenders.length > 1 && contenders.some((c) => c.full) && !overdue(); limit *= 4) {
       for (const c of contenders) {
         if (!c.full) continue;
-        const trial = growCurved(c.candidate.tris, c.candidate, limit);
+        const trial = c.growing.upTo(limit);
         c.area = trial.tris.reduce((sum, t) => sum + areas[t], 0);
         c.full = trial.tris.length >= limit;
       }
@@ -617,8 +683,7 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
       if (limit > T) break;
     }
     contenders.sort((a, b) => a.candidate.chord - b.candidate.chord);
-    const found = contenders[0].candidate;
-    let grown = growCurved(found.tris, found);
+    let grown = contenders[0].growing.upTo(Infinity);
     // A band round the tube of a ring lies on a sphere exactly (two of the tube's circles always do), and nearly on a
     // cylinder or a cone; a torus fitted to the few triangles round a seed is too uncertain to stand against them.
     // So where the face stopped in the middle of a smooth area, a torus is fitted to it and what lies round it, and
@@ -642,7 +707,7 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
         from = until;
       }
       if (wide.length > grown.tris.length) {
-        let torus = fitKind("torus", wide);
+        let torus = fitKind("torus", wide, undefined, options.freeNumbers ? RING_APPROACH : undefined);
         if (torus && !wide.every((t) => worstOff(torus!, t) <= tolerance)) {
           // Close, but not yet to the tolerance: a torus has seven numbers to settle, and a start from a narrow band.
           try {
@@ -665,14 +730,21 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     // A curved face needs a few triangles and must really bend: round its axis (and round a torus's tube) at least a
     // little, a sphere over a small cap. A wrong surface that fits a small patch of a freeform one does not.
     if (grown.tris.length < 4) continue;
-    const accepted = bendsEnough(grown.surface, grown.tris);
+    let accepted = bendsEnough(grown.surface, grown.tris);
     if (!accepted) continue;
+    if (options.slightCones && isSlightCone(accepted)) accepted = cylinderInstead(accepted, cornersOf(grown.tris), tolerance) ?? accepted;
     addRegion(accepted, grown.tris, false);
   }
 
   // 3. What is left: flat pieces, a triangle or a few coplanar ones each.
+  let outOfTime = late();
   for (const seed of byArea) {
     if (!isFree(seed)) continue;
+    if (!outOfTime && (asked += 1) % 256 === 0) outOfTime = late();
+    if (outOfTime) {
+      addRegion({ kind: "plane", normal: normals[seed], offset: dot(normals[seed], P[mesh.triangles[seed][0]]) }, [seed], true);
+      continue;
+    }
     const { tris, plane } = growPlane(seed, isFree, COPLANAR_ANGLE);
     // A facet of a freeform area: one or two small triangles with only shallow creases round them. Only such a piece
     // is looked at: asking every triangle of a large flat face whether each neighbour is one of its own took a
@@ -692,6 +764,13 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
   // The tentative flat pieces that no curved face took are back above; drop the emptied ones.
   const live = regions.filter((r) => r.triangles.some((t) => regionOfTriangle[t] === r.id));
   for (const r of live) r.triangles = r.triangles.filter((t) => regionOfTriangle[t] === r.id);
+  const numbered = (faces: MeshRegion[]): MeshSegmentation => {
+    const renumber = new Map(faces.map((r, i) => [r.id, i]));
+    faces.forEach((r, i) => { r.id = i; });
+    for (let t = 0; t < T; t += 1) regionOfTriangle[t] = renumber.get(regionOfTriangle[t])!;
+    return { mesh, regions: faces, regionOfTriangle, neighbors, normals, areas, tolerance, ...(timedOut ? { timedOut: true } : {}), ...(slightConeSeen ? { slightConeSeen: true } : {}) };
+  };
+  if (outOfTime) return numbered(live);
 
   // Steps 4 and 5, once on the faces as they were found and once more after the seams are drawn (5b): only then
   // are the surfaces exact enough for the two halves of one rounding to be seen as one.
@@ -706,17 +785,20 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
       return root;
     };
     const byId = new Map(live.map((r) => [r.id, r]));
-    const pointsOf = new Map(live.map((r) => [r.id, cornersOf(r.triangles)]));
+    // Only faces are joined; the corners of a quarter of a million facets took a second for nothing.
+    const pointsOf = new Map(live.filter((r) => !r.facet).map((r) => [r.id, cornersOf(r.triangles)]));
     // Two faces meet along many edges and are asked at each: one answer for the two as they are now (a face that has
     // taken another in is a new one). A ring found as seventy bands asked the same fit six thousand times over.
     const grownBy = new Map<number, number>();
     const apart = new Set<string>();
-    for (const r of live) {
+    joining: for (const r of live) {
       if (r.facet) continue;
+      if (late()) break;
       // Its own triangles as they were when its turn came: what it takes in below is added to the same list.
       const own = r.triangles;
       const ownCount = own.length;
       for (let at = 0; at < ownCount; at += 1) for (let k = 0; k < 3; k += 1) {
+        if (k === 0 && at % 256 === 255 && late()) break joining;
         const t = own[at];
         const other = regionOfTriangle[neighbors[t * 3 + k]];
         if (other === r.id) continue;
@@ -790,6 +872,7 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     let bridged = false;
     for (const small of bySize) {
       if (small.triangles.length === 0) continue;
+      if ((asked += 1) % 256 === 0 && late()) break;
       const smallArea = regionArea(small);
       const touching = new Set<number>();
       const allTouching = new Set<number>();
@@ -802,7 +885,8 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
       let absorbed = false;
       for (const id of touching) {
         const big = merged[id];
-        if (big.surface.kind === "plane" || regionArea(big) < smallArea * 3) continue;
+        // A band of a slight cone lies on a sphere as well: those go to the cone at up to its own size.
+        if (big.surface.kind === "plane" || regionArea(big) < smallArea * (options.slightCones && isSlightCone(big.surface) ? 1 : 3)) continue;
         let sign = signs.get(id);
         if (sign === undefined) {
           sign = Math.sign(big.triangles.reduce((sum, t) => sum + dot(surfaceNormal(big.surface, centroids[t]), normals[t]) * areas[t], 0)) || 1;
@@ -920,6 +1004,7 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     }
     const changed = new Set<number>();
     while (queue.length > 0) {
+      if ((asked += 1) % 256 === 0 && late()) break;
       const t = queue.pop()!;
       queued[t] = 0;
       const own = merged[regionOfTriangle[t]];
@@ -1036,13 +1121,11 @@ export function segmentMesh(mesh: WeldedMesh, options: SegmentationOptions = {})
     signOfFace.delete(small.id);
   }
   const kept = merged.filter((r) => r.triangles.length > 0);
-  const renumber = new Map(kept.map((r, i) => [r.id, i]));
-  kept.forEach((r, i) => { r.id = i; });
-  for (let t = 0; t < T; t += 1) regionOfTriangle[t] = renumber.get(regionOfTriangle[t])!;
+  const found = numbered(kept);
 
   // 6. A flat side that runs into a cylinder at almost no angle (a hull's, a slot's) set onto it exactly (#1442).
   touchPlanesToCylinders(kept, regionOfTriangle, neighbors, crease, (t) => mesh.triangles[t].map((v) => P[v]), tolerance);
-  return { mesh, regions: kept, regionOfTriangle, neighbors, normals, areas, tolerance, ...(timedOut ? { timedOut: true } : {}) };
+  return found;
 }
 
 function distanceTo(s: AnalyticSurface, p: V3) {
@@ -1086,13 +1169,32 @@ function curvedRadiusAt(s: AnalyticSurface, p: V3): number {
   }
 }
 
+/** A cone of less than this to the side is a cylinder unless told otherwise (SegmentationOptions.slightCones), and of less than SLIGHT_CONE_ANGLE always. */
+const MIN_CONE_ANGLE = 0.5 * DEG;
+const SLIGHT_CONE_ANGLE = 0.06 * DEG;
+
+/** A cone that is only taken where slightly tapered faces are looked for (SegmentationOptions.slightCones). */
+export const isSlightCone = (s: AnalyticSurface): s is Extract<AnalyticSurface, { kind: "cone" }> => s.kind === "cone" && s.halfAngle <= MIN_CONE_ANGLE;
+
+/** The cylinder these corners lie on as well as on the cone, or null where only the cone will do. */
+export function cylinderInstead(cone: Extract<AnalyticSurface, { kind: "cone" }>, corners: V3[], tolerance: number): AnalyticSurface | null {
+  const along = corners.map((p) => dot(sub(p, cone.apex), cone.axis));
+  const middle = (minOf(along) + maxOf(along)) / 2;
+  try {
+    const cylinder = refine({ kind: "cylinder", origin: add(cone.apex, scale(cone.axis, middle)), axis: cone.axis, radius: middle * Math.tan(cone.halfAngle) }, corners, 20);
+    return maxDistance(cylinder, corners) <= tolerance ? cylinder : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A fitted surface that is no use as a face: a radius many times the part, a cone almost flat or almost a cylinder. */
-function surfaceIsSane(s: AnalyticSurface, diagonal: number) {
+function surfaceIsSane(s: AnalyticSurface, diagonal: number, slightCones = false) {
   switch (s.kind) {
     case "plane": return true;
     case "cylinder": return s.radius > 1e-3 && s.radius < diagonal * 50;
     case "sphere": return s.radius > 1e-3 && s.radius < diagonal * 50;
-    case "cone": return s.halfAngle > 0.5 * DEG && s.halfAngle < 89.5 * DEG;
+    case "cone": return s.halfAngle > (slightCones ? SLIGHT_CONE_ANGLE : MIN_CONE_ANGLE) && s.halfAngle < 89.5 * DEG;
     case "torus": return s.minor > 1e-3 && s.major > 1e-4 && s.minor < diagonal * 50 && s.major < diagonal * 50;
   }
 }

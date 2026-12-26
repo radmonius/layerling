@@ -6,7 +6,7 @@ import type { Brep } from "@/lib/brepKernel";
 const factories = new Set<keyof Brep>([
   "box", "cylinder", "cone", "sphere", "ellipsoid", "translate", "rotate",
   "scale", "mirror", "compound", "applyMatrix", "fromBREP", "cutAll",
-  "fuseAll", "clone", "importSTEP", "getSolids", "getFaces",
+  "fuseAll", "clone", "importSTEP", "getSolids", "getShells", "getFaces",
 ]);
 
 type Handle = { delete(): void; disposed?: boolean };
@@ -38,11 +38,11 @@ export function stepHandleScope(module: Brep) {
   });
   return {
     brep,
-    release() {
+    release(dispose: (handle: Handle) => void = handle => handle.delete()) {
       for (const handle of owned) {
         try {
           // An earlier cut or parent disposal can already have released this wrapper.
-          if (!handle.disposed) handle.delete();
+          if (!handle.disposed) dispose(handle);
         } catch {
           // Finish the remaining handles without masking an operation error.
         }

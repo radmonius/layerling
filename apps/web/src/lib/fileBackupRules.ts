@@ -1,3 +1,5 @@
+import { sliceStartSafe } from "@/lib/exportNames";
+
 /*
  * The rules of the automatic backups, without the browser storage they act on, so they can be tested on their own:
  * the settings, which backups go when there are too many, the names of the copies in a backup folder, and when the
@@ -130,7 +132,7 @@ export function backupStamp(date: Date) {
 /** A design's name as the start of a file name: without characters Windows or macOS refuse, never empty. */
 export function backupNameStem(name: string) {
   const stem = name.replace(/\.(lyl|skf)$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
-  return stem.slice(0, 120) || "layerling";
+  return sliceStartSafe(stem, 120) || "layerling";
 }
 
 /** The copy in the backup folder: "Name 2026-11-11 20-31-05.lyl", a snapshot with " auto" before the ending. */
@@ -166,12 +168,16 @@ export function folderBackupsToRemove(fileNames: readonly string[], name: string
   return ours.slice(Math.max(0, keep)).map((entry) => entry.fileName);
 }
 
-/** The copy of all designs in the backup folder: "layerling backup 2026-11-11 20-31-05.zip". */
-export function fullBackupFolderName(date: Date) {
-  return `layerling backup ${backupStamp(date)}.zip`;
+/**
+ * The copy of all designs in the backup folder: "layerling backup 2026-11-11 20-31-05.zip". One that lacks custom
+ * shapes this browser could not read ends in " incomplete.zip": the name is what a later visit, another tab and the
+ * user can tell it by.
+ */
+export function fullBackupFolderName(date: Date, complete = true) {
+  return `layerling backup ${backupStamp(date)}${complete ? "" : " incomplete"}.zip`;
 }
 
-const FULL_BACKUP_NAME = /^layerling backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})\.zip$/;
+const FULL_BACKUP_NAME = /^layerling backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})( incomplete)?\.zip$/;
 
 /** Whether a file in the backup folder is one of the full backups this page makes. */
 export function isFullBackupFolderName(fileName: string) {
@@ -181,14 +187,19 @@ export function isFullBackupFolderName(fileName: string) {
 /**
  * The full backups in the backup folder that go, oldest first, so that `keep` stay. Other files are never touched.
  * An empty file (`empty`) is no backup: it neither keeps a place nor is removed here (review of #2396).
+ * The newest complete one stays even when `keep` newer ones are incomplete, as the only one that may still hold a shape
+ * that cannot be read any more: at most one file more, until a complete one is written again. A name without the mark
+ * counts as complete, so the backups made before there was one do.
  */
 export function fullBackupsToRemove(fileNames: readonly string[], keep = FULL_BACKUP_KEEP, empty: ReadonlySet<string> = new Set()) {
   const ours = fileNames
     .filter((fileName) => !empty.has(fileName))
-    .map((fileName) => ({ fileName, stamp: FULL_BACKUP_NAME.exec(fileName)?.[1] }))
-    .filter((entry): entry is { fileName: string; stamp: string } => Boolean(entry.stamp))
+    .map((fileName) => FULL_BACKUP_NAME.exec(fileName))
+    .filter((match): match is RegExpExecArray => match !== null)
+    .map(([fileName, stamp, incomplete]) => ({ fileName, stamp, complete: !incomplete }))
     .sort((a, b) => b.stamp.localeCompare(a.stamp));
-  return ours.slice(Math.max(0, keep)).map((entry) => entry.fileName);
+  const lastComplete = ours.find((entry) => entry.complete);
+  return ours.slice(Math.max(0, keep)).filter((entry) => entry !== lastComplete).map((entry) => entry.fileName);
 }
 
 /**
