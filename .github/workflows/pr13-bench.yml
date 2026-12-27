@@ -1,40 +1,26 @@
-name: PR 13 second-host reopening
+name: Summarize PR 13 heap checkpoints
 on:
   push:
     branches: [bench/pr13-reopen]
 permissions:
   contents: read
+  actions: read
 jobs:
-  chromium:
+  summary:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24.22.3'
-      - name: Prepare original fixture and pin both application revisions
-        run: |
-          cp measure13.py /tmp/
-          git switch --detach 6e00b8d3f1a06e31e4de8a9fc85fe1ddfe91e92d
-          npm ci --no-audit --no-fund
-          mkdir -p /tmp/layerling-2b1
-          sed -n '182,209p' docs/audits/phase-2b-1-memory-regression-investigation.md > tests/perf/reopenFixture.perf.ts
-          npm run perf -- tests/perf/reopenFixture.perf.ts
-          mv tests/perf/reopenFixture.perf.ts /tmp/
-          echo 'a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f  /tmp/layerling-2b1/fixture.lyl' | sha256sum -c -
-          git switch --detach 2b5be2c20236967675734438cee39d4f205ac27a
-          npm ci --no-audit --no-fund
-      - name: Five alternating browser pairs
-        run: |
-          google-chrome --version
-          nproc
-          CHROME_BIN=google-chrome MEM_CONTAINER=1 python3 /tmp/measure13.py
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
+          github-token: ${{ github.token }}
+          run-id: 52102797977
           name: pr13-reopening
-          path: /tmp/pr13.jsonl
+          path: /tmp/results
+      - run: |
+          python3 - <<'PY'
+          import json,collections
+          for i,line in enumerate(open('/tmp/results/pr13.jsonl')):
+           r=json.loads(line)
+           assert r['sha256']=='a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f'
+           print('::notice title=Heaps::'+json.dumps([i,r['sha'][:9],collections.Counter(x[0] for x in r['trace']),[[round(o['peaks'][k]/1048576,1) for k in ['expanded','hash','decode','history','loaded','display']] for o in r['opens']]]))
+          PY
