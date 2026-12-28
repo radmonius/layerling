@@ -5,9 +5,9 @@ import { importExtensionSupported } from "@/lib/importExtensions";
 import { attachProjectAsset, projectAssetFromBytes, sourceFormatForFileName } from "@/lib/projectAssets";
 import { readImportColor, readKeepMeshPosition, readKeepSvgPage } from "@/lib/importPreferences";
 import { physicalSvgFactor, scaleSvgText } from "@/lib/svgScale";
-import { decodeSvgBytes, importedColourShapesFromSvg, importedShapeFromSvgWithReport, prepareSvgImport } from "@/lib/svgImport";
+import { decodeSvgBytes, importedColourShapesFromSvg, importedShapeFromSvgWithReport, prepareSvgImport, type CrossingOutlines } from "@/lib/svgImport";
 import { importedShapesFrom3mf, type HeightColourPlan } from "@/lib/threemfImport";
-import { sketchProfileFromSvg, sketchProfileFromSvgPaths } from "@/lib/svgSketch";
+import { sketchProfileFromSvg, sketchProfileFromSvgPaths, svgSketchHasCrossingOutlines } from "@/lib/svgSketch";
 import { DXF_SKETCH_HEIGHT, DxfImportError, sketchProfileFromDxf } from "@/lib/dxfImport";
 import { importedPictureSvg, isPictureFile, svgEmbeddedPicture } from "@/lib/pictureIcon";
 import { createLocalId } from "@/lib/localIds";
@@ -31,10 +31,61 @@ export type ImportFailure = { fileName: string; reason: string };
 /** What the model files of an imported ZIP may unpack to together, as its directory claims it. */
 const IMPORT_ZIP_UNPACKED_BYTES = 1024 * 1024 * 1024;
 
+/** Where a file of the import lay: its folder and name, in the ZIP it came out of (`place` tells several ZIPs apart). */
+type FilePlace = { place: string; path: string };
+type MtlSource = FilePlace & { source: string };
+
+// A Mac writes the letter and its accent apart in the name of a file, a program inside the file as one letter.
+const pathParts = (path: string) => path.normalize("NFC").toLowerCase().split(/[\\/]/).filter((part) => part && part !== ".");
+const stemOf = (name: string) => name.normalize("NFC").toLowerCase().replace(/\.[^.]+$/, "");
+
+/** The .mtl files an OBJ names (`mtllib`), as programs write them mostly at its beginning: one a line, its name may hold blanks, or several. */
+function namedMtlFiles(objSource: string) {
+  const names: string[] = [];
+  // Line by line only where the word stands: a file can have a hundred megabytes of corners.
+  for (let at = objSource.indexOf("mtllib"); at >= 0; at = objSource.indexOf("mtllib", at + 6)) {
+    let from = at;
+    while (from > 0 && (objSource[from - 1] === " " || objSource[from - 1] === "\t")) from -= 1;
+    if (from > 0 && objSource[from - 1] !== "\n" && objSource[from - 1] !== "\r") continue;
+    const line = /^mtllib[ \t]+([^\r\n]+)/.exec(objSource.slice(at, at + 4096));
+    if (line) names.push(...line[1].trim().split(/(?<=\.mtl)\s+/i));
+  }
+  return names;
+}
+
+/**
+ * The .mtl texts for one OBJ, its own last: of two files that give a material of the same name, the later one counts.
+ * Blender calls the material of every new model "Material", and with two models in one import both took the colours of
+ * the .mtl read last. Its own is the file it names, first at that very place (in a ZIP), then the one of that name, then one
+ * called like the OBJ, then any out of its own folder or ZIP, each rather out of its own folder, then its own ZIP. The others stay as they came, for a material its own does not know.
+ */
+function mtlSourcesFor(objSource: string, objName: string, at: FilePlace | undefined, mtl: readonly MtlSource[]): string[] {
+  if (mtl.length < 2) return mtl.map(({ source }) => source);
+  const named = namedMtlFiles(objSource).map(pathParts).filter((parts) => parts.length);
+  const folder = pathParts(at?.path ?? objName).slice(0, -1);
+  const places = new Set(named.map((parts) => {
+    const path = [...folder];
+    // A way up out of the ZIP leads to none of its files.
+    for (const part of parts) if (part !== "..") path.push(part); else if (path.pop() === undefined) return null;
+    return path.join("/");
+  }));
+  const names = new Set(named.map((parts) => parts[parts.length - 1]));
+  const rank = ({ place, path }: MtlSource) => {
+    const parts = pathParts(path);
+    const name = parts[parts.length - 1] ?? "";
+    const samePlace = place === (at?.place ?? "");
+    if (samePlace && places.has(parts.join("/"))) return 9;
+    const near = !samePlace ? 0 : parts.slice(0, -1).join("/") === folder.join("/") ? 2 : 1;
+    return names.has(name) ? 6 + near : stemOf(name) === stemOf(objName) ? 3 + near : near;
+  };
+  return mtl.map((entry) => ({ entry, rank: rank(entry) })).sort((a, b) => a.rank - b.rank).map(({ entry }) => entry.source);
+}
+
 async function prepareImportFiles(files: readonly File[]) {
   const expanded: File[] = [];
+  const places = new Map<File, FilePlace>();
   const failures: ImportFailure[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     if (!/\.zip$/i.test(file.name)) {
       expanded.push(file);
       continue;
@@ -43,9 +94,14 @@ async function prepareImportFiles(files: readonly File[]) {
       const entries = unzipBoundedEntries(new Uint8Array(await file.arrayBuffer()), {
         filter: (entry) => !(/[\\/]$/.test(entry.name) || !/\.(obj|mtl|stl|3mf|svg|step|stp|dxf)$/i.test(entry.name) || /(^|[\\/])__MACOSX[\\/]/.test(entry.name)),
         maxTotalBytes: IMPORT_ZIP_UNPACKED_BYTES,
+        unmarkedNames: true,
         onTooLarge: () => new Error("ZIP unpacks to more than 1 GB"),
       });
-      const inside = Object.entries(entries).map(([name, bytes]) => new File([bytes as BlobPart], name.split(/[\\/]/).pop() || name));
+      const inside = Object.entries(entries).map(([name, bytes]) => {
+        const unpacked = new File([bytes as BlobPart], name.split(/[\\/]/).pop() || name);
+        places.set(unpacked, { place: `zip ${index}`, path: name });
+        return unpacked;
+      });
       if (!inside.some((entry) => !/\.mtl$/i.test(entry.name))) {
         failures.push({ fileName: file.name, reason: t("status.importZipEmpty") });
         continue;
@@ -56,8 +112,16 @@ async function prepareImportFiles(files: readonly File[]) {
     }
   }
   const mtlFiles = expanded.filter((file) => /\.mtl$/i.test(file.name));
-  const mtlSources = await Promise.all(mtlFiles.map((file) => file.text()));
-  return { files: expanded.filter((file) => !/\.mtl$/i.test(file.name)), mtlSources, failures };
+  const mtlSources: MtlSource[] = [];
+  for (const file of mtlFiles) {
+    try {
+      mtlSources.push({ ...(places.get(file) ?? { place: "", path: file.name }), source: await file.text() });
+    } catch {
+      // Taken away meanwhile, or a folder named like one: the model comes in without its colours, and the message names the file.
+      failures.push({ fileName: file.name, reason: t("status.importUnreadable") });
+    }
+  }
+  return { files: expanded.filter((file) => !/\.mtl$/i.test(file.name)), mtlSources, places, failures };
 }
 
 export type ModelImportResult = {
@@ -223,13 +287,15 @@ export async function importModelFiles(
       // mehreren Objekten zu einem je Objekt. Die tragen ihr Netz dann selbst;
       // die Datei als Ganzes bauen sie nicht nach.
       if (isObj || is3mf) {
+        const objSource = isObj ? new TextDecoder().decode(bytes) : "";
         const colored = isObj
-          ? await (await import("@/lib/geometryWorker")).importedShapesFromObjOffThread(file.name, new TextDecoder().decode(bytes), prepared.mtlSources, placement)
+          ? await (await import("@/lib/geometryWorker")).importedShapesFromObjOffThread(file.name, objSource, mtlSourcesFor(objSource, file.name, prepared.places.get(file), prepared.mtlSources), placement)
           : importedShapesFrom3mf(file.name, buffer, placement);
         if ("missingMaterialColors" in colored && colored.missingMaterialColors) result.notes.push(t("status.importObjNoMtl", { name: file.name }));
         if ("droppedVertexColors" in colored && colored.droppedVertexColors) result.notes.push(t("status.importObjVertexColors", { name: file.name }));
         // The same words fit a 3MF whose object has a colour at almost every point (#1867).
         if ("droppedColors" in colored && colored.droppedColors) result.notes.push(t("status.importObjVertexColors", { name: file.name }));
+        if ("missingParts" in colored && colored.missingParts > 0) result.notes.push(t("status.import3mfMissingParts", { name: file.name, count: colored.missingParts }));
         // Colour changes by height (Discussion #2108): asked whether to cut the bodies there into a band per colour.
         if ("heightChanges" in colored && colored.heightChanges.size && options.askHeightColours
           && await options.askHeightColours(heightColourQuestion(file.name, colored.shapes, colored.heightChanges))) {
@@ -332,24 +398,35 @@ export async function importModelFiles(
         }
         shape = { ...svg.shape, mirrorZ: true, color: importColor };
         if (svg.pageKept === false) result.notes.push(t("status.importSvgNoPage", { name: file.name }));
-        // A shape that does not build into a solid is left out; say so instead of leaving a gap unexplained (#258).
-        if (svg.skippedShapes > 0) result.notes.push(tPlural(svg.skippedShapes, "status.importSvgSkippedOne", "status.importSvgSkipped", { name: file.name }));
         // A drawing of several colours comes in as one body per colour, each in its colour and in its place (#818). A body
         // carries its outline as a sketch, or else its mesh: the file holds every colour and would build them all again.
         const colours = traced ? null : importedColourShapesFromSvg(file.name, text, svg);
+        // A shape that does not build into a solid is left out; say so instead of leaving a gap unexplained (#258). So is
+        // an outline that crosses itself in the middle beside others: the mesh has none, the sketch body may have it.
+        let leftOut = svg.skippedShapes;
+        const countCrossing = (mesh: WorkplaneShape, crossing: CrossingOutlines, sketched: WorkplaneShape | null) => {
+          if (crossing.count > 0 && !(sketched && svgSketchHasCrossingOutlines(sketched, mesh, crossing.area))) leftOut += crossing.count;
+        };
+        const sayLeftOut = () => {
+          if (leftOut > 0) result.notes.push(tPlural(leftOut, "status.importSvgSkippedOne", "status.importSvgSkipped", { name: file.name }));
+        };
         if (colours) {
           for (const part of colours.parts) {
             const mesh = { ...part.shape, mirrorZ: true };
             const profile = options.svgAsSketch ? sketchProfileFromSvgPaths(part.paths) : null;
             const sketched = profile ? await options.svgAsSketch!(mesh, profile).catch(() => null) : null;
+            countCrossing(mesh, part.crossingOutlines, sketched);
             result.shapes.push(sketched ?? { ...mesh, importedMesh: { ...mesh.importedMesh!, sourceFormat: "json" } });
           }
+          sayLeftOut();
           result.importedFileNames.push(file.name);
           continue;
         }
         // A sketch body carries its outline itself and needs neither the file nor its mesh.
         const profile = options.svgAsSketch ? sketchProfileFromSvg(text) : null;
         const sketched = profile ? await options.svgAsSketch!(shape, profile).catch(() => null) : null;
+        countCrossing(shape, svg.crossingOutlines, sketched);
+        sayLeftOut();
         if (sketched) {
           result.shapes.push(sketched);
           result.importedFileNames.push(file.name);

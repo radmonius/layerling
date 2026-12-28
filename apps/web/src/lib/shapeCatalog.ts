@@ -8,6 +8,8 @@ import { normalizePyramidTop, pyramidDefaultDimensions } from "@/lib/pyramidGeom
 import { DEFAULT_TRAPEZOHEDRON_SIDES, normalizeTrapezohedronSides, trapezohedronDefaultDimensions } from "@/lib/trapezohedronShape";
 import { createLocalId } from "@/lib/localIds";
 import { DEFAULT_CURVED_CONE_BEND, DEFAULT_CURVED_CONE_TOP, normalizeCurvedConeBend, normalizeCurvedConeTop } from "@/lib/curvedCone";
+import { DEFAULT_EGG_CRACK_AT, DEFAULT_EGG_CRACK_DEPTH, DEFAULT_EGG_CRACK_WIDTH, DEFAULT_EGG_TEETH, DEFAULT_EGG_TOOTH_HEIGHT } from "@/lib/eggCrack";
+import { DEFAULT_EGG_BASE, DEFAULT_EGG_GAP, DEFAULT_EGG_HEIGHT, DEFAULT_EGG_HOLE, DEFAULT_EGG_NECK, DEFAULT_EGG_PARTS, DEFAULT_EGG_PITCH, DEFAULT_EGG_WALL, DEFAULT_EGG_WIDEST, DEFAULT_EGG_WIDTH, eggFootprint, eggSettings } from "@/lib/eggPlan";
 import { DEFAULT_HEAD_CROWN, DEFAULT_HEAD_JAW, DEFAULT_HEAD_NECK, DEFAULT_HEAD_TOP, normalizeHeadCrown, normalizeHeadJaw, normalizeHeadNeck, normalizeHeadTop } from "@/lib/headShape";
 import { DEFAULT_SCREW_BOSS_FASTENER, DEFAULT_SCREW_BOSS_SIZE, normalizeScrewBossFastener } from "@/lib/screwBoss";
 import { DEFAULT_LATCH_GRIP, DEFAULT_LATCH_WIDTH, latchBox, normalizeLatchPart } from "@/lib/latchShape";
@@ -176,7 +178,7 @@ import {
   normalizeDovetailNeckWidth,
 } from "@/lib/dovetailGeometry";
 import { DEFAULT_SKADIS_PATTERN_RIB, normalizeSkadisBoardPattern, normalizeSkadisPatternRib, type SkadisBoardPattern } from "@/lib/skadisBoardPattern";
-import { normalizeSkadisRailSlot, normalizeSkadisHookMarks, normalizeSkadisDividers, normalizeSkadisDividerThickness, MIN_SKADIS_DIVIDER_HEIGHT, normalizeTClipSeatWall, DEFAULT_SKADIS_CLEARANCE, DEFAULT_SKADIS_FILLET, DEFAULT_SKADIS_JOINER_PLATE, skadisEdgeJoinerDepth, skadisPartWithoutHooks, normalizeSkadisArm, normalizeSkadisArmThickness, normalizeSkadisForkGap, normalizeSkadisOpening, normalizeSkadisTip, normalizeSkadisFillet, normalizeSkadisRound, DEFAULT_SKADIS_HEIGHT, DEFAULT_SKADIS_PLATE, DEFAULT_SKADIS_WIDTH, normalizeSkadisBoard, normalizeSkadisClearance, normalizeSkadisCornerRadius, normalizeSkadisFloor, normalizeSkadisPart, normalizeSkadisHookStyle, skadisArmReach, normalizeSkadisWall, normalizeSkadisNotchWidth, normalizeSkadisNotchDepth, normalizeSkadisSlotChamfer, normalizeSkadisSplitBed, normalizeSkadisScrewSpacing, normalizeSkadisScrewSize, DEFAULT_SKADIS_SCREW_SIZE, normalizeSkadisOpenEdges, skadisOpenEdgesValue, MIN_SKADIS_LABEL, MAX_SKADIS_LABEL, MIN_SKADIS_LABEL_THICKNESS, MAX_SKADIS_LABEL_THICKNESS, SKADIS_PART_START, skadisDepthForHolder, skadisDepthForPlate, skadisSnapLockBox, snapPegSize, type SkadisPart } from "@/lib/skadisGeometry";
+import { skadisTakesSnapLock, normalizeSkadisRailSlot, normalizeSkadisHookMarks, normalizeSkadisDividers, normalizeSkadisDividerThickness, MIN_SKADIS_DIVIDER_HEIGHT, normalizeTClipSeatWall, DEFAULT_SKADIS_CLEARANCE, DEFAULT_SKADIS_FILLET, DEFAULT_SKADIS_JOINER_PLATE, skadisEdgeJoinerDepth, skadisPartWithoutHooks, normalizeSkadisArm, normalizeSkadisArmThickness, normalizeSkadisForkGap, normalizeSkadisOpening, normalizeSkadisTip, normalizeSkadisFillet, normalizeSkadisRound, DEFAULT_SKADIS_HEIGHT, DEFAULT_SKADIS_PLATE, DEFAULT_SKADIS_WIDTH, normalizeSkadisBoard, normalizeSkadisClearance, normalizeSkadisCornerRadius, normalizeSkadisFloor, normalizeSkadisPart, normalizeSkadisHookStyle, skadisArmReach, normalizeSkadisWall, normalizeSkadisNotchWidth, normalizeSkadisNotchDepth, normalizeSkadisSlotChamfer, normalizeSkadisSplitBed, normalizeSkadisScrewSpacing, normalizeSkadisScrewSize, DEFAULT_SKADIS_SCREW_SIZE, normalizeSkadisOpenEdges, skadisOpenEdgesValue, MIN_SKADIS_LABEL, MAX_SKADIS_LABEL, MIN_SKADIS_LABEL_THICKNESS, MAX_SKADIS_LABEL_THICKNESS, SKADIS_PART_START, skadisDepthForHolder, skadisDepthForPlate, skadisSnapLockBox, snapPegSize, type SkadisPart } from "@/lib/skadisGeometry";
 import {
   DEFAULT_HINGE_CLEARANCE,
   DEFAULT_HINGE_DEPTH,
@@ -428,6 +430,7 @@ const SHAPE_LABEL_KEYS: Record<string, MessageKey> = {
   port: "shape.port",
   loft: "shape.loft",
   vase: "shape.vase",
+  egg: "shape.egg",
   counterbore: "shape.counterbore",
   countersink: "shape.countersink",
   doubleCountersink: "shape.doubleCountersink",
@@ -459,6 +462,7 @@ export const toolbarShapeAssets: ToolbarShapeAsset[] = [
   { id: "half-sphere", name: "Half Sphere", src: "assets/editor/shape-icons-gray/half-sphere.png", menuIcon: "assets/editor/shape-icons-gray/half-sphere.png", kind: "halfSphere", color: "#c9009a" },
   { id: "paraboloid", name: "Paraboloid", src: "assets/editor/shape-icons-gray/paraboloid.png", menuIcon: "assets/editor/shape-icons-gray/paraboloid.png", kind: "paraboloid", color: "#8fdc5a" },
   { id: "curvedCone", name: "Curved Cone", src: "assets/editor/shape-icons-gray/curvedCone.png", menuIcon: "assets/editor/shape-icons-gray/curvedCone.png", kind: "curvedCone", color: "#9b59b6" },
+  { id: "egg", name: "Egg", src: "assets/editor/shape-icons-gray/egg.png", menuIcon: "assets/editor/shape-icons-gray/egg.png", kind: "egg", color: "#f2b84b" },
   { id: "head", name: "Head", src: "assets/editor/shape-icons-gray/head.png", menuIcon: "assets/editor/shape-icons-gray/head.png", kind: "head", color: "#d9a066" },
   { id: "torus", name: "Torus", src: "assets/editor/shape-icons-gray/torus.png", menuIcon: "assets/editor/shape-icons-gray/torus.png", kind: "torus", color: "#0098c7" },
   { id: "sector", name: "Sector", src: "assets/editor/shape-icons-gray/sector.png", menuIcon: "assets/editor/shape-icons-gray/sector.png", kind: "sector", color: "#2f9e6e" },
@@ -1137,6 +1141,8 @@ export function shapeAssetDefaultDimensions(kind: ShapeKind) {
   if (kind === "bearing") return bearingFootprint({});
   if (kind === "curvedCone") return { width: 30, depth: 30, height: 30 };
   // A blank head, life size: 150 mm wide, 190 mm long, 230 mm from the neck to the crown.
+  // About a goose egg: room for sweets once it is in halves.
+  if (kind === "egg") return eggFootprint({});
   if (kind === "head") return { width: 150, depth: 190, height: 230 };
   // An M3 heat-set insert's boss, a hook with its catch that bends about 1.6 %, a rib 1.6 mm (four lines) thick.
   if (kind === "screwBoss") return { width: 8, depth: 8, height: 10 };
@@ -1180,6 +1186,13 @@ export function shapeAssetSpecialDefaults(kind: ShapeKind, dimensions = shapeAss
   if (kind === "curvedCone") return { curvedConeTop: DEFAULT_CURVED_CONE_TOP, curvedConeBend: DEFAULT_CURVED_CONE_BEND };
   if (kind === "keyhole") return { keyholeShank: DEFAULT_KEYHOLE_SHANK, keyholeLip: DEFAULT_KEYHOLE_LIP };
   if (kind === "arrow") return { arrowStyle: "straight", arrowShaft: DEFAULT_ARROW_SHAFT, arrowHead: DEFAULT_ARROW_HEAD, arrowHeadWidth: DEFAULT_ARROW_HEAD_WIDTH, arrowAngle: DEFAULT_ARROW_ANGLE, arrowDouble: false, arrowReverse: false };
+  if (kind === "egg") {
+    return {
+      eggParts: DEFAULT_EGG_PARTS, eggWidth: DEFAULT_EGG_WIDTH, eggHeight: DEFAULT_EGG_HEIGHT, eggWidest: DEFAULT_EGG_WIDEST, eggBase: DEFAULT_EGG_BASE,
+      eggHole: DEFAULT_EGG_HOLE, eggWall: DEFAULT_EGG_WALL, eggGap: DEFAULT_EGG_GAP, eggNeck: DEFAULT_EGG_NECK, eggPitch: DEFAULT_EGG_PITCH,
+      eggTeeth: DEFAULT_EGG_TEETH, eggToothHeight: DEFAULT_EGG_TOOTH_HEIGHT, eggCrackAt: DEFAULT_EGG_CRACK_AT, eggCrackWidth: DEFAULT_EGG_CRACK_WIDTH, eggCrackDepth: DEFAULT_EGG_CRACK_DEPTH,
+    };
+  }
   if (kind === "head") return { headCrown: DEFAULT_HEAD_CROWN, headJaw: DEFAULT_HEAD_JAW, headNeck: DEFAULT_HEAD_NECK, headTop: DEFAULT_HEAD_TOP };
   if (kind === "screwBoss") return { screwBossFastener: DEFAULT_SCREW_BOSS_FASTENER, screwBossSize: DEFAULT_SCREW_BOSS_SIZE };
   if (kind === "snapFit") {
@@ -1440,6 +1453,21 @@ export function sceneShape(shape: Partial<WorkplaneShape> & Pick<WorkplaneShape,
     arrowDouble: shape.arrowDouble,
     arrowReverse: shape.arrowReverse,
     headCrown: shape.headCrown,
+    eggParts: shape.eggParts,
+    eggWidth: shape.eggWidth,
+    eggHeight: shape.eggHeight,
+    eggWidest: shape.eggWidest,
+    eggBase: shape.eggBase,
+    eggHole: shape.eggHole,
+    eggWall: shape.eggWall,
+    eggGap: shape.eggGap,
+    eggNeck: shape.eggNeck,
+    eggPitch: shape.eggPitch,
+    eggTeeth: shape.eggTeeth,
+    eggToothHeight: shape.eggToothHeight,
+    eggCrackAt: shape.eggCrackAt,
+    eggCrackWidth: shape.eggCrackWidth,
+    eggCrackDepth: shape.eggCrackDepth,
     headJaw: shape.headJaw,
     headNeck: shape.headNeck,
     headTop: shape.headTop,
@@ -1997,7 +2025,7 @@ export function clipboardShape(entry: unknown): WorkplaneShape | null {
 /** Every kind of body the editor builds; a Record so the compiler names any kind left out or added. */
 const KNOWN_SHAPE_KINDS: Record<ShapeKind, true> = {
   box: true, roundedBox: true, cylinder: true, slot: true, ellipse: true, sphere: true, sketch: true, scribble: true, cone: true, pyramid: true, trapezohedron: true,
-  roof: true, text: true, roundRoof: true, halfSphere: true, paraboloid: true, curvedCone: true, head: true, torus: true, tube: true, bentTube: true,
+  roof: true, text: true, roundRoof: true, halfSphere: true, paraboloid: true, curvedCone: true, head: true, egg: true, torus: true, tube: true, bentTube: true,
   star: true, heart: true, crescent: true, sector: true, gear: true, hirth: true, pulley: true, bearing: true, patties: true, honeycomb: true, hinge: true,
   knurl: true, dovetail: true, skadis: true, screwBoss: true, snapFit: true, latch: true, rib: true, counterbore: true, countersink: true,
   doubleCountersink: true, finishingWasher: true, teardrop: true, keyhole: true, arrow: true, port: true, loft: true, vase: true, thread: true, spring: true,
@@ -2276,10 +2304,15 @@ export function makeShapeFromAsset(
       height: resolved.width,
     };
   })() : null;
+  // An egg (Discussion #3018): its own width and height set its box. A width or height alone (MCP, scripts) is the egg's.
+  const eggPatch = asset.kind === "egg" ? (() => {
+    const fields = eggSettings({ ...customization, eggWidth: customization.eggWidth ?? customization.width ?? customization.depth, eggHeight: customization.eggHeight ?? customization.height });
+    return { ...fields, ...eggFootprint(fields) };
+  })() : null;
   // A cone given only its radii (MCP, scripts) is as wide as its base, or its top when it stands on its tip.
   const coneBase = asset.kind === "cone" ? customization.baseRadius : undefined;
   const coneDiameter = coneBase === undefined ? undefined : coneBase > 0 ? coneBase * 2 : (customization.topRadius ?? 0) > 0 ? (customization.topRadius as number) * 2 : undefined;
-  const naturalWidth = washerStart?.width ?? skadisSnapPegBox?.width ?? bearingFields?.width ?? pulleyFields?.width ?? gearSize?.width ?? gridfinityFootprint?.width ?? loftFootprint?.width ?? bentTubeFootprint?.width ?? threadFootprint?.width ?? (asset.kind === "gear" ? gearWidthAsked : customization.width) ?? coneDiameter ?? defaults.width;
+  const naturalWidth = washerStart?.width ?? skadisSnapPegBox?.width ?? bearingFields?.width ?? eggPatch?.width ?? pulleyFields?.width ?? gearSize?.width ?? gridfinityFootprint?.width ?? loftFootprint?.width ?? bentTubeFootprint?.width ?? threadFootprint?.width ?? (asset.kind === "gear" ? gearWidthAsked : customization.width) ?? coneDiameter ?? defaults.width;
   // A rib on its foot (Discussion #1307) keeps its own thickness, a new one's four lines; its box is the foot's width,
   // three times the rib unless a depth was asked for.
   const ribOnFoot = asset.kind === "rib" && customization.ribFoot === true;
@@ -2295,16 +2328,16 @@ export function makeShapeFromAsset(
   // A cylinder is always circular - depth follows width here too, so it never
   // snaps between insert and first render (canonicalizeShape enforces this
   // again afterwards as the actual safety net).
-  const rawDepth = asset.kind === "cylinder" ? naturalWidth : washerStart?.depth ?? skadisSnapPegBox?.depth ?? bearingFields?.depth ?? pulleyFields?.depth ?? gearSize?.depth ?? gridfinityFootprint?.depth ?? loftFootprint?.depth ?? bentTubeFootprint?.depth ?? threadFootprint?.depth ?? ribFootDepth ?? customDepth ?? coneDiameter ?? defaults.depth;
-  const rawHeight = washerStart?.height ?? skadisSnapPegBox?.height ?? bearingFields?.height ?? pulleyFields?.height ?? gridfinityFootprint?.height ?? bentTubeFootprint?.height ?? customHeight ?? (threadDefaults ? threadNaturalHeight(threadDefaults) : defaults.height);
+  const rawDepth = asset.kind === "cylinder" ? naturalWidth : washerStart?.depth ?? skadisSnapPegBox?.depth ?? bearingFields?.depth ?? eggPatch?.depth ?? pulleyFields?.depth ?? gearSize?.depth ?? gridfinityFootprint?.depth ?? loftFootprint?.depth ?? bentTubeFootprint?.depth ?? threadFootprint?.depth ?? ribFootDepth ?? customDepth ?? coneDiameter ?? defaults.depth;
+  const rawHeight = washerStart?.height ?? skadisSnapPegBox?.height ?? bearingFields?.height ?? eggPatch?.height ?? pulleyFields?.height ?? gridfinityFootprint?.height ?? bentTubeFootprint?.height ?? customHeight ?? (threadDefaults ? threadNaturalHeight(threadDefaults) : defaults.height);
   // On an oval foot the box is the ellipse's: the new rib is as long as without, the box longer by what reaches past
   // its ends, unless a width was asked for, which is the box's as a depth asked for is the foot's width.
   const ribFootShape = asset.kind === "rib" && (customization.ribFootShape === "square" || customization.ribFootShape === "oval") ? customization.ribFootShape : undefined;
   const rawWidth = ribOnFoot && ribFootShape === "oval" && customization.width === undefined
     ? ribBoxWidth({ width: naturalWidth, depth: rawDepth, height: rawHeight, ribFoot: true, ribThickness, ribFootThickness: customization.ribFootThickness, ribFootShape }, naturalWidth)
     : naturalWidth;
-  // A Nordic Hook created with its snap lock starts no smaller than the tongue needs (Discussion #2921).
-  const skadisLockBox = skadisPart === "hook" && customization.skadisSnapLock === true
+  // A Nordic Hook, Box or Cup created with its snap lock starts no smaller than the tongue needs (Discussion #2921).
+  const skadisLockBox = skadisPart && skadisTakesSnapLock(skadisPart) && customization.skadisSnapLock === true
     ? skadisSnapLockBox({
       width: rawWidth,
       height: rawHeight,
@@ -2313,6 +2346,13 @@ export function makeShapeFromAsset(
       skadisFillet: customization.skadisFillet,
       skadisHookStyle: skadisStyle !== "standard" ? skadisStyle : undefined,
       skadisArm: customization.skadisArm,
+      skadisPart,
+      skadisWall: customization.skadisWall,
+      skadisCornerRadius: customization.skadisCornerRadius,
+      skadisLabel: customization.skadisLabel,
+      skadisLabelWidth: customization.skadisLabelWidth,
+      skadisLabelHeight: customization.skadisLabelHeight,
+      skadisLabelThickness: customization.skadisLabelThickness,
       skadisSnapLock: true,
     })
     : null;
@@ -2409,6 +2449,21 @@ export function makeShapeFromAsset(
     arrowReverse: asset.kind === "arrow" ? Boolean(customization.arrowReverse) : undefined,
     keyholeShank: asset.kind === "keyhole" ? normalizeKeyholeShank(customization.keyholeShank ?? DEFAULT_KEYHOLE_SHANK, Math.min(width, depth)) : undefined,
     keyholeLip: asset.kind === "keyhole" ? normalizeKeyholeLip(customization.keyholeLip ?? DEFAULT_KEYHOLE_LIP, height) : undefined,
+    eggParts: eggPatch?.eggParts,
+    eggWidth: eggPatch?.eggWidth,
+    eggHeight: eggPatch?.eggHeight,
+    eggWidest: eggPatch?.eggWidest,
+    eggBase: eggPatch?.eggBase,
+    eggHole: eggPatch?.eggHole,
+    eggWall: eggPatch?.eggWall,
+    eggGap: eggPatch?.eggGap,
+    eggNeck: eggPatch?.eggNeck,
+    eggPitch: eggPatch?.eggPitch,
+    eggTeeth: eggPatch?.eggTeeth,
+    eggToothHeight: eggPatch?.eggToothHeight,
+    eggCrackAt: eggPatch?.eggCrackAt,
+    eggCrackWidth: eggPatch?.eggCrackWidth,
+    eggCrackDepth: eggPatch?.eggCrackDepth,
     headCrown: asset.kind === "head" ? normalizeHeadCrown(customization.headCrown) : undefined,
     headJaw: asset.kind === "head" ? normalizeHeadJaw(customization.headJaw) : undefined,
     headNeck: asset.kind === "head" ? normalizeHeadNeck(customization.headNeck) : undefined,
@@ -2704,8 +2759,8 @@ export function makeShapeFromAsset(
     skadisTip: (skadisPart === "hook" || skadisPart === "snapPeg") && customization.skadisTip !== undefined ? normalizeSkadisTip(customization.skadisTip) : undefined,
     skadisOpening: skadisPart === "hook" && customization.skadisOpening !== undefined ? normalizeSkadisOpening(customization.skadisOpening) : undefined,
     skadisForkGap: skadisPart === "hook" && customization.skadisForkGap !== undefined ? normalizeSkadisForkGap(customization.skadisForkGap) : undefined,
-    // The hook's snap lock (Discussion #2921), off unless asked for.
-    skadisSnapLock: skadisPart === "hook" && customization.skadisSnapLock === true ? true : undefined,
+    // The hook's, bin's and cup's snap lock (Discussion #2921), off unless asked for.
+    skadisSnapLock: skadisPart && skadisTakesSnapLock(skadisPart) && customization.skadisSnapLock === true ? true : undefined,
     skadisPart: skadisPart && skadisPart !== "hook" ? skadisPart : undefined,
     skadisHookStyle: skadisStyle !== "standard" ? skadisStyle : undefined,
     skadisWall: skadisPart === "bin" || skadisPart === "cup" ? normalizeSkadisWall(customization.skadisWall) : undefined,
@@ -2934,17 +2989,27 @@ function shapeAssetIndex() {
   return shapeAssetIndexCache;
 }
 
+/** What the name of a shape is worked out from. */
+export type NamedShape = Pick<WorkplaneShape, "name" | "kind" | "polygonRoof" | "archPartModel" | "washer" | "defaultNameOf" | "nameTyped">;
+
+/** The shape as it was when the editor named it, for one a tool has made something else of since (`defaultNameOf`). */
+function asFirstNamed(shape: NamedShape): NamedShape {
+  const first = shape.defaultNameOf;
+  // Back in its first kind (a fillet taken back) its own settings say what it is, not those kept with the name.
+  if (!first || typeof first !== "object" || typeof first.kind !== "string" || first.kind === shape.kind) return shape;
+  return { name: shape.name, kind: first.kind, archPartModel: first.archPartModel as WorkplaneShape["archPartModel"], polygonRoof: first.polygonRoof, washer: first.washer };
+}
+
 /**
  * The name a person reads in a given language. A name somebody typed is theirs and stays as it
  * is; one of the English names the editor hands out itself ("Box", "Group",
  * "Sketch extrusion") is shown in `language`. The stored name does not change, so switching the
  * language switches these names along, and AI tools asking for English keep English names.
  */
-export function displayShapeNameIn(
-  language: Language,
-  shape: Pick<WorkplaneShape, "name" | "kind" | "polygonRoof" | "archPartModel" | "washer">,
-): string {
-  const name = shape.name?.trim() ?? "";
+export function displayShapeNameIn(language: Language, named: NamedShape): string {
+  const name = named.name?.trim() ?? "";
+  if (name && named.nameTyped === true) return name;
+  const shape = asFirstNamed(named);
   const generated = generatedNameLabel(name, true, language);
   if (generated) return generated;
   const index = shapeAssetIndex();
@@ -2965,14 +3030,17 @@ export function displayShapeNameIn(
  * "Sketch extrusion") is shown in the interface language. The stored name
  * does not change, so switching the language switches these names along.
  */
-export function displayShapeName(shape: Pick<WorkplaneShape, "name" | "kind" | "polygonRoof" | "archPartModel" | "washer">): string {
+export function displayShapeName(shape: NamedShape): string {
   return displayShapeNameIn(getLanguage(), shape);
 }
 
 /** Whether the shape carries a name somebody gave it, not one the editor handed out ("Box", "Group"). */
-export function hasOwnShapeName(shape: Pick<WorkplaneShape, "name" | "kind" | "polygonRoof" | "washer">): boolean {
-  const name = shape.name?.trim() ?? "";
-  if (!name || generatedNameLabel(name, false) !== undefined) return false;
+export function hasOwnShapeName(named: NamedShape): boolean {
+  const name = named.name?.trim() ?? "";
+  if (!name) return false;
+  if (named.nameTyped === true) return true;
+  if (generatedNameLabel(name, false) !== undefined) return false;
+  const shape = asFirstNamed(named);
   const index = shapeAssetIndex();
   if (index.byKindAndName.has(`${shape.kind}\0${name}`)) return false;
   const ofKind = index.byKind.get(shape.kind);
@@ -2985,9 +3053,87 @@ export function hasOwnShapeName(shape: Pick<WorkplaneShape, "name" | "kind" | "p
  * so confirming it untouched must not pin "Quader" onto a shape stored as
  * "Box". An emptied field stores "", which shows the default name again.
  */
-export function renamedShapeName(shape: Pick<WorkplaneShape, "name" | "kind" | "polygonRoof" | "washer">, draft: string): string | undefined {
+export function renamedShapeName(shape: NamedShape, draft: string): string | undefined {
   const trimmed = draft.trim();
   return trimmed === displayShapeName(shape) ? undefined : trimmed;
+}
+
+/**
+ * What to store for a name somebody typed. One the editor would take for its own ("Box" on a box, "Group") is marked as
+ * typed, so it is shown as it was written and not in the language. An emptied field shows the default name again.
+ */
+export function typedNamePatch(shape: NamedShape, typed: string): Pick<WorkplaneShape, "name" | "nameTyped"> {
+  const name = typed.trim();
+  const taken = name !== "" && (generatedNameLabel(name) !== undefined || readsAsDefaultName(asFirstNamed({ ...shape, name, nameTyped: undefined })));
+  return { name, nameTyped: taken || undefined };
+}
+
+/** Whether the name is one the catalogue gives this kind of shape, in English or as the interface shows it, or none at all. */
+function readsAsDefaultName(shape: NamedShape): boolean {
+  const name = shape.name?.trim() ?? "";
+  if (!name) return true;
+  if (generatedNameLabel(name, false) !== undefined) return false;
+  if (shape.kind === "archPart" && (name === "Building part" || shapeAssetIndex().archPartAssets.some((entry) => entry.name === name || shapeAssetLabel(entry) === name))) return true;
+  return !hasOwnShapeName(shape);
+}
+
+/**
+ * `after` with what says where its name comes from, when a tool made it of `before` and left the name alone: a box that is
+ * a mesh now is still called "Box" in the language of the interface, and a "Box" somebody typed stays as typed.
+ */
+export function keepDefaultName(before: WorkplaneShape, after: WorkplaneShape): WorkplaneShape {
+  if (before === after || (before.name ?? "") !== (after.name ?? "") || after.nameTyped || after.defaultNameOf) return after;
+  if (before.nameTyped) return { ...after, nameTyped: true };
+  if (before.defaultNameOf) return after.kind === before.defaultNameOf.kind ? after : { ...after, defaultNameOf: before.defaultNameOf };
+  // (A text layer's rebuild hands in only what it keeps, without a kind.)
+  if (!before.kind || before.kind === after.kind || before.kind === "mesh" || !readsAsDefaultName(before)) return after;
+  return {
+    ...after,
+    defaultNameOf: {
+      kind: before.kind,
+      ...(before.kind === "archPart" && before.archPartModel ? { archPartModel: before.archPartModel } : {}),
+      ...(before.polygonRoof ? { polygonRoof: true } : {}),
+      ...(before.washer ? { washer: true } : {}),
+    },
+  };
+}
+
+/** `made` under a name of its own: what said where the old name came from goes with that name. */
+export function withNewName(made: WorkplaneShape, name: string): WorkplaneShape {
+  const { nameTyped: _typed, defaultNameOf: _first, ...rest } = made;
+  return { ...rest, name };
+}
+
+/**
+ * `made` called like `source`, whatever it was called before, with what says where that name comes from. A name handed
+ * from one body to another goes through here: `name: source.name` alone shows a typed "Box" as "Quader" on a box, and
+ * the "Box" of a mesh made of one in English.
+ */
+export function withNameOf(source: WorkplaneShape, made: WorkplaneShape): WorkplaneShape {
+  return keepDefaultName(source, withNewName(made, source.name));
+}
+
+/** keepDefaultName for every body of a step that is another one now, found by its id, parts of groups included. */
+export function keepDefaultNames(before: readonly WorkplaneShape[], after: WorkplaneShape[]): WorkplaneShape[] {
+  const same = new Set(before);
+  if (after.every((shape) => same.has(shape))) return after;
+  const known = new Map<string, WorkplaneShape>();
+  const collect = (shapes: readonly WorkplaneShape[]) => shapes.forEach((shape) => {
+    if (shape.groupedShapes?.length) collect(shape.groupedShapes);
+    known.set(shape.id, shape);
+  });
+  collect(before);
+  const kept = (shape: WorkplaneShape): WorkplaneShape => {
+    const old = known.get(shape.id);
+    if (old === shape) return shape;
+    let next = old ? keepDefaultName(old, shape) : shape;
+    if (shape.groupedShapes?.length && shape.groupedShapes !== old?.groupedShapes) {
+      const parts = shape.groupedShapes.map(kept);
+      if (parts.some((part, index) => part !== shape.groupedShapes![index])) next = { ...next, groupedShapes: parts };
+    }
+    return next;
+  };
+  return after.map((shape) => (same.has(shape) ? shape : kept(shape)));
 }
 
 /**

@@ -6,7 +6,7 @@ const PICKER_TAIL_LENGTH = 16;
 const PICKER_ELLIPSIS = "…";
 
 /** Prefix of `text` of at most `maxUnits` UTF-16 code units, never splitting a surrogate pair. */
-function sliceStartSafe(text: string, maxUnits: number): string {
+export function sliceStartSafe(text: string, maxUnits: number): string {
   let out = "";
   for (const ch of text) {
     if (out.length + ch.length > maxUnits) break;
@@ -99,6 +99,24 @@ export function projectNameWithSuffix(projectName: string, suffix: string) {
   return `${head || fallback}${tail}`;
 }
 
+/**
+ * A name with what the file is behind it (" drawing", " section X 10 mm"), for `projectExportFileName`: a name that
+ * leaves no room for it is shortened in front of it. `endings` are what the name may end with and must keep, such as
+ * " - Plate 2": two plates would get one file name else. A name with room for the addition stays as it is.
+ */
+export function exportNameWithAddition(name: string, addition: string, endings: readonly string[] = []) {
+  const whole = `${name}${addition}`;
+  const cleaned = cleanExportName(whole);
+  if (cleaned.length + (WINDOWS_RESERVED_NAME.test(cleaned) ? 1 : 0) <= MAX_EXPORT_BASE_LENGTH) return whole;
+  const kept = endings.find((ending) => name.endsWith(ending)) ?? "";
+  return projectNameWithSuffix(name.slice(0, name.length - kept.length), `${kept}${addition}`);
+}
+
+/** What `plateExportName` puts behind the design's name, for `exportNameWithAddition`: nothing for a plate with a name of its own. */
+export function plateNameEndings(plateLabel: string, plateName: string) {
+  return plateName.trim() ? [] : [` - ${plateLabel}`];
+}
+
 /** Whether a design's name is still one the start page gave it: "Untitled design {number}" in the language shown. */
 export function isUntitledName(projectName: string, pattern: string) {
   const [before, after = ""] = pattern.split("{number}");
@@ -115,7 +133,12 @@ export function plateExportName(projectName: string, plateLabel: string, plateNa
   const own = plateName.trim();
   if (own) return own;
   const design = projectName.trim();
-  return design ? `${design} - ${plateLabel}` : plateLabel;
+  if (!design) return plateLabel;
+  const suffix = ` - ${plateLabel}`;
+  const name = design + suffix;
+  // Leave room for the plate number even when Windows needs a leading underscore.
+  const length = name.length + (WINDOWS_RESERVED_NAME.test(name) ? 1 : 0);
+  return length > MAX_EXPORT_BASE_LENGTH ? projectNameWithSuffix(design, suffix) : name;
 }
 
 /**

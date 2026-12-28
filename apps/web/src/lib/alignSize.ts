@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { cuboidAlongAxes, type AlignAxes } from "@/lib/alignFrame";
 import { roundedAlignedValue } from "@/lib/alignRounding";
-import { forEachImportedMeshWorldPoint, meshAabb, meshForShape, shapeAabb, type Cuboid } from "@/lib/editorMeshCore";
+import { forEachImportedMeshWorldPoint, meshAabb, framingMeshForShape, shapeAabb, type Cuboid } from "@/lib/editorMeshCore";
 import { pulleySizedPatch } from "@/lib/pulleyGeometry";
 import { quaternionForShape } from "@/lib/geometryRotation";
 import { scaledHorizontalShapePatch } from "@/lib/scaleByPercent";
 import { bodyLocked } from "@/lib/shapeLock";
+import { selectionHoldsFollowingLid } from "@/lib/bentTubeLid";
 import { canonicalizeShape, cleanNearZero, hasFixedSize, keepsRoundFootprint, shapeDepth, shapeWidth } from "@/lib/workplaneShapes";
 import type { AlignAxis, AlignTarget, WorkplaneShape } from "@/types/layerling";
 
@@ -36,6 +37,15 @@ const WORLD_AXES: AlignAxes = {
   z: { x: 0, y: 0, z: 1 },
 };
 
+/** What meshAabb measures on the plate, a bundle with its holes; null for a text whose font is not there yet, which goes by its box. */
+function framingMesh(shape: WorkplaneShape) {
+  try {
+    return framingMeshForShape(shape);
+  } catch {
+    return null;
+  }
+}
+
 /** The box of a part along a workplane's axes, as the alignment measures it there (#232). */
 export function frameAabb(shape: WorkplaneShape, axes: AlignAxes): Cuboid {
   // An import is read corner by corner in place, as meshAabb reads it on the plate, without its mesh of a
@@ -63,7 +73,7 @@ export function frameAabb(shape: WorkplaneShape, axes: AlignAxes): Cuboid {
     });
     if (walked && any) return { minX, maxX, minY, maxY, minZ, maxZ };
   }
-  const mesh = shape.cylinderWrap && shape.importedMesh ? null : meshForShape(shape);
+  const mesh = shape.cylinderWrap && shape.importedMesh ? null : framingMesh(shape);
   const own = mesh && mesh.vertices.length > 0 ? cuboidAlongAxes(mesh.vertices, axes) : null;
   if (own) return own;
   const box = shapeAabb(shape);
@@ -308,9 +318,11 @@ export function sizedShapesForSelection(
   const direction = (axes ?? WORLD_AXES)[axis];
   let resized = 0;
   let skipped = 0;
+  const byId = new Map(shapes.map((shape) => [shape.id, shape]));
 
   const nextShapes = shapes.map((shape) => {
-    if (!selected.has(shape.id) || bodyLocked(shape) || hasFixedSize(shape) || shape.id === anchorId) return shape;
+    // A U channel's lid takes its size from the channel: stretched here it would only be moved (#2977).
+    if (!selected.has(shape.id) || bodyLocked(shape) || hasFixedSize(shape) || shape.id === anchorId || selectionHoldsFollowingLid(byId, [shape.id], true)) return shape;
     const bounds = boundsById.get(shape.id);
     if (!bounds || matches(bounds, reference, axis, target)) return shape;
     const wanted = wantedRange(bounds, reference, axis, target);
@@ -332,7 +344,8 @@ export function sizedShapesForSelection(
 }
 
 /** Whether a dot in the size mode would change a part, and whether every part already has that size. */
-export function sizeAlignmentState(selection: WorkplaneShape[], anchorId: string | null, axis: AlignAxis, target: AlignTarget, axes: AlignAxes | null = null) {
+export function sizeAlignmentState(selection: WorkplaneShape[], anchorId: string | null, axis: AlignAxis, target: AlignTarget, axes: AlignAxes | null = null, scene: readonly WorkplaneShape[] = selection) {
+  const byId = new Map(scene.map((shape) => [shape.id, shape]));
   const boundsById = new Map(selection.map((shape) => [shape.id, boundsOf(shape, axes)]));
   const reference = referenceFor(boundsById, anchorId);
   const direction = (axes ?? WORLD_AXES)[axis];
@@ -341,7 +354,7 @@ export function sizeAlignmentState(selection: WorkplaneShape[], anchorId: string
     return !bounds || shape.id === anchorId || matches(bounds, reference, axis, target);
   });
   const wouldChange = selection.some((shape) => {
-    if (bodyLocked(shape) || hasFixedSize(shape) || shape.id === anchorId) return false;
+    if (bodyLocked(shape) || hasFixedSize(shape) || shape.id === anchorId || selectionHoldsFollowingLid(byId, [shape.id], true)) return false;
     const bounds = boundsById.get(shape.id);
     if (!bounds || matches(bounds, reference, axis, target)) return false;
     const wanted = wantedRange(bounds, reference, axis, target);

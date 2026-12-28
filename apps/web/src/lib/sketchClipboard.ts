@@ -1,5 +1,6 @@
 import { changesLockedOutline } from "@/lib/sketchLock";
 import { addLineIntersectionPoints } from "@/lib/sketchPointRefinement";
+import { removeSketchSegments } from "@/lib/sketchSegmentCurve";
 import type { SketchImage, SketchPoint, SketchProfile, SketchSegment } from "@/types/layerling";
 
 /*
@@ -32,8 +33,21 @@ type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 /**
  * The selected geometry as a self-contained piece: a selected line brings its
  * end points along, and a line is only taken when both of its ends are.
+ * Copied points keep no handle that only a side left behind used, as when that side is deleted: a piece out of a chain
+ * of curves came with a handle at each end that bent nothing (audit gp34-71). A lock does not come along, as at the paste.
  */
 export function copySketchSelection(profile: SketchProfile, selection: SketchClipboardSelection): SketchClipboard | null {
+  const copied = copySketchPartsAsTheyAre(profile, selection);
+  if (!copied) return null;
+  const pointIds = new Set(copied.points.map((point) => point.id));
+  const leftBehind = profile.segments.filter((segment) => pointIds.has(segment.startId) !== pointIds.has(segment.endId));
+  if (!leftBehind.length) return copied;
+  const { points, segments } = removeSketchSegments({ points: copied.points.map(({ locked: _locked, ...point }) => point), segments: [...copied.segments, ...leftBehind] }, leftBehind.map((segment) => segment.id));
+  return { ...copied, points, segments };
+}
+
+/** The same with every handle the points have: Mirror joins its copy to the points on the axis, where the sides left behind still bend by them. */
+export function copySketchPartsAsTheyAre(profile: SketchProfile, selection: SketchClipboardSelection): SketchClipboard | null {
   if (!selection) return null;
   const selectedPointIds = selection.kind === "point" ? [selection.id] : selection.kind === "multiple" ? selection.pointIds : [];
   const selectedSegmentIds = new Set(selection.kind === "segment" ? [selection.id] : selection.kind === "multiple" ? selection.segmentIds : []);
@@ -342,6 +356,12 @@ export function freeSketchPasteOffset(profile: SketchProfile, clipboard: SketchC
   const sortedPasted = [...pastedEdges].sort((a, b) => a.minX - b.minX);
   const existingEdges = outlineEdges(profile.points, profile.segments).sort((a, b) => a.minX - b.minX);
 
+  // A picture copied alone may lie over others, but not exactly on one of its size: the second paste lay on the first
+  // and looked as if nothing had happened (audit gp34-71).
+  const hidesPicture = (offset: Vec) => clipboard.images.some((image) => (profile.images ?? []).some((other) =>
+    Math.abs(image.x + offset.x - other.x) < 1e-6 && Math.abs(image.z + offset.z - other.z) < 1e-6
+    && Math.abs(image.width - other.width) < 1e-6 && Math.abs(image.depth - other.depth) < 1e-6));
+
   const fits = (offset: Vec) => {
     if (plate && (
       extent.minX + offset.x < plate.minX || extent.maxX + offset.x > plate.maxX ||
@@ -352,7 +372,7 @@ export function freeSketchPasteOffset(profile: SketchProfile, clipboard: SketchC
       { x: entry.to.x + offset.x, z: entry.to.z + offset.z },
     ));
     const movedBounds = edgeBounds(moved);
-    if (!movedBounds) return true;
+    if (!movedBounds) return !hidesPicture(offset);
     const nearby = existingEdges.filter((entry) =>
       entry.maxX + PASTE_CLEARANCE >= movedBounds.minX && entry.minX - PASTE_CLEARANCE <= movedBounds.maxX &&
       entry.maxZ + PASTE_CLEARANCE >= movedBounds.minZ && entry.minZ - PASTE_CLEARANCE <= movedBounds.maxZ);
@@ -384,5 +404,11 @@ export function freeSketchPasteOffset(profile: SketchProfile, clipboard: SketchC
     const free = candidates.find(fits);
     if (free) return free;
   }
-  return { x: stepX, z: 0 };
+  const beside = { x: stepX, z: 0 };
+  // Too large for a second place on the plate: each further copy of a picture lies a gap further along both ways.
+  for (let left = (profile.images?.length ?? 0) * clipboard.images.length; left > 0 && !pastedEdges.length && hidesPicture(beside); left -= 1) {
+    beside.x += gap;
+    beside.z += gap;
+  }
+  return beside;
 }

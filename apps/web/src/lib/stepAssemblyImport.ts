@@ -152,6 +152,24 @@ export async function importedShapesFromStepAssembly(fileName: string, buffer: A
 }
 
 /**
+ * The text of a STEP file. Letters beyond ASCII belong in it as escapes, and programs that write them plainly mostly write
+ * UTF-8; some write single bytes of the Windows code page, which as UTF-8 are no letters at all ("Geh\uFFFDuse"). A
+ * file is read so only when it is no sound UTF-8, does not begin with its mark, and holds nothing that is a letter in it.
+ * Two signs of the code page side by side can look like a Hebrew or Arabic letter ("Ø±", "Maß–"): one that stands alone does not count.
+ */
+function stepText(buffer: ArrayBuffer) {
+  const text = new TextDecoder().decode(buffer);
+  const [first, second, third] = new Uint8Array(buffer, 0, Math.min(3, buffer.byteLength));
+  if (!text.includes("\uFFFD") || (first === 0xef && second === 0xbb && third === 0xbf) || /[\u0080-\u058F\u0800-\uFFFC]|[\u0590-\u07FF]{2}/.test(text)) return text;
+  try {
+    // The sign for an unreadable letter can stand in a sound file as well.
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buffer);
+  }
+}
+
+/**
  * A STEP file read once through the kernel's XCAF document: several solids come in as one body each (`assembly` true),
  * a single one as one body with the colour the file gives it (Antigravity round 17: the plain read lost it, and the file
  * was parsed twice). Null when the file is empty, holds far too many bodies, or XCAF cannot read it; the caller then reads it
@@ -161,7 +179,7 @@ export async function importedStepFileWithXcaf(fileName: string, buffer: ArrayBu
   await loadBrepWithOcct();
   const kernel = occtKernel();
   if (!kernel || typeof kernel.importXCAFFromSTEP !== "function") return null;
-  const text = new TextDecoder().decode(buffer);
+  const text = stepText(buffer);
   const fileColors = stepColors(text);
   const unnamed = stepUnnamedInstances(text);
   const doc = kernel.importXCAFFromSTEP(text);
@@ -319,13 +337,15 @@ export async function importedStepFileWithXcaf(fileName: string, buffer: ArrayBu
     };
 
     // One body: no second read of the file, and the colour the file gives it comes along.
+    // A compound joined from >400 bodies of one colour keeps `joinedFrom` and uses assembly tessellation
+    // rather than single-solid `plainReadDeflection`.
     const alone = (leaf: Leaf) => {
-      const body = meshed(leaf, true);
+      const body = meshed(leaf, !joinedFrom);
       if (!body) return null;
       const shape = importedShapeFromTriangleSoup(fileName, body.positions, body.normals, "step");
       if (shape.importedMesh) shape.importedMesh.brepStep = body.step;
       if (leaf.color) shape.color = leaf.color;
-      return { shapes: [shape], assembly: false, colored: Boolean(leaf.color) };
+      return { shapes: [shape], assembly: false, colored: Boolean(leaf.color), ...(joinedFrom ? { joinedFrom } : {}) };
     };
     if (leaves.length === 1) return alone(leaves[0]);
 

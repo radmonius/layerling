@@ -31,17 +31,9 @@ export function placeSketchShape(
  * Where a body rebuilt at another height stands so that its base stays where the old one's was. A body turns about its
  * middle, so on a tilted one (a sketch on a side wall) the same x, z and elevation would slide the base along the body's
  * own up axis by half the change (Antigravity round 27): the middle is moved along that axis instead, as the height
- * slider does (heightPatchKeepingBase). An upright body, one only turned about the vertical, and a revolve, whose edit
- * puts its axis back itself, keep x, z and elevation as they are.
- */
-export function placeKeepingSketchBase(existing: WorkplaneShape, height: number): { x: number; z: number; elevation: number } {
-  if (existing.sketchRevolve || existing.sketchOperation === "revolve") return { x: existing.x, z: existing.z, elevation: existing.elevation ?? 0 };
-  return placeKeepingBase(existing, height);
-}
-
-/**
- * placeKeepingSketchBase for any body, a revolve included: the middle of its base - the foot its sketch's workplane lies
- * on, for an extrusion, a sweep and a revolve alike - stays where it was at the new height.
+ * slider does (heightPatchKeepingBase). An upright body and one only turned about the vertical keep x, z and elevation as
+ * they are. The middle of the base is the foot the sketch's workplane lies on, for an extrusion, a sweep and a revolve
+ * alike; a revolve's edit puts its axis back sideways only (revolveAxisShift), not for its height (GP34).
  */
 export function placeKeepingBase(existing: WorkplaneShape, height: number): { x: number; z: number; elevation: number } {
   const kept = { x: existing.x, z: existing.z, elevation: existing.elevation ?? 0 };
@@ -56,10 +48,9 @@ export function placeKeepingBase(existing: WorkplaneShape, height: number): { x:
 
 /** A rebuilt sketch body put where the body it replaces stands, turned and mirrored as that one, its base kept. */
 export function placedLikeExisting(shape: WorkplaneShape, existing: WorkplaneShape) {
-  const revolve = shape.sketchRevolve || shape.sketchOperation === "revolve";
   return canonicalizeShape({
     ...shape,
-    ...(revolve ? { x: existing.x, z: existing.z, elevation: existing.elevation ?? 0 } : placeKeepingSketchBase(existing, shape.height)),
+    ...placeKeepingBase(existing, shape.height),
     rotation: existing.rotation,
     rotationX: existing.rotationX ?? 0,
     rotationZ: existing.rotationZ ?? 0,
@@ -157,7 +148,8 @@ export function sketchToWorldMatrix(shape: WorkplaneShape) {
 /**
  * A sketch body whose turn and place an edge treatment or hollowing baked into its exact body (#1006), as it stood before:
  * turned and placed so that its sketch lies where it was drawn, at its extrusion's height. Edit sketch opens it there
- * and the body built from it again stands there. Any other body, or one stretched or mirrored since, as it is.
+ * and the body built from it again stands there. Any other body, or one stretched or mirrored since, as it is; two mirrors
+ * since are a half turn, which the exact body's transform holds.
  */
 export function sketchPoseOf(shape: WorkplaneShape): WorkplaneShape {
   const pose = shape.sketchPose;
@@ -192,18 +184,37 @@ export function sketchPoseOf(shape: WorkplaneShape): WorkplaneShape {
     rotation: cleanRotationDegrees(rotation, 6),
     rotationX: cleanRotationDegrees(rotationX, 6),
     rotationZ: cleanRotationDegrees(rotationZ, 6),
+    mirrorX: pose.mirrorX,
+    mirrorY: pose.mirrorY,
+    mirrorZ: pose.mirrorZ,
   };
 }
 
 /**
  * What a sketch body keeps of its sketch's place when its exact body is baked where it stands, turned and placed (see
- * SketchPose): the baked body's coordinates are the world's at that moment. Undefined for a revolve or a sweep, and for
- * a body mirrored or stretched, whose sketch no longer lies as drawn.
+ * SketchPose): the baked body's coordinates are the world's at that moment. Undefined for a body stretched, whose sketch
+ * no longer lies as drawn, and for a sweep or a revolve treated by a version that kept no pose for them: where their
+ * sketch lay is not known any more (GP34).
  */
 export function bakedSketchPose(source: WorkplaneShape): SketchPose | undefined {
-  if (!source.sketchProfile || (source.sketchOperation && source.sketchOperation !== "extrude") || source.sketchRevolve) return undefined;
+  if (!source.sketchProfile) return undefined;
   const posed = sketchPoseOf(source);
   if (source.sketchPose && posed === source) return undefined;
-  if (posed.mirrorX || posed.mirrorY || posed.mirrorZ || (!posed.sketchPose && sketchBodyStretch(posed))) return undefined;
-  return { transform: cadTransformFromMatrix(sketchToWorldMatrix(posed)), height: posed.height, anchor: sketchBodyAnchor(posed) };
+  const extruded = !source.sketchRevolve && (!source.sketchOperation || source.sketchOperation === "extrude");
+  if (!posed.sketchPose && (extruded ? sketchBodyStretch(posed) : !standsAsBuilt(posed))) return undefined;
+  return {
+    transform: cadTransformFromMatrix(sketchToWorldMatrix(posed)),
+    height: posed.height,
+    anchor: sketchBodyAnchor(posed),
+    ...(posed.mirrorX ? { mirrorX: true } : {}),
+    ...(posed.mirrorY ? { mirrorY: true } : {}),
+    ...(posed.mirrorZ ? { mirrorZ: true } : {}),
+  };
+}
+
+/** Whether a sweep or a revolve still is the exact body its sketch gave, at its size. */
+function standsAsBuilt(shape: WorkplaneShape) {
+  const frame = shape.cadBrepFrame;
+  if (!shape.cadBrep || !frame || shape.edgeTreatments?.length) return false;
+  return Math.abs(shape.width - frame.width) <= 0.005 && Math.abs(shape.depth - frame.depth) <= 0.005 && Math.abs(shape.height - frame.height) <= 0.005;
 }

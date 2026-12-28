@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { ShellDividerWall, ShellPocket, ShellScoop } from "@/lib/shellGridLimits";
 import { shellScoopSidesOf, shellWallEnds, shellWallFromEnds, shellWallQuad, type ShellCompartment } from "@/lib/shellWalls";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 
 /*
  * Hollow, the dividers set by hand, drawn from above: the inside of the box with its compartments and walls, the
@@ -21,6 +21,9 @@ export const SHELL_WALLS_PLAN_MIN_LENGTH = 2;
 /** The step a dragged wall moves in, in mm, and how near an end must come to a side or another wall to land on it. */
 const STEP = 0.5;
 const CATCH = 1.5;
+
+/** What moves a wall or takes it away. */
+const PLAN_KEYS = new Set(["Delete", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const stepped = (value: number, step: number) => Math.round(value / step) * step;
@@ -143,6 +146,7 @@ export function ShellWallsPlan({
   const begin = (event: ReactPointerEvent<SVGElement>, index: number, part: "move" | "from" | "to") => {
     event.stopPropagation();
     if (wallsLocked) return;
+    if (drag.current && dragHeldByAnotherPointer({ pointerId: drag.current.pointer, heldBy: svgRef.current }, event.pointerId)) return;
     onPick({ type: "wall", index });
     if (event.button > 0) return;
     const at = place(event);
@@ -177,6 +181,8 @@ export function ShellWallsPlan({
     if (wallsLocked) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
+      // The wall goes and takes the focus with it: held by the plan, the next press does not reach the body in the scene.
+      svgRef.current?.focus();
       onWallRemove(index);
       return;
     }
@@ -186,6 +192,14 @@ export function ShellWallsPlan({
     if (!delta) return;
     event.preventDefault();
     onWallChange(index, shellWallDragged(walls[index], "move", delta[0], delta[1], room, [], STEP));
+  };
+
+  /** The keys that change a wall stay in the plan: at the editor's own listener Delete takes the body away and an arrow moves it. */
+  const keepKeys = (event: ReactKeyboardEvent<SVGSVGElement>) => {
+    if (!PLAN_KEYS.has(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.nativeEvent.stopPropagation();
   };
 
   const points = (outline: { x: number; z: number }[]) => outline.map((point) => `${point.x},${point.z}`).join(" ");
@@ -210,6 +224,8 @@ export function ShellWallsPlan({
       role="group"
       aria-label={label}
       data-testid="shell-walls-plan"
+      tabIndex={-1}
+      onKeyDown={keepKeys}
       onPointerDown={() => onPick(null)}
       onPointerMove={move}
       onPointerUp={end}

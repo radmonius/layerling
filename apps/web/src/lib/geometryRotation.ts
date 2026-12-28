@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { pressedKey } from "@/lib/keyPressed";
 import type { PlacementWorkplane } from "@/lib/placementWorkplane";
-import { cleanNearZero, cleanRotationDegrees } from "@/lib/workplaneShapes";
+import { cleanNearZero, cleanRotationDegrees, meshYawDegrees } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
 export const GEOMETRY_ROTATION_STEP_DEGREES = 45;
@@ -64,9 +64,9 @@ export function typedTurnBase(shape: ShapeRotation, axis: "x" | "y" | "z", onBas
   return x === 0 && z === 0 ? y : 0;
 }
 
-/** The turn in degrees a typed value makes from that base: an unedited field (shown to one decimal) turns nothing. */
+/** The turn in degrees a typed value makes from that base: an unedited field (shown to two decimals, as an angle is kept) turns nothing. */
 export function typedTurnChange(value: number, base: number) {
-  return value === Number(base.toFixed(1)) ? 0 : value - base;
+  return value === Number(base.toFixed(2)) ? 0 : value - base;
 }
 
 export function quaternionForShape(shape: ShapeRotation) {
@@ -92,6 +92,23 @@ export function directionIsOwnShapeAxis(shape: ShapeRotation, direction: { x: nu
   const quaternion = quaternionForShape(shape);
   return [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
     .some((axis) => Math.abs(axis.applyQuaternion(quaternion).dot(wanted)) > 1 - 1e-6);
+}
+
+/** Half of the hundredth of a degree an angle is kept to: a turn below it is rounding noise. */
+const LEAST_TURN_SINE = Math.sin(THREE.MathUtils.degToRad(0.005) / 2);
+
+/**
+ * Whether a turn turns anything. Asked of the axis part of the quaternion: its w stays so close to 1 near no turn that
+ * a limit on it took a tenth of a degree for none, although the fields keep hundredths (#3012).
+ */
+export function turnsAtAll(quaternion: THREE.Quaternion) {
+  return Math.hypot(quaternion.x, quaternion.y, quaternion.z) > LEAST_TURN_SINE;
+}
+
+/** The angle shown while turning: as many decimals as the finest wheel notch needs, none that say nothing (#3012). */
+export function turnReadout(degrees: number, decimals = 2) {
+  const rounded = Number(degrees.toFixed(decimals));
+  return `${rounded === 0 ? 0 : rounded}°`;
 }
 
 /** An angle in degrees between -180 and 180. */
@@ -123,6 +140,24 @@ export function rotationPatchFromQuaternion(quaternion: THREE.Quaternion) {
     rotation: cleanRotationDegrees(y),
     rotationZ: cleanRotationDegrees(z),
   };
+}
+
+/**
+ * A body with the same turn in the angles a person would write, where its own are the odd set: a part turned by 120
+ * degrees came out of its group as X 180, 60, 180. The body itself when its angles are the readable ones already, or
+ * when its mesh would leave the yaw of the readable ones out: a standing cylinder or cone, whose facets would turn
+ * (meshYawDegrees), keeps the odd set. The set is counted over, not taken from the turn anew, so nothing is rounded;
+ * where an angle of it would count as straight (179.97 as 0) the body keeps its own too.
+ */
+export function withReadableAngles(shape: WorkplaneShape): WorkplaneShape {
+  const other = [(shape.rotationX ?? 0) + 180, 180 - shape.rotation, (shape.rotationZ ?? 0) + 180];
+  const [rotationX, rotation, rotationZ] = other.map((angle) => cleanRotationDegrees(angle));
+  if ([rotationX, rotation, rotationZ].some((angle, index) => Math.abs(signedDegrees(angle - other[index])) > 1e-6)) return shape;
+  const readable = { rotationX, rotation, rotationZ };
+  const tilt = (turn: ShapeRotation) => Math.abs(signedDegrees(turn.rotationX ?? 0)) + Math.abs(signedDegrees(turn.rotationZ ?? 0));
+  if (tilt(readable) >= tilt(shape) - 0.05) return shape;
+  const next = { ...shape, ...readable };
+  return meshYawDegrees(next) === next.rotation ? next : shape;
 }
 
 export function rotatedGeometryShapePatch(

@@ -1,12 +1,12 @@
 import type { ProjectAsset, ProjectAssetSourceFormat, WorkplaneShape } from "@/types/layerling";
 
-function exactArrayBuffer(bytes: Uint8Array) {
-  // Web Crypto snapshots its input. Expanded archive entries already own
-  // an exact buffer, so avoid another full copy before each digest.
-  if (bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
-    return bytes.buffer;
+function digestSource(bytes: Uint8Array): BufferSource {
+  if (bytes.buffer instanceof ArrayBuffer && !bytes.buffer.resizable) {
+    if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) return bytes.buffer;
+    return bytes as Uint8Array<ArrayBuffer>;
   }
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  // Snapshot shared, resizable or foreign buffers into a fixed local buffer for Web Crypto.
+  return new Uint8Array(bytes);
 }
 
 const SHA256_INITIAL_STATE = [
@@ -110,7 +110,7 @@ function sha256HexFallback(bytes: Uint8Array) {
 export async function sha256Hex(bytes: Uint8Array) {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) return sha256HexFallback(bytes);
-  const digest = await subtle.digest("SHA-256", exactArrayBuffer(bytes));
+  const digest = await subtle.digest("SHA-256", digestSource(bytes));
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 

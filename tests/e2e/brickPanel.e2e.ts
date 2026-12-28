@@ -27,14 +27,14 @@ afterEach(() => {
   root = null;
 });
 
-function mount(assetId = "brick", fields: Partial<WorkplaneShape> = {}, onUpdate: (patch: Partial<WorkplaneShape>) => void = () => {}) {
+function mount(assetId = "brick", fields: Partial<WorkplaneShape> = {}, onUpdate: (patch: Partial<WorkplaneShape>) => void = () => {}, onBrickFitForAll?: (fit: number) => void) {
   const asset = libraryShapeAssets.find((entry) => entry.id === assetId)!;
   const shape = { ...makeShapeFromAsset(asset, { x: 0, z: 0, elevation: 0 }), ...fields } as WorkplaneShape;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
-    root!.render(createElement(ShapeInspector, { shape, snap: DEFAULT_SNAP_GRID, snapOpen: false, workspace: DEFAULT_WORKPLANE_WORKSPACE, onUpdate, onSnapChange: () => {}, onSnapOpenChange: () => {} }));
+    root!.render(createElement(ShapeInspector, { shape, snap: DEFAULT_SNAP_GRID, snapOpen: false, workspace: DEFAULT_WORKPLANE_WORKSPACE, onUpdate, onBrickFitForAll, onSnapChange: () => {}, onSnapOpenChange: () => {} }));
   });
   return { panel: container, shape };
 }
@@ -62,6 +62,19 @@ function choose(select: HTMLSelectElement, value: string) {
 }
 
 describe("the building brick in the settings panel", () => {
+  it("offers its fit for all bricks, and not on a locked brick (Discussion #2995)", () => {
+    const fits: number[] = [];
+    const button = (panel: HTMLElement) => panel.querySelector<HTMLButtonElement>("[data-testid=brick-fit-for-all]");
+    const { panel } = mount("brick", { brickPlay: 0.15 }, () => {}, (fit) => fits.push(fit));
+    expect(button(panel)!.textContent).toBe("Use this fit for all bricks");
+    act(() => button(panel)!.click());
+    expect(fits).toEqual([0.15]);
+    act(() => root?.unmount());
+    expect(button(mount("brick", { locked: true }, () => {}, () => {}).panel)!.disabled).toBe(true);
+    act(() => root?.unmount());
+    expect(button(mount().panel)).toBeNull();
+  });
+
   it("counts in studs and plates and gives the real size", () => {
     const { panel } = mount();
     const names = rows(panel).map((row) => row.querySelector(".range-property-name")?.textContent);
@@ -101,6 +114,28 @@ describe("the building brick in the settings panel", () => {
     const fence = mount("brick-fence").panel;
     expect(selectNamed(fence, "Studs on top")).toBeUndefined();
     expect(rowNamed(fence, "Width (studs)")).toBeTruthy();
+  });
+
+  it("turns a gear's cross hole, by hand and by half a tooth, and offers it on no other brick (Discussion #2891)", () => {
+    const patches: Partial<WorkplaneShape>[] = [];
+    const { panel } = mount("brick-gearMedium", {}, (patch) => patches.push(patch));
+    expect(Number(field(panel, "Rotate axle hole").value)).toBe(0);
+    type(field(panel, "Rotate axle hole"), "10");
+    expect(patches.at(-1)).toMatchObject({ boreRotation: 10, brickType: "gear", brickLength: 3 });
+    const half = [...panel.querySelectorAll("button")].find((button) => button.textContent === "Half tooth (7.5°)")!;
+    act(() => half.click());
+    expect(patches.at(-1)).toMatchObject({ boreRotation: 7.5 });
+    act(() => root?.unmount());
+    // The half tooth follows the gear's size, and 0 turns the hole back.
+    const turned = mount("brick-gearLarge", { boreRotation: 7.5 }, (patch) => patches.push(patch)).panel;
+    expect([...turned.querySelectorAll("button")].some((button) => button.textContent === "Half tooth (4.5°)")).toBe(true);
+    type(field(turned, "Rotate axle hole"), "0");
+    expect(patches.at(-1)).toHaveProperty("boreRotation", undefined);
+    act(() => root?.unmount());
+    for (const id of ["brick", "brick-wheel", "brick-axleHole"]) {
+      expect(rowNamed(mount(id).panel, "Rotate axle hole"), id).toBeUndefined();
+      act(() => root?.unmount());
+    }
   });
 
   it("offers no cross axle, pin, beam or crank, gives gutter and steps no studs, and warns a plate too narrow for axle holes", () => {

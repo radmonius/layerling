@@ -19,10 +19,10 @@ import {
   type FavoriteTools,
 } from "@/lib/favoriteTools";
 import { t } from "@/lib/i18n";
-import { modalHoldsKeys } from "@/lib/editorKeyTargets";
+import { editorKeysHeld } from "@/lib/editorKeyTargets";
 import { escapeWasHandled, markEscapeHandled } from "@/lib/escapeHandled";
 import { moveMenuFocus } from "@/lib/menuKeys";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import { useMovablePanel, type MovablePanelOptions } from "@/lib/useMovablePanel";
 import { endedNearStart, noteDragStart } from "@/lib/wiggleClick";
 
@@ -45,7 +45,7 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
    * A touch screen sends no drag events: there a favourite is held for a moment, then moved onto another one. Held and
    * let go without moving, the press opens the favourite's menu instead (the long press of the toolbar).
    */
-  const touchRef = useRef<{ pointerId: number; id: string; x: number; y: number; timer: number; lifted: boolean; moved: boolean } | null>(null);
+  const touchRef = useRef<{ pointerId: number; heldBy: Element | null; id: string; x: number; y: number; timer: number; lifted: boolean; moved: boolean } | null>(null);
   const swallowClickRef = useRef(false);
   // The button a mouse drag began on, and whether that drag moved a favourite (#2920).
   const pressedRef = useRef<HTMLButtonElement | null>(null);
@@ -89,9 +89,13 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
   };
   const onTouchDown = (event: ReactPointerEvent<HTMLDivElement>, id: string) => {
     if (event.pointerType !== "touch") return;
+    // One being moved by another finger goes on; one only held is let go, with its timer: left running, it lifted that
+    // one with nobody to put it down.
+    if (dragHeldByAnotherPointer(touchRef.current, event.pointerId)) return;
+    if (touchRef.current) endTouch();
     // A move moves the slot in the page, and then the browser often sends no click at all: a new touch starts clean.
     swallowClickRef.current = false;
-    const touch = { pointerId: event.pointerId, id, x: event.clientX, y: event.clientY, timer: 0, lifted: false, moved: false };
+    const touch = { pointerId: event.pointerId, heldBy: null as Element | null, id, x: event.clientX, y: event.clientY, timer: 0, lifted: false, moved: false };
     touch.timer = window.setTimeout(() => {
       touch.lifted = true;
       setLifted(id);
@@ -110,6 +114,7 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
     // Held by the slot itself: a touch on its edge, beside the button, still ends here when it is let go elsewhere.
     if (far) {
       touch.moved = true;
+      touch.heldBy = event.currentTarget;
       capturePointer(event.currentTarget, event.pointerId);
     }
     const slot = slotAt(event.clientX, event.clientY);
@@ -148,7 +153,7 @@ function FavoriteSlots({ items, vertical }: { items: FavoriteItem[]; vertical: b
           }}
           onPointerMove={onTouchMove}
           onPointerUp={onTouchUp}
-          onPointerCancel={endTouch}
+          onPointerCancel={(event) => { if (touchRef.current?.pointerId === event.pointerId) endTouch(); }}
           onClickCapture={(event) => {
             // The tap that ends a move on a touch screen is not a click on the button.
             if (!swallowClickRef.current) return;
@@ -195,16 +200,16 @@ export function FavoritesRibbonGroup({ items, foldBox, sectionProps }: {
   foldBox: ReactNode;
   sectionProps: Record<string, unknown>;
 }) {
-  const pressRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const pressRef = useRef<{ pointerId: number; heldBy: Element | null; x: number; y: number } | null>(null);
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    pressRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    if (event.button !== 0 || dragHeldByAnotherPointer(pressRef.current, event.pointerId)) return;
+    pressRef.current = { pointerId: event.pointerId, heldBy: event.currentTarget, x: event.clientX, y: event.clientY };
     capturePointer(event.currentTarget, event.pointerId);
   };
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = pressRef.current;
-    pressRef.current = null;
     if (!press || press.pointerId !== event.pointerId) return;
+    pressRef.current = null;
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 12) return;
     const stage = document.querySelector<HTMLElement>(".workplane-stage");
@@ -221,6 +226,9 @@ export function FavoritesRibbonGroup({ items, foldBox, sectionProps }: {
     }
     setFavoritesFloating(true);
   };
+  const dropPress = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (pressRef.current?.pointerId === event.pointerId) pressRef.current = null;
+  };
   return (
     <div className="toolbar-section favorites-section" data-group="favorites" {...sectionProps}>
       <div
@@ -228,8 +236,8 @@ export function FavoritesRibbonGroup({ items, foldBox, sectionProps }: {
         title={t("favorites.dragOut")}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => { pressRef.current = null; }}
-        onLostPointerCapture={() => { pressRef.current = null; }}
+        onPointerCancel={dropPress}
+        onLostPointerCapture={dropPress}
       >
         {t("favorites.title")}
       </div>
@@ -291,7 +299,7 @@ function FloatingBar({ items, favorites }: { items: FavoriteItem[]; favorites: F
   const vertical = columns === 1 && items.length > 1;
   const name = t("favorites.title");
   const toolsRef = useRef<HTMLDivElement>(null);
-  const resizeRef = useRef<{ pointerId: number; left: number; slot: number } | null>(null);
+  const resizeRef = useRef<{ pointerId: number; heldBy: Element | null; left: number; slot: number } | null>(null);
   const [liveColumns, setLiveColumns] = useState<number | null>(null);
   const shownColumns = liveColumns ?? columns;
   // A bar that grows near an edge (wider, unfolded, larger controls) is put back inside by the panel itself (watchSize).
@@ -332,14 +340,14 @@ function FloatingBar({ items, favorites }: { items: FavoriteItem[]; favorites: F
     return () => observer.disconnect();
   }, [moved, moveTo, release, currentPosition, panelRef]);
   const onResizeDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragHeldByAnotherPointer(resizeRef.current, event.pointerId)) return;
     const tools = toolsRef.current;
     const first = tools?.querySelector<HTMLElement>(".favorite-slot");
     if (!tools || !first) return;
     event.preventDefault();
     event.stopPropagation();
     capturePointer(event.currentTarget, event.pointerId);
-    resizeRef.current = { pointerId: event.pointerId, left: tools.getBoundingClientRect().left, slot: first.getBoundingClientRect().width || 40 };
+    resizeRef.current = { pointerId: event.pointerId, heldBy: event.currentTarget, left: tools.getBoundingClientRect().left, slot: first.getBoundingClientRect().width || 40 };
   };
   /**
    * The columns the pointer asks for, counted from where the bar's left edge was when the drag began. Pulled wider near
@@ -471,7 +479,7 @@ export function FavoriteContextMenu({ menu, favorites, onClose }: { menu: Favori
     };
     // Ahead of the editor (capture), which would otherwise take the selection away with the same key (Antigravity, round 21).
     const closeOnKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || modalHoldsKeys()) return;
+      if (event.key !== "Escape" || event.isComposing || escapeWasHandled(event) || editorKeysHeld()) return;
       event.preventDefault();
       markEscapeHandled(event);
       if (before?.isConnected && ref.current?.contains(document.activeElement)) before.focus({ preventScroll: true });

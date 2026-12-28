@@ -40,3 +40,12 @@ it("hashes exactly the requested bytes and leaves the caller's buffer intact", a
     digest.mockRestore();
   }
 });
+
+it("snapshots a resizable asset view into fixed storage for Web Crypto", async () => {
+  const buffer = new ArrayBuffer(8, { maxByteLength: 16 });
+  const bytes = new Uint8Array(buffer, 2, 3);
+  bytes.set([1, 2, 3]);
+  const result = sha256Hex(bytes);
+  buffer.resize(0);
+  expect(await result).toBe(createHash("sha256").update(Uint8Array.of(1, 2, 3)).digest("hex"));
+});

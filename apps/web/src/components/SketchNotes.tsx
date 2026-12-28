@@ -2,7 +2,7 @@
 
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { NOTE_CARD_REACH, NoteOverlay, type NoteOverlayState } from "@/components/workplane/ViewportOverlays";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import type { SketchNote, WorkplaneWorkspaceSettings } from "@/types/layerling";
 
 type SketchSpot = { x: number; z: number };
@@ -39,7 +39,7 @@ export function SketchNotes({
   workspace: WorkplaneWorkspaceSettings;
 }) {
   const [dragged, setDragged] = useState<({ id: string } & SketchSpot) | null>(null);
-  const dragRef = useRef<{ id: string; pointerId: number; startX: number; startY: number } | null>(null);
+  const dragRef = useRef<{ id: string; pointerId: number; heldBy: Element | null; startX: number; startY: number } | null>(null);
   // After a drag, the click that follows must not fold the card open or shut as well.
   const clickSuppressedRef = useRef<string | null>(null);
   // The text being typed goes into the sketch when the field is left, as one step.
@@ -69,8 +69,10 @@ export function SketchNotes({
 
   const pointerDown = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {
     event.stopPropagation();
-    if (event.button !== 0) return;
-    dragRef.current = { id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+    if (event.button !== 0 || dragHeldByAnotherPointer(dragRef.current, event.pointerId)) return;
+    // A note whose finger was lost stands where its text says again.
+    setDragged(null);
+    dragRef.current = { id, pointerId: event.pointerId, heldBy: event.currentTarget, startX: event.clientX, startY: event.clientY };
     capturePointer(event.currentTarget, event.pointerId);
   };
   const pointerMove = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {

@@ -4,18 +4,35 @@ export type BoundedZipEntry = {
   name: string;
   originalSize: number;
   size: number;
+  /** The checksum of its content the directory gives. */
+  crc32: number;
 };
 
 export type BoundedUnzipOptions = {
   filter?: (entry: BoundedZipEntry) => boolean;
   maxTotalBytes?: number;
   onTooLarge?: () => Error;
+  /** Read names without the UTF-8 mark as the programs mean them that leave it out (unmarkedZipName), for a ZIP of a person's files. */
+  unmarkedNames?: boolean;
 };
+
+/** The upper half of code page 850, in which Windows Explorer writes the names in a ZIP on a Western European PC. */
+const DOS_LETTERS = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0";
+
+/** A name without the mark: UTF-8 when its bytes are that (macOS leaves the mark out), else the DOS code page of Windows. */
+function unmarkedZipName(bytes: Uint8Array) {
+  if (bytes.every((byte) => byte < 0x80)) return strFromU8(bytes, true);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return Array.from(bytes, (byte) => (byte < 0x80 ? String.fromCharCode(byte) : DOS_LETTERS[byte - 0x80])).join("");
+  }
+}
 
 // 16 KB of a deflate stream inflate to at most about 17 MB: no piece runs long before it is checked.
 const INFLATE_CHUNK_BYTES = 16 * 1024;
 /** Deflate packs no more than 1032 bytes into one. */
-const MAX_DEFLATE_RATIO = 1032;
+export const MAX_DEFLATE_RATIO = 1032;
 
 /**
  * Inflates a raw deflate stream without trusting its declared size: fed in 16 KB pieces and stopped
@@ -109,6 +126,7 @@ export function unzipBoundedEntries(bytes: Uint8Array, options: BoundedUnzipOpti
     }
     const flags = view.getUint16(offset + 8, true);
     const method = view.getUint16(offset + 10, true);
+    const checksum = view.getUint32(offset + 16, true);
     let packed = view.getUint32(offset + 20, true);
     let expanded = view.getUint32(offset + 24, true);
     const nameLength = view.getUint16(offset + 28, true);
@@ -117,7 +135,8 @@ export function unzipBoundedEntries(bytes: Uint8Array, options: BoundedUnzipOpti
     let local = view.getUint32(offset + 42, true);
     const end = offset + 46 + nameLength + extraLength + commentLength;
     if (end > bytes.byteLength) throw new Error("invalid zip data");
-    const name = strFromU8(bytes.subarray(offset + 46, offset + 46 + nameLength), !(flags & 2048));
+    const nameBytes = bytes.subarray(offset + 46, offset + 46 + nameLength);
+    const name = options.unmarkedNames && !(flags & 2048) ? unmarkedZipName(nameBytes) : strFromU8(nameBytes, !(flags & 2048));
     // The sizes and the place too large for their field, or written as ZIP64 anyway, in this order in the extra field 1.
     if (packed === 0xffffffff || expanded === 0xffffffff || local === 0xffffffff) {
       const extraEnd = offset + 46 + nameLength + extraLength;
@@ -138,7 +157,7 @@ export function unzipBoundedEntries(bytes: Uint8Array, options: BoundedUnzipOpti
     }
     offset = end;
 
-    if (options.filter && !options.filter({ name, originalSize: expanded, size: packed })) continue;
+    if (options.filter && !options.filter({ name, originalSize: expanded, size: packed, crc32: checksum })) continue;
     if (flags & 1) throw new Error("Encrypted ZIP archives are not supported");
 
     claimedTotal += expanded;

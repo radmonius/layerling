@@ -16,7 +16,7 @@ Ayrıntılar: [Tasarımlarınızın bulunduğu yer](chapter:files-and-saving#whe
 
 ### Tasarımlarım kayboldu. Ne oldu?
 
-Tasarımlar tek bir bilgisayardaki tek bir tarayıcıda bulunur. Sayfa için tarayıcı verileri temizlendiğinde silinirler; ayrıca başka bir tarayıcıda veya başka bir bilgisayarda görünmezler. Chrome, kapanırken site verilerini silecek şekilde ayarlıysa bunu, yüklü uygulama dahil, tüm pencereleri her kapandığında yapar; bunu `chrome://settings/content/siteData` altında kapatabilirsin. O zaman tema ve diğer ayarlar da varsayılanlarına döner. Mac, iPhone ve iPad'deki Safari, layerling uygulama olarak yüklenmediği sürece ziyaret edilmeyen bir sayfanın verilerini yedi gün sonra siler. Yedeğiniz varsa, başlangıç sayfasındaki {{ui:dashboard.restoreBackup}} tasarımları klasörleri ve resimleriyle birlikte geri getirir. Bir tasarımın kartı hâlâ oradaysa ancak içeriği kaybolmuşsa, layerling onu boş olarak açmaz, böylece üzerine hiçbir şey kaydedilmez; {{ui:dashboard.restoreBackup}} veya {{ui:backups.title}} ile geri getirin. İçeriğini kaybeden tasarımlar varsa {{ui:dashboard.backupAll}} yedeklemeden önce onları sayar ve yedek klasörü olduğu gibi bırakılır; böylece onları hâlâ içeren eski bir yedeğin üzerine yazılmaz.
+Tasarımlar tek bir bilgisayardaki tek bir tarayıcıda bulunur. Sayfa için tarayıcı verileri temizlendiğinde silinirler; ayrıca başka bir tarayıcıda veya başka bir bilgisayarda görünmezler. Chrome, kapanırken site verilerini silecek şekilde ayarlıysa bunu, yüklü uygulama dahil, tüm pencereleri her kapandığında yapar; bunu `chrome://settings/content/siteData` altında kapatabilirsiniz. O zaman tema ve diğer ayarlar da varsayılanlarına döner. Mac, iPhone ve iPad'deki Safari, layerling uygulama olarak yüklenmediği sürece ziyaret edilmeyen bir sayfanın verilerini yedi gün sonra siler. Yedeğiniz varsa, başlangıç sayfasındaki {{ui:dashboard.restoreBackup}} tasarımları klasörleri ve resimleriyle birlikte geri getirir. Bir tasarımın kartı hâlâ oradaysa ancak içeriği kaybolmuşsa, layerling onu boş olarak açmaz, böylece üzerine hiçbir şey kaydedilmez; {{ui:dashboard.restoreBackup}} veya {{ui:backups.title}} ile geri getirin. İçeriğini kaybeden tasarımlar varsa {{ui:dashboard.backupAll}} yedeklemeden önce onları sayar ve yedek klasörü olduğu gibi bırakılır; böylece onları hâlâ içeren eski bir yedeğin üzerine yazılmaz.
 
 Ayrıntılar: [Tasarımlarınız, yedeğiniz](chapter:files-and-saving#your-designs-your-backup)
 
@@ -58,7 +58,7 @@ Ayrıntılar: [Tasarımlarınız, yedeğiniz](chapter:files-and-saving#your-desi
 
 ### Ayarlarım yeni tasarımlarda kalmıyor. Ne yapmalıyım?
 
-Ayarlar penceresindeki değişiklikler açık olan tasarım için geçerlidir. Her yeni tasarımın ve açtığın her STL ya da 3MF dosyasının bunlarla başlaması için ayarlar penceresinin altındaki {{ui:workspace.makeDefault}} düğmesine bas; düğme ardından {{ui:workspace.defaultSaved}} gösterir. Bir şeklin özelliklerindeki {{ui:inspector.saveDefaults}} yalnızca o tür şeklin boyutunu, ayarlarını ve rengini saklar. Bir .lyl dosyası kendi ayarlarını getirir; {{ui:workspace.useMyDefault}} böyle bir tasarıma seninkileri verir. layerling.com'da varsayılan tarayıcının depolama alanında tutulur, bu yüzden tarayıcı verilerini silmek, kapanırken de olsa, onu siler.
+Ayarlar penceresindeki değişiklikler açık olan tasarım için geçerlidir. Her yeni tasarımın ve açtığınız her STL ya da 3MF dosyasının bunlarla başlaması için ayarlar penceresinin altındaki {{ui:workspace.makeDefault}} düğmesine basın; düğme ardından {{ui:workspace.defaultSaved}} gösterir. Bir şeklin özelliklerindeki {{ui:inspector.saveDefaults}} yalnızca o tür şeklin boyutunu, ayarlarını ve rengini saklar. Bir .lyl dosyası kendi ayarlarını getirir; {{ui:workspace.useMyDefault}} böyle bir tasarıma sizinkileri verir. layerling.com'da varsayılan tarayıcının depolama alanında tutulur, bu yüzden tarayıcı verilerini silmek, kapanırken de olsa, onu siler.
 
 Ayrıntılar: [Ayarlar penceresi](chapter:view-and-workplane#ayarlar-penceresi)
 
@@ -118,9 +118,9 @@ Ayrıntılar: [Parmaklar ve kalem](chapter:tablet-and-touch#fingers-and-a-stylus
 
 Ayrıntılar: [Görünüm çubuğu](chapter:view-and-workplane#the-view-bar)
 
-### 3B farem algılanmıyor veya ters yöne dönüyor. Ne yapabilirim?
+### 3D farem algılanmıyor veya ters yöne dönüyor. Ne yapabilirim?
 
-Chrome veya Edge'de ayarları açın ve {{ui:workspace.controls}} altında {{ui:workspace.spaceMouseConnect}} öğesine tıklayıp aygıtı seçin; bu yalnızca bir kez gereklidir. Tarayıcı bazı 3B fareleri oyun kumandası olarak da algılar: bu durumda layerling, bu tıklama olmadan başlığı hareket ettirdiğiniz anda böyle bir fareyi kullanmaya başlar. Ters yönde hissedilen bir yönü düğmenin altından işaretlersiniz; iki yöntem işaretlenen yönleri birbirinden ayrı tutar. Farenin ek düğmeleri kullanılmaz. Firefox ve Safari'de ya da 3Dconnexion'ın sürücüsü 3DxWare ile bunun yerine {{ui:workspace.spaceMouse3dx}} seçeneğini işaretleyin: 3DxWare o zaman görünümü her tarayıcıda hareket ettirir ve farenin tuşları, 3DxWare'in ayarlarında belirlenen layerling komutlarını çalıştırabilir.
+Chrome veya Edge'de ayarları açın ve {{ui:workspace.controls}} altında {{ui:workspace.spaceMouseConnect}} öğesine tıklayıp aygıtı seçin; bu yalnızca bir kez gereklidir. Tarayıcı bazı 3D fareleri oyun kumandası olarak da algılar: bu durumda layerling, bu tıklama olmadan başlığı hareket ettirdiğiniz anda böyle bir fareyi kullanmaya başlar. Ters yönde hissedilen bir yönü düğmenin altından işaretlersiniz; iki yöntem işaretlenen yönleri birbirinden ayrı tutar. Farenin ek düğmeleri kullanılmaz. Firefox ve Safari'de ya da 3Dconnexion'ın sürücüsü 3DxWare ile bunun yerine {{ui:workspace.spaceMouse3dx}} seçeneğini işaretleyin: 3DxWare o zaman görünümü her tarayıcıda hareket ettirir ve farenin tuşları, 3DxWare'in ayarlarında belirlenen layerling komutlarını çalıştırabilir.
 
 Ayrıntılar: [Etrafta gezinme](chapter:view-and-workplane#moving-around)
 
@@ -144,13 +144,13 @@ Ayrıntılar: [Görünüm: eksen okları ve kenar çizgileri](chapter:view-and-w
 
 ### Ölçüler veya tutamaçlar küçük parçamı kapatıyor. Nasıl gizlerim?
 
-[[Q]] ölçüleri, [[Shift+Q]] seçimin çevresindeki tutamaçları gizler; aynı tuş geri getirir. Bu sırada ok tuşları ve sürükleme çalışmaya devam eder, [[V]] tuşunu basılı tutunca her şey bir anlığına görünür. Izgara veya kılavuz çizgileri gibi daha fazlasını kaldırmak için görünüm çubuğundaki {{ui:detail.title}} menüsünü kullan.
+[[Q]] ölçüleri, [[Shift+Q]] seçimin çevresindeki tutamaçları gizler; aynı tuş geri getirir. Bu sırada ok tuşları ve sürükleme çalışmaya devam eder, [[V]] tuşunu basılı tutunca her şey bir anlığına görünür. Izgara veya kılavuz çizgileri gibi daha fazlasını kaldırmak için görünüm çubuğundaki {{ui:detail.title}} menüsünü kullanın.
 
 Ayrıntılar: [Ayrıntı düzeyi](chapter:view-and-workplane#ayr-nt-duezeyi)
 
 ### Araç panellerini veya menüleri ikinci bir monitöre taşıyabilir miyim?
 
-Hayır. layerling yerel bir masaüstü uygulaması yerine tarayıcıda çalıştığı için tarayıcılar panelleri tarayıcı penceresinin dışına başka bir ekrana sürüklemeye izin vermez ve kötüye kullanılabildiği için açılır pencereler ile ayrı pencereleri kısıtlar; üstelik her tarayıcı bunları farklı şekilde ele alır. Etkileşimli menüleri ayrı tarayıcı pencerelerine almak, şekilleri çalışma düzlemine sürüklemeyi de bozar, klavye odağını kısayollardan uzaklaştırır ve tarayıcıya özgü hatalara yol açar. İki monitör için görünüm çubuğundaki {{ui:camera.secondView}} düğmesiyle tasarımın ikinci bir 3B görünümünü kendi penceresinde açabilirsin; ana pencerede ise çalışma düzlemine yer açmak için araç panelleri serbestçe taşınabilir veya daraltılabilir.
+Hayır. layerling yerel bir masaüstü uygulaması yerine tarayıcıda çalıştığı için tarayıcılar panelleri tarayıcı penceresinin dışına başka bir ekrana sürüklemeye izin vermez ve kötüye kullanılabildiği için açılır pencereler ile ayrı pencereleri kısıtlar; üstelik her tarayıcı bunları farklı şekilde ele alır. Etkileşimli menüleri ayrı tarayıcı pencerelerine almak, şekilleri çalışma düzlemine sürüklemeyi de bozar, klavye odağını kısayollardan uzaklaştırır ve tarayıcıya özgü hatalara yol açar. İki monitör için görünüm çubuğundaki {{ui:camera.secondView}} düğmesiyle tasarımın ikinci bir 3B görünümünü kendi penceresinde açabilirsiniz; ana pencerede ise çalışma düzlemine yer açmak için araç panelleri serbestçe taşınabilir veya daraltılabilir.
 
 Ayrıntılar: [Kendi penceresinde ikinci bir görünüm](chapter:view-and-workplane#kendi-penceresinde-ikinci-bir-goeruenuem)
 
@@ -282,7 +282,7 @@ Daha fazla bilgi: [Baskıyı kontrol etme](chapter:printing#checking-the-print)
 
 ### Bir SVG'yi doğru şekilde nasıl içe aktarırım?
 
-Bir SVG, 4 mm yüksekliğinde bir eskiz gövdesi olarak içe aktarılır ve noktaları eskiz modunda değiştirilebilir. İçe aktarmadan önce içe aktarma penceresine milimetre cinsinden genişliği yazın; bir sayı girilmezse kendi boyutunu korur. Kendi üzerine binen dış hatlar katı bir gövdeye dönüşemez; bu nedenle dışarıda bırakılır ve sayılır: çizim programında üst üste binen parçaları birleştirip dış hatları kapatın, ardından yeniden içe aktarın. Tam bir gövdeye dönüştürülemeyen dış hatlar SVG'yi ağ olarak içe aktarır ve düzenleyici bunu belirtir: bir ağda dolgu ayarları ve {{ui:nameTag.makeLayers}} bulunmaz. Metni önce çizim programında yollara dönüştür: metin olarak kalan harfler okunmaz.
+Bir SVG, 4 mm yüksekliğinde bir eskiz gövdesi olarak içe aktarılır ve noktaları eskiz modunda değiştirilebilir. İçe aktarmadan önce içe aktarma penceresine milimetre cinsinden genişliği yazın; bir sayı girilmezse kendi boyutunu korur. Kendiyle kesişen bir dış hat, tek çizgiyle çizilmiş beş köşeli bir yıldızın ortasında olduğu gibi, kendini örttüğü yerde bir boşlukla gelir; katı bir gövdeye dönüştürülemeyen bir şekil ise dışarıda bırakılır ve sayılır. Bu durumda çizim programında parçaları birleştirip dış hatları kapatın, ardından yeniden içe aktarın. Tam bir gövdeye dönüştürülemeyen dış hatlar SVG'yi ağ olarak içe aktarır ve düzenleyici bunu belirtir: bir ağda dolgu ayarları ve {{ui:nameTag.makeLayers}} bulunmaz. Metni önce çizim programında yollara dönüştürün: metin olarak kalan harfler okunmaz.
 
 Daha fazla bilgi: [İçe aktarma](chapter:files-and-saving#importing)
 
@@ -294,9 +294,9 @@ Daha fazla bilgi: [Dolgu ve silüet](chapter:sketches#fill-and-silhouette)
 
 ### İçi boş bir içe aktarılmış modeli nasıl dolu hale getiririm?
 
-Duvarlı ve içi boş olarak dışa aktarılan bir model iki yüzeyden oluşur: dış kabuk ve iç kabuk. Modeli seçin ve {{ui:inspector.separateParts}} düğmesine tıklayın (sağ tık menüsünde de bulunur): iç kabuk ayrı bir gövdeye dönüşür. Onu seçip silin; dış kabuk dolu bir gövde olarak kalır. Herhangi bir kesme işlemine gerek yoktur.
+Duvarlı ve içi boş olarak dışa aktarılan bir model iki yüzeyden oluşur: dış kabuk ve iç kabuk. Bunlar birbirine aittir, bu nedenle {{ui:inspector.separateParts}} onları ayırmaz. Modelin içine kutu veya küre gibi basit bir şekli, duvardan dışarı taşmadan boş iç kısmın tamamını kaplayacak şekilde yerleştirin, ikisini de seçin ve {{ui:editor.tool.group}} düğmesine tıklayın: model artık doludur.
 
-Daha fazla bilgi: [Parçaları ayırma](chapter:solids-and-holes#separating-parts)
+Daha fazla bilgi: [Gruplama](chapter:solids-and-holes#grouping)
 
 ## Yuvarlatmalar ve pahlar
 
@@ -316,7 +316,7 @@ Daha fazla bilgi: [Kenarlara pah kırma ve yuvarlatma](chapter:edges-and-hollowi
 
 ### Eskizi değiştirdikten sonra yuvarlatmalarım neden kayboldu?
 
-{{ui:inspector.editSketch}} sonrasında gövde yeniden oluşturulur ve yeni kenarlara sahip olur. layerling, gövde eskisi kadar kenara sahip olduğu sürece yuvarlatmaları ve pahları yine eskilerin bulunduğu yerdeki kenarlara uygular. Bir köşe fazla veya eksik olduğunda bunlar atlanır ve mesaj kaç tanesinin atlandığını belirtir. Geri al her şeyi geri getirir.
+Eskizi {{ui:inspector.editSketch}} ile değiştirirseniz gövde yeniden oluşturulur ve yeni kenarlara sahip olur. layerling, gövde eskisi kadar kenara sahip olduğu sürece yuvarlatmaları ve pahları yine eskilerin bulunduğu yerdeki kenarlara uygular. Bir köşe fazla veya eksik olduğunda bunlar atlanır ve mesaj kaç tanesinin atlandığını belirtir. Geri al her şeyi geri getirir.
 
 Daha fazla bilgi: [Ondan gövde oluşturma](chapter:sketches#making-a-body-from-it)
 
@@ -422,13 +422,13 @@ Daha fazla bilgi: [Eşit boşluklar](chapter:select-and-arrange#equal-gaps)
 
 ### İçi boşaltılmış bir gövdenin tabanını duvarlarından nasıl daha kalın yaparım?
 
-{{ui:editor.tool.hollow}}, duvarlara ve tabana aynı kalınlığı verir. Önce gövdenin içini boşaltın, ardından gövdeyi seçip {{ui:editor.section.mirrorPattern}} grubundaki {{ui:faceTool.title}} aracını açın, tabanın iç yüzeyine tıklayın, {{ui:faceTool.direction.out}} seçeneğini seçin, {{ui:faceTool.inset}} değerini 0'da bırakın ve {{ui:faceTool.depth}} değerini ek kalınlığa ayarlayın; örneğin 2 mm duvarların altında 4 mm taban için 2 mm. Ardından {{ui:faceTool.apply}} düğmesine tıklayın. Dış boyut olduğu gibi kalır.
+{{ui:editor.tool.hollow}} penceresinde {{ui:shell.floorOwn}} seçeneğini açın ve {{ui:shell.floorThickness}} değerini ayarlayın; örneğin 2 mm duvarların altında 4 mm. Gövdenin içi zaten boşsa gövdeyi seçip {{ui:editor.section.mirrorPattern}} grubundaki {{ui:faceTool.title}} aracını açın, tabanın iç yüzeyine tıklayın, {{ui:faceTool.direction.out}} seçeneğini seçin, {{ui:faceTool.inset}} değerini 0'da bırakın ve {{ui:faceTool.depth}} değerini ek kalınlığa ayarlayın; örneğin 2 mm duvarların altında 4 mm taban için 2 mm. Ardından {{ui:faceTool.apply}} düğmesine tıklayın. Dış boyut olduğu gibi kalır.
 
 Daha fazla bilgi: [Bir yüzeyi dışa veya içe itme](chapter:select-and-arrange#pushing-a-face-out-or-in)
 
 ### Dairesel çoğaltma kopyaları neden birbirinden bu kadar uzak?
 
-Dairesel çoğaltma, kopyaları bir merkez etrafında döndürür ve parçadan o merkeze olan mesafe yarıçaptır. Bir dönme ekseni belirlemediğiniz sürece merkez, tablanın ortasıdır. Bu nedenle ortadan uzakta duran bir parça geniş bir daire oluşturur. Sıkı bir halka için çoğaltma ayarlarındaki {{ui:array.centerX}} ve {{ui:array.centerY}} değerlerini parçanın kendi konumuna ayarlayın veya çoğaltmayı açmadan önce {{ui:editor.tool.rotationPivot}} ile parçanın bir yüzeyine tıklayın.
+Dairesel çoğaltma, kopyaları bir merkez etrafında döndürür ve parçadan o merkeze olan mesafe yarıçaptır. Bir dönme ekseni belirlemediğiniz sürece merkez, tablanın ortasıdır. Bu nedenle ortadan uzakta duran bir parça geniş bir daire oluşturur. Sıkı bir halka için çoğaltma ayarlarındaki {{ui:array.centerX}} ve {{ui:array.centerY}} değerlerini parçanın yanında, ondan halkanın istenen yarıçapı kadar uzakta bulunan bir noktaya ayarlayın veya çoğaltmayı açmadan önce {{ui:editor.tool.rotationPivot}} ile bu noktaya yakın bir yüzeye tıklayın.
 
 Daha fazla bilgi: [Çoğaltmalar: sıra ve daire](chapter:select-and-arrange#patterns-row-and-circle)
 
@@ -440,7 +440,7 @@ Ayrıntılar: [Bölme](chapter:solids-and-holes#boelme)
 
 ### Nasıl huni veya içi boş bir koni yaparım?
 
-Şekil kitaplığından {{ui:shape.loft}} şeklini al ({{ui:library.section.vessels}} bölümünde). İki dış hattı da {{ui:loft.round}} yap, alta ve üste kendi genişliklerini ve uzunluklarını ver (iki çapın), yüksekliği ve bir {{ui:prop.loftWall}} ayarla, örneğin 3 mm: gövde iki ucu açık bir boruya dönüşür. {{ui:prop.loftTopWall}} üst kısma kendi duvarını verir, üstün kaydırması ve eğimi onu yana yatırır, örneğin bir dökme ağzı için, {{ui:prop.loftSegments}} ise ne kadar yuvarlak olacağını belirler.
+Şekil kitaplığından {{ui:shape.loft}} şeklini alın ({{ui:library.section.vessels}} bölümünde). İki dış hattı da {{ui:loft.round}} yapın, alta ve üste kendi genişliklerini ve uzunluklarını verin (iki çapınız), yüksekliği ve bir {{ui:prop.loftWall}} ayarlayın, örneğin 3 mm: gövde iki ucu açık bir boruya dönüşür. {{ui:prop.loftTopWall}} üst kısma kendi duvarını verir, üstün kaydırması ve eğimi onu yana yatırır, örneğin bir dökme ağzı için, {{ui:prop.loftSegments}} ise ne kadar yuvarlak olacağını belirler.
 
 Ayrıntılar: [Geçiş (loft)](chapter:threads-and-mechanics#gecis-loft)
 
@@ -458,13 +458,13 @@ Ayrıntılar: [Nesne listesi](chapter:select-and-arrange#the-object-list)
 
 ### Ölçü alanına birim veya yüzde nasıl yazılır?
 
-Her uzunluk alanı sayıdan sonra bir birim kabul eder (`mm`, `cm`, `m`, `in` veya `"`, `ft` veya `'`, `stud`) ve bunu alanın birimine çevirir; inç kesirleri (`1 5/8 in`), birden fazla birim (`1 ft 2 in`) ve toplamlar (`1 in + 3 mm`) da çalışır. Yüzde mevcut değere uygulanır: `50%` yarıya indirir, `110%` onda bir ekler ve `(40+10)%` de çalışır. `10+10%` gibi yüzde işaretli bir toplam, 10,1 veya 11 anlamına gelebileceği için okunmaz — bunun yerine `110%` veya `10*1.1` yazın.
+Her uzunluk alanı sayıdan sonra bir birim kabul eder (`mm`, `cm`, `m`, `in` veya `"`, `ft` veya `'`, `stud`) ve bunu alanın birimine çevirir; inç kesirleri (`1 5/8 in`), birden fazla birim (`1 ft 2 in`) ve toplamlar (`1 in + 3 mm`) da çalışır. Genişlik, uzunluk, yükseklik ve çapta yüzde mevcut değere uygulanır: `50%` yarıya indirir, `110%` onda bir ekler ve `(40+10)%` de çalışır. `10+10%` gibi yüzde işaretli bir toplam, 10,1 veya 11 anlamına gelebileceği için okunmaz — bunun yerine `110%` veya `10*1.1` yazın.
 
 Ayrıntılar: [Şekiller](chapter:shapes#seklin-ayarlar)
 
 ### Bir yazıyı başka bir parçaya yüzeyle aynı seviyede nasıl gömerim?
 
-Yazıyı, gömülmesini istediğin derinlik kadar parçanın içine girecek ve üst yüzü yüzeyle aynı seviyede olacak şekilde yerleştir. Yazıyı ve parçayı seç, {{ui:editor.tool.cutOut}} düğmesine tıkla, {{ui:cutOut.clearance}} değerini 0'da bırak ve {{ui:cutOut.apply}} düğmesine tıkla: parçada harflerin biçiminde bir cep oluşur, yazı da içinde yüzeyle aynı seviyede, başka bir renk verebileceğin ya da başka bir filamentle basabileceğin ayrı bir gövde olarak kalır. Bir logo ya da başka herhangi bir katı gövde de aynı şekilde çalışır.
+Yazıyı, gömülmesini istediğiniz derinlik kadar parçanın içine girecek ve üst yüzü yüzeyle aynı seviyede olacak şekilde yerleştirin. Yazıyı ve parçayı seçin, {{ui:editor.tool.cutOut}} düğmesine tıklayın, {{ui:cutOut.clearance}} değerini 0'da bırakın ve {{ui:cutOut.apply}} düğmesine tıklayın: parçada harflerin biçiminde bir cep oluşur, yazı da içinde yüzeyle aynı seviyede, başka bir renk verebileceğiniz ya da başka bir filamentle basabileceğiniz ayrı bir gövde olarak kalır. Bir logo ya da başka herhangi bir katı gövde de aynı şekilde çalışır.
 
 Ayrıntılar: [Bir gövdeyi diğerinden kesip çıkarma](chapter:solids-and-holes#cutting-one-body-out-of-another)
 
@@ -484,7 +484,7 @@ Daha fazla bilgi: [Dışa aktarma](chapter:files-and-saving#exporting)
 
 ### 3MF dosyam dilimleyicide tek plakada açılıyor. Her parça için bir plakayı nasıl alırım?
 
-layerling'in 3MF dosyası kendi plakalarını taşımaz: Bambu Studio ve OrcaSlicer bir 3MF'teki plakaları yalnızca proje ayarlarıyla birlikte okur, bu ayarlar da kendi yazıcı, filament ve işlem profillerinin yerine geçeceği için dışa aktarma bunları dosyaya koymaz. Dosyayı açtıktan sonra dilimleyicide **Arrange** (A) tuşuna bas: tablanın çoğunu kaplayan parçalar plaka başına bir tane yerleşir. Ya da dışa aktarırken {{ui:export.plates}} altında {{ui:export.platesEach}} seçeneğini seç: plaka başına bir 3MF içeren bir ZIP alırsın.
+layerling'in 3MF dosyası kendi plakalarını taşımaz: Bambu Studio ve OrcaSlicer bir 3MF'teki plakaları yalnızca proje ayarlarıyla birlikte okur, bu ayarlar da kendi yazıcı, filament ve işlem profillerinizin yerine geçeceği için dışa aktarma bunları dosyaya koymaz. Dosyayı açtıktan sonra dilimleyicide **Arrange** (A) tuşuna basın: tablanın çoğunu kaplayan parçalar plaka başına bir tane yerleşir. Ya da dışa aktarırken {{ui:export.plates}} altında {{ui:export.platesEach}} seçeneğini seçin: plaka başına bir 3MF içeren bir ZIP alırsınız.
 
 Daha fazla bilgi: [Dışa aktarma](chapter:files-and-saving#exporting)
 
@@ -492,7 +492,7 @@ Daha fazla bilgi: [Dışa aktarma](chapter:files-and-saving#exporting)
 
 3MF olarak dışa aktarın. Her gövde rengini korur ve birden fazla renkte boyanmış bir gövde boyayı yüzeylerinde taşır. Bambu Studio ve OrcaSlicer, açılışta renklerin filamentlerinize nasıl eşleneceğini sorar. Her gövde kendi rengindeki filamentle gelir ve bunu dilimleyicide değiştirebilirsiniz; birden fazla renge sahip bir gövdenin yüzeyleri de kendi filamentleriyle boyanmış olur, böylece OrcaSlicer ve onun üzerine kurulu dilimleyiciler bu renkleri de alır. Dışa aktarma penceresi renkleri {{ui:export.colors.title}} altında, dilimleyicinin onları 1, 2, 3 … filamentlerine atadığı sırayla listeler: baskıda renkler yer değiştirmiş çıkarsa her numaranın hangi filamenti aldığını kontrol edin. Birbirine neredeyse benzeyen iki renk yine de iki ayrı filament olur; {{ui:export.colors.merge}} bunları tek bir renk yapar.
 Diğer herhangi iki renk ise {{ui:export.colors.combine}} altında birleştirilir: kaldırılacak rengi ve dönüşeceği rengi seçin. Bu işlem, hemen her yerinin üzerini boyadığınız ancak son birkaç küçük lekesi hâlâ kendi başına bir filament oluşturan bir rengi de temizler.
-3MF'yi zaten açık olan bir Bambu Studio projesine mi içe aktarıyorsun? O zaman Bambu Studio projenin filamentlerini korur ve boyalı yüzleri dosyadaki numaralarla boyar: dosyada filament 2 olan pembe, projenin filament 2'sine gelir. Bu yüzden dışa aktarma penceresinde her renk için yazıcında bulunduğu filamentin numarasını seç. Tasarım bu numaraları saklar; hiçbir rengin almadığı bir numara dosyada kullanılmayan bir filament olur ve {{ui:export.colors.renumber}} renkleri yeniden sırasına koyar.
+3MF'yi zaten açık olan bir Bambu Studio projesine mi içe aktarıyorsunuz? O zaman Bambu Studio projenin filamentlerini korur ve boyalı yüzleri dosyadaki numaralarla boyar: dosyada filament 2 olan pembe, projenin filament 2'sine gelir. Bu yüzden dışa aktarma penceresinde her renk için yazıcınızda bulunduğu filamentin numarasını seçin. Tasarım bu numaraları saklar; hiçbir rengin almadığı bir numara dosyada kullanılmayan bir filament olur ve {{ui:export.colors.renumber}} renkleri yeniden sırasına koyar.
 
 Creality Print gibi dilimleyiciniz ayrı gövdelerin renklerini devralmıyorsa tüm parçaları seçin, {{ui:editor.tool.group}} düğmesine tıklayın, {{ui:inspector.multicolor}} seçeneğini açın ([[Shift+M]]) ve 3MF'yi yeniden dışa aktarın. Düz renk katmanları üst üste duruyorsa, onları ayrı gövdeler veya paket olarak bırakın: bir grupta renk, dilimleyicide alttaki katmanlara sızabilir.
 
@@ -549,6 +549,6 @@ Daha fazla bilgi: [Hata bildirme](chapter:files-and-saving#reporting-a-bug) ve [
 
 ### layerling logosunu nereden indirebilirim?
 
-Simge, açık ve koyu zeminler için yazı logosu ve uygulama simgesi [logo sayfasında](/logos.html?lang=tr) SVG, saydam PNG ve tek bir ZIP arşivi olarak bulunur. Bunları layerling hakkındaki videolarda, öğreticilerde, yazılarda veya forum iletilerinde rahatça kullanabilirsin.
+Simge, açık ve koyu zeminler için yazı logosu ve uygulama simgesi [logo sayfasında](/logos.html?lang=tr) SVG, saydam PNG ve tek bir ZIP arşivi olarak bulunur. Bunları layerling hakkındaki videolarda, öğreticilerde, yazılarda veya forum iletilerinde rahatça kullanabilirsiniz.
 
 Daha fazla bilgi: [Yardım ve geri bildirim](chapter:offline-and-install#help-and-feedback)

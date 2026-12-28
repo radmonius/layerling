@@ -3,7 +3,7 @@
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { blurActiveTextField } from "@/lib/blurActiveTextField";
 import { markEscapeHandled } from "@/lib/escapeHandled";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import { SelectionSetsSection } from "@/components/workplane/SelectionSetsSection";
 import type { SelectionSet } from "@/lib/selectionSets";
 import { useMemo, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement } from "react";
@@ -333,7 +333,7 @@ export function ObjectListPanel({
   };
 
   const getShapeDisplayName = (shape: WorkplaneShape): string => {
-    if (shape.name?.trim()) return displayShapeName(shape);
+    if (shape.name?.trim() || shape.defaultNameOf) return displayShapeName(shape);
     if (shape.groupedShapes?.length) return t("shape.group");
     if (shape.importedMesh) return t("shape.importedMesh");
     if (shape.kind === "archPart" || (shape.kind === "polygon" && shape.polygonRoof) || ((shape.kind === "tube" || shape.kind === "ring") && shape.washer)) {
@@ -575,7 +575,7 @@ export function ObjectListPanel({
   const [dropTarget, setDropTarget] = useState<DropTarget | undefined>(undefined);
   const dropIntoId = dropTarget && "into" in dropTarget ? dropTarget.into : undefined;
   // The same as a ref, so a quick press and release still finds it before the next render; `fromGroup` for a group's part.
-  const draggedRef = useRef<{ id: string; pointerId: number; fromGroup?: string; folder?: string } | null>(null);
+  const draggedRef = useRef<{ id: string; pointerId: number; heldBy: Element | null; fromGroup?: string; folder?: string } | null>(null);
   const listWrapRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const shownIdsRef = useRef(shownIds);
@@ -673,8 +673,9 @@ export function ObjectListPanel({
   const startDrag = (id: string, e: PointerEvent<HTMLElement>, fromGroup?: string, folder?: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (dragHeldByAnotherPointer(draggedRef.current, e.pointerId)) return;
     capturePointer(e.currentTarget, e.pointerId);
-    draggedRef.current = { id, pointerId: e.pointerId, fromGroup, folder };
+    draggedRef.current = { id, pointerId: e.pointerId, heldBy: e.currentTarget, fromGroup, folder };
     setDraggedId(id);
     setDraggedFrom(fromGroup);
     setDropTarget(undefined);

@@ -11,9 +11,9 @@ layerling é um programa de modelagem para impressão 3D que roda direto no seu 
 
 Abra [layerling.com](https://layerling.com/). Na página inicial, clique em {{ui:dashboard.createDesign}}. O editor abre com um plano de trabalho vazio, a grade sobre a qual tudo toma forma.
 
-Se você já tem um arquivo para continuar, use {{ui:dashboard.importGeometry}}. Isso funciona tanto para projetos do layerling (`.lyl`) quanto para arquivos STL, OBJ, 3MF, STEP ou SVG.
+Se você já tem um arquivo para continuar, use {{ui:dashboard.importGeometry}}. Isso funciona tanto para projetos do layerling (`.lyl`) quanto para arquivos STL, OBJ, 3MF, STEP ou SVG. Você também pode arrastar o arquivo do gerenciador de arquivos para a página inicial.
 
-Depois, todos os seus projetos aparecem na página inicial com uma miniatura. Eles ficam guardados no seu navegador e são salvos automaticamente a cada alteração, por isso não há botão de salvar. **layerling não se responsabiliza pelos projetos guardados no navegador.** Um navegador pode falhar, ou uma atualização pode causar problemas, então faça backup dos seus projetos de vez em quando com {{ui:dashboard.backupAll}} na página inicial, ou salve-os como arquivos. Para restaurar um backup, use {{ui:dashboard.restoreBackup}}. Como juntar projetos num arquivo e passá-los adiante está em [Arquivos e salvamento](chapter:files-and-saving). Se quiser um lembrete, ative {{ui:workspace.confirmTabClose}} nas configurações (a engrenagem na barra de título): o navegador pergunta antes de fechar ou recarregar uma aba com um projeto aberto. Essa configuração vale para todos os designs deste navegador.
+Depois, todos os seus projetos aparecem na página inicial com uma miniatura. Eles ficam guardados no seu navegador e são salvos automaticamente a cada alteração, por isso não há botão de salvar. **layerling não se responsabiliza pelos projetos guardados no navegador.** Um navegador pode falhar, ou uma atualização pode causar problemas, então faça backup dos seus projetos de vez em quando com {{ui:dashboard.backupAll}} na página inicial, ou salve-os como arquivos. Para restaurar um backup, use {{ui:dashboard.restoreBackup}}. Como juntar projetos num arquivo e passá-los adiante está em [Arquivos e salvamento](chapter:files-and-saving). Se quiser um lembrete, ative {{ui:workspace.confirmTabClose}} nas configurações (a engrenagem na barra de título): o navegador pergunta antes de fechar ou recarregar uma aba com um projeto aberto. Essa configuração vale para todos os projetos deste navegador.
 
 ## Conhecendo o editor
 
@@ -54,7 +54,7 @@ Passe o mouse sobre um botão para ver o nome dele. Se não tiver certeza do que
 
 ### Renomear projeto
 
-{{ui:editor.renameProject}}: o lápis ao lado do nome, bem no topo. Digite o novo nome e pressione [[Enter]].
+{{ui:editor.renameProject}}: o lápis ao lado do nome, bem no topo. Digite o novo nome e pressione [[Enter]]. O botão ao lado, {{ui:dashboard.nameAndDescription}}, abre uma única janela para os dois, o nome e a descrição.
 
 ### Nome do projeto
 
@@ -82,7 +82,7 @@ Em {{ui:editor.visibilityOptions}}, na seta ao lado do ícone de olho, você enc
 
 ### Unidade e escala
 
-A chave **mm | in** ao lado de {{ui:inspector.snapGrid}} troca a unidade, a grade da mesa e o incremento de encaixe, para este projeto. Quando o projeto contém blocos de montar ou usa a unidade **stud**, aparece um terceiro botão **stud** ao lado. O botão da unidade em uso mostra a escala escolhida nas configurações (cm, m ou ft em vez de mm ou in), e a dica mostra a escala completa, por exemplo 1:10 (centímetros).
+A chave **mm | in** ao lado de {{ui:inspector.snapGrid}} troca a unidade, a grade da mesa e o incremento de encaixe, para este projeto. Quando o projeto contém blocos de montar ou usa a unidade **stud**, aparece um terceiro botão {{icon:BrickUnitIcon}} ao lado. O botão da unidade em uso mostra a escala escolhida nas configurações (cm, m ou ft em vez de mm ou in), e a dica mostra a escala completa, por exemplo 1:10 (centímetros).
 
 ### Rodapé
 
@@ -91,11 +91,11 @@ No rodapé você encontra: {{ui:dashboard.sponsor}}, que leva à página onde vo
 ### Modo foco
 
 Em uma tela pequena, o {{ui:focusMode.enter}} deixa a linha do título e o rodapé para o trabalho: o botão com as duas setas para fora no canto superior direito, [[Ctrl]]+[[Shift]]+[[F]] ou a busca de comandos o ativam. A faixa de opções sobe e a vista chega até a borda da janela. Uma pequena barra abaixo da faixa mantém a casinha para a página inicial, as abas {{ui:editor.modeGeometry}} e {{ui:editor.modeSketch}}, a lupa, as configurações e o botão com as duas setas para dentro, que encerra o modo; arraste a barra pela alça para outro lugar, e um clique duplo na alça a devolve. O layerling lembra a escolha neste navegador e, enquanto o navegador ocupa a tela inteira (F11), passa sozinho para o modo foco.
-A barra também mostra o nome do design; clique nele para renomeá-lo sem sair do modo foco.
+A barra também mostra o nome do projeto; clique nele para renomeá-lo sem sair do modo foco.
 
 ### Pré-visualização e apresentação
 
-Para olhar o modelo sem o editor em volta, [[Ctrl]]+[[Alt]]+[[P]] liga a {{ui:viewMode.preview}}: a faixa de opções, a linha do título, o rodapé, a lista de objetos, as propriedades e a barra da câmera somem, e o plano de trabalho com sua grade e o cubo de visualização ficam. [[Ctrl]]+[[Alt]]+[[F]] liga a {{ui:viewMode.presentation}}: só o modelo fica, sem plano de trabalho nem seleção, e o navegador ocupa a tela, para mostrar um projeto ou para uma captura de tela limpa. A mesma tecla, [[Esc]] ou o botão no canto superior direito devolve tudo como estava; os dois também estão na busca de comandos. Funcionam também em um esboço aberto: na pré-visualização você continua desenhando, e [[Esc]] encerra primeiro a linha, a ferramenta e a seleção, depois a vista; a apresentação mostra só o desenho, para mover e ampliar, sem a plataforma giratória. Na apresentação, [[T]] ou o botão {{ui:viewMode.turntable}} gira a vista devagar em volta do modelo, para mostrá-lo ou para um vídeo curto da tela; arrastar com o mouse a segura.
+Para olhar o modelo sem o editor em volta, [[Ctrl]]+[[Alt]]+[[P]] liga a {{ui:viewMode.preview}}: a faixa de opções, a linha do título, o rodapé, a lista de objetos, as propriedades e a barra da câmera somem, e o plano de trabalho com sua grade e o cubo de visualização ficam. [[Ctrl]]+[[Alt]]+[[F]] liga a {{ui:viewMode.presentation}}: só o modelo fica, sem plano de trabalho nem seleção, e o navegador ocupa a tela, para mostrar um projeto ou para uma captura de tela limpa. A mesma tecla, [[Esc]] ou o botão no canto superior direito devolve tudo como estava; os dois também estão na busca de comandos. Funcionam também em um esboço aberto: na pré-visualização você continua desenhando, e [[Esc]] encerra primeiro a linha, a ferramenta e a seleção, depois a vista; a apresentação mostra só o desenho, para mover e ampliar, sem a plataforma giratória. Na apresentação, [[T]] ou o botão {{ui:viewMode.turntable}} gira a vista devagar em volta do modelo, para mostrá-lo ou para um vídeo curto da tela; arrastar com o mouse a segura. Com várias mesas de impressão, o prato giratório gira em torno das peças da mesa atual, e ao sair da apresentação voltam a vista e o zoom de antes.
 
 ![O modo de visualização: sobram só o plano de trabalho com a grade, o cubo de vista e o modelo, e no alto à direita o botão Sair da visualização.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Por exemplo, vamos montar um cubo com um furo.
 
 Quando você abre o layerling de novo depois de uma atualização, um cartão na página inicial lista o que foi adicionado desde a sua última visita: cada versão desde então, a mais nova primeiro. Depois de muito tempo sem abrir o layerling, você rola a lista dentro do cartão. Abaixo da lista, {{ui:whatsNew.earlier}} acrescenta também as versões de antes da sua última visita. Feche o cartão com {{ui:whatsNew.dismiss}} e ele não aparece mais até a próxima atualização. {{ui:whatsNew.footerLink}}, no rodapé da página inicial, mostra as últimas novidades de novo a qualquer momento. No editor, o botão {{ui:whatsNew.footerLink}} ao lado de {{ui:editor.guide}}, no canto superior direito, ou a busca de comandos abre a mesma lista; ela fica aberta ao lado do seu projeto enquanto você experimenta as novidades. O navegador lembra a última versão que você viu, e nada sobre você sai dele.
 
-De vez em quando aparece acima um segundo cartão: um aviso do autor do layerling, por exemplo sobre uma pausa em que as respostas demoram mais. Ele só aparece nos dias para os quais foi pensado, e {{ui:whatsNew.dismiss}} o esconde.
+De vez em quando aparece acima um segundo cartão: um aviso do autor do layerling, por exemplo sobre uma pausa em que as respostas demoram mais. Ele só aparece nos dias para os quais foi pensado, e {{ui:announcement.hide}} o esconde. Alguns, como uma mensagem de boas festas, ficam fixos nos primeiros dias e só depois podem ser ocultados.
 
 Numa cópia do layerling no seu próprio computador ou servidor, o aviso "Atualização disponível" tem um botão, {{ui:update.previewShow}}, que lista o que a atualização traz antes de você instalá-la. A lista só é buscada no GitHub quando você clica no botão.
 

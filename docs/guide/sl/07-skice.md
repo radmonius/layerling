@@ -27,16 +27,16 @@ Orodna vrstica skicirnega načina je razdeljena v področja. Spodaj ima vsako or
 Klikaj točke eno za drugo.
 Pridrži [[Shift]], da se nova črta zaskoči v korakih po 15°, vodoravno in navpično vključeno.
 Tap na [[X]] ali [[Y]] namesto tega drži črto natanko vodoravno ali navpično, dokler ne klikneš; to kažeta črtkana črta in obvestilo zgoraj, ista tipka znova pa jo sprosti.
-Zavrti kolesce miške, da črto malo podaljšaš ali skrajšaš: 0,01 mm na zarez, 0,1 mm s [[Shift]]. Med vrtenjem drži [[Z]], če želiš namesto tega povečevati pogled.
+Med risanjem kolesce miške povečuje in pomanjšuje pogled. Med vrtenjem drži [[Z]], če želiš namesto tega črto malo podaljšati ali skrajšati: 0,01 mm na zarez, skupaj s [[Shift]] 0,1 mm.
 => Ob kazalcu se prikažeta dolžina in kot nove črte.
 Kako vpišeš, kako dolga naj bo, glej [Črte po meri](#crte-po-meri).
-> Vsaka točka, ki jo klikneš, pade na mrežo, nastavljeno pod {{ui:inspector.snapGrid}}. S pridržano tipko [[Shift]] ima prednost korak 15°: dolžina še vedno raste po korakih mreže, konec pa lahko leži med črtami mreže.
+> Točka, ki jo klikneš, pade na mrežo, nastavljeno pod {{ui:inspector.snapGrid}}, razen če se zaskoči na bližnji vogal ali sredino. S pridržano tipko [[Shift]] ima prednost korak 15°: dolžina še vedno raste po korakih mreže, konec pa lahko leži med črtami mreže.
 :::
 
 ::: icon=arc {{ui:sketch.arc}} | [[2]]
 Klikni oba konca loka.
 Klikni tretjo točko, skozi katero naj teče lok.
-=> Do tretjega klika kazalcu sledi predogled, sporočilo pa navede polmer.
+=> Do tretjega klika kazalcu sledi predogled; po kliku sporočilo navede polmer.
 => Konec, kliknjen na obstoječo točko, se poveže z njo, tako da lok lahko sklene obris.
 [[Esc]] zavrže doslej kliknjene točke; drugi [[Esc]] se vrne na {{ui:sketch.select}}.
 > Ko je lok narisan, je navadna geometrija iz točk in krivulj: premikaj, reži ali briši ga kot vsako drugo črto.
@@ -128,13 +128,13 @@ Povleci ukrivljene puščice ob vogalih, da zavrtiš ves izbor okoli njegove sre
 => Številka nad kazalcem kaže kot; s pridržano tipko [[Shift]] se premika v korakih po 15°.
 => Med vrtenjem se pokaže obroč: s kazalcem v njem se vrtenje zaskoči po 22,5°, zunaj njega gre po celih stopinjah, ne glede na mrežo.
 [[R]] zavrti cel sklenjen obris za 45° ob vsakem pritisku.
-Zavrti kolesce miške, medtem ko držiš ročaj, da izbor povečaš ali zmanjšaš za korak ali ga zavrtiš za korak dlje.
+Zavrti kolesce miške, medtem ko držiš ročaj, da izbor povečaš ali zmanjšaš za korak ali ga zavrtiš za korak dlje. Pri vrtenju je ena zareza 0,1°, s tipko [[Ctrl]] 0,01°, zato gredo tudi delčki stopinje.
 :::
 
 ::: Vrstica nad skico
 {{ui:sketch.keepProportions}} ohrani razmerje brez [[Shift]]: vogali in stranice potem raztegujejo v obe smeri enako, vpisana širina ali višina pa spremeni tudi drugo.
 => layerling si stikalo zapomni.
-Polji X in Y kažeta, kje leži sredina izbora, v mm od izhodišča skice. Vpiši vrednost, da ga premakneš tja, recimo luknjo natanko 12 mm od sredine. Y raste navzgor, kot v 3D-urejevalniku.
+Polji X in Y kažeta, kje leži sredina izbora, v enoti delovnega prostora, od izhodišča skice. Vpiši vrednost, da ga premakneš tja, recimo luknjo natanko 12 mm od sredine. Y raste navzgor, kot v 3D-urejevalniku.
 Z dvema ali več izbranimi obrisi jih vrstica poravna: levo, na sredino ali desno ter zgoraj, na sredino ali spodaj, po okvirju okoli vseh.
 => Vsak obris se premakne v celoti in ohrani obliko; poravnana na sredino v obe smeri postaneta dva kroga obroč.
 :::
@@ -200,7 +200,7 @@ Povleci buciko, da jo premakneš; klik na buciko zloži kartico.
 Premikaj ga s srednjim gumbom miške ali s [[Shift]] oziroma [[Ctrl]] in desnim gumbom miške, kot v 3D-urejevalniku. Pogled premakneš tudi z vlečenjem z levim gumbom, medtem ko držiš [[Ctrl]].
 Brez srednjega gumba, na primer na sledilni ploščici prenosnika, {{ui:camera.showScrollbars}} v {{ui:camera.controls}} da skici enaka dva drsnika kot v 3D-urejevalniku: enega spodaj in enega ob desnem robu.
 Ko ni nič izbrano, ga premikajo tudi [[Ctrl]] in puščice: za desetino pogleda na pritisk, s [[Shift]] povrhu za polovico; skica se premakne v smer puščice.
-[[Home]] postavi celotno skico v pogled, [[F]] se približa izboru (brez izbora celotni skici), [[+]] in [[−]] pa približata in oddaljita, kot v 3D-urejevalniku.
+[[Home]] spet pokaže celotno delovno ravnino, [[F]] se približa izboru (brez izbora naredi isto kot [[Home]]), [[+]] in [[−]] pa približata in oddaljita, kot v 3D-urejevalniku.
 Ko ni nič izbrano, dvoklikni prazno mesto, da ga premakneš na sredino pogleda.
 > {{ui:workspace.doubleClickCentersView}} v nastavitvah izklopi dvoklik.
 :::
@@ -208,14 +208,14 @@ Ko ni nič izbrano, dvoklikni prazno mesto, da ga premakneš na sredino pogleda.
 ::: Mere
 Klikni črto ali točko.
 => Skica pokaže dolžino črte, pri točki pa dolžine črt, ki se tam srečajo.
-{{ui:sketch.showMeasurements}} v vrstici pogleda na levi skrije in spet pokaže te mere, če motijo, na primer pri oblikovanju krivulj. Ko kazalec miruje na točki, majhna oznaka ob njej pokaže X in Y točke, v mm od izhodišča skice, in ji sledi med vlečenjem; gumb skrije tudi to oznako.
+{{ui:sketch.showMeasurements}} v vrstici pogleda na levi skrije in spet pokaže te mere, če motijo, na primer pri oblikovanju krivulj. Ko kazalec miruje na točki, majhna oznaka ob njej pokaže X in Y točke, v enoti delovnega prostora, od izhodišča skice, in ji sledi med vlečenjem; gumb skrije tudi to oznako.
 {{ui:camera.tapeTools}} v vrstici pogleda na levi meri razdaljo med dvema točkama; deluje tudi pri skritih merah.
 :::
 
 ![Obris v obliki črke L. Ob izbranem ogliščku zgoraj levo stojita dolžini obeh črt v milimetrih in kot med njima v stopinjah.](shot:sketch-outline)
 
 ::: Vpisovanje dolžine
-Klikni mehurček mere ravne črte in vpiši dolžino v milimetrih.
+Klikni mehurček mere ravne črte in vpiši dolžino.
 [[Enter]] jo sprejme, [[Esc]] prekliče.
 => Črta obdrži svojo smer, njena začetna točka ostane, kjer je, črte na drugem koncu pa gredo zraven. Če je izbrana končna točka, se premakne ta.
 [[Alt]]+[[Enter]] namesto tega podaljša črto na obe strani okoli njene sredine.
@@ -224,9 +224,9 @@ Klikni mehurček mere ravne črte in vpiši dolžino v milimetrih.
 
 ## Črte po meri
 
-Ko si z {{ui:sketch.line}} ali {{ui:sketch.smooth}} postavil prvo točko, preprosto vpiši številko: ob črti se odpreta dve polji, {{ui:sketch.typedLength}} v milimetrih in {{ui:sketch.typedAngle}} v stopinjah. S [[<]] ali [[Tab]] preskočiš na kot, tako da »50<30« da 50 mm dolgo črto pod 30°, kot v AutoCADu. [[Enter]] postavi točko in takoj vpišeš naslednjo črto; [[Esc]] zapre polji, ne da bi končal črtni potek.
+Ko si z {{ui:sketch.line}} ali {{ui:sketch.smooth}} postavil prvo točko, preprosto vpiši številko: ob črti se odpreta dve polji, {{ui:sketch.typedLength}} v enoti delovnega prostora in {{ui:sketch.typedAngle}} v stopinjah. S [[<]] ali [[Tab]] preskočiš na kot, tako da »50<30« da 50 mm dolgo črto pod 30°, kot v AutoCADu. [[Enter]] postavi točko in takoj vpišeš naslednjo črto; [[Esc]] zapre polji, ne da bi končal črtni potek.
 
-Kot šteje od desne proti nasprotni smeri urnega kazalca: 0° v desno, 90° navzgor, 180° v levo, 270° navzdol. Če ga pustiš prazno, črta sledi kazalcu, torej podaš samo dolžino in smer pokažeš z miško. Računi, kot je »40+12,5«, gredo v obeh poljih. Če bi točka pristala ob plošči, ti polje to pove in čaka na drugo mero.
+Kot šteje od desne proti nasprotni smeri urnega kazalca: 0° v desno, 90° navzgor, 180° v levo, 270° navzdol. Če ga pustiš prazno, črta sledi kazalcu, torej podaš samo dolžino in smer pokažeš z miško. Računi, kot je »40+12,5«, gredo v obeh poljih. Če bi točka pristala predaleč zunaj plošče, ti polje to pove in čaka na drugo mero.
 
 ## Ukrivljanje ravne stranice
 
@@ -234,13 +234,13 @@ Izberi ravno črto in v vrstici, ki se pokaže, klikni {{ui:sketch.curveLine}}: 
 
 Točka kaže svojo vrsto z obliko: **krog** je gladka točka, **kvadrat** je točka, katere ročaji se premikajo ločeno (razdeljeni ročaji), **romb** je vogal brez ročajev.
 
-Z orodjem {{ui:sketch.select}} [[Alt]] in klik na točko spremenita vogal v gladko točko, gladko ali razdeljeno točko pa nazaj v vogal. Če ob prijemu ročice držite [[Alt]], se ročici razdelita in se premika samo ta stran. [[8]] razdeli ročici izbranih gladkih točk.
+Z orodjem {{ui:sketch.select}} [[Alt]] in klik na točko spremenita vogal v gladko točko, gladko ali razdeljeno točko pa nazaj v vogal. Če ob prijemu ročice držiš [[Alt]], se ročici razdelita in se premika samo ta stran. [[8]] razdeli ročici izbranih gladkih točk.
 
 Z orodjem {{ui:sketch.select}} drži [[Alt]] in povleci kjerkoli vzdolž črte, da ravno stranico takoj ukriviš ali preoblikuješ krivuljo s sprotnim predogledom; končni točki ostaneta na mestu, ročici pa se samodejno prilagodita (gladke točke ohranijo nasprotno ročico v isti črti). Spustitev shrani en korak razveljavitve, [[Esc]] prekliče, navadno vlečenje pa še naprej premika črto.
 
-Vrednosti lahko tudi vpišeš. Izbrana točka v vrstici pokaže {{ui:sketch.selectionX}} in {{ui:sketch.selectionY}}: kje leži, v mm od izhodišča skice, Y se šteje navzgor. Klikni ročaj in vrstica namesto tega pokaže {{ui:sketch.handleX}} in {{ui:sketch.handleY}}: kje leži ročaj glede na svojo točko. Pri gladki točki se nasprotni ročaj zasuka z njim. Daj ustreznemu ročaju na drugi strani enak Y in X z nasprotnim predznakom, pa bo krivulja natančno zrcaljena; {{ui:sketch.mirror}} zrcali celo polovico naenkrat.
+Vrednosti lahko tudi vpišeš. Izbrana točka v vrstici pokaže {{ui:sketch.selectionX}} in {{ui:sketch.selectionY}}: kje leži, v enoti delovnega prostora, od izhodišča skice, Y se šteje navzgor. Klikni ročaj in vrstica namesto tega pokaže {{ui:sketch.handleX}} in {{ui:sketch.handleY}}: kje leži ročaj glede na svojo točko. Pri gladki točki se nasprotni ročaj zasuka z njim. Daj ustreznemu ročaju na drugi strani enak Y in X z nasprotnim predznakom, pa bo krivulja natančno zrcaljena; {{ui:sketch.mirror}} zrcali celo polovico naenkrat.
 
-Če želiš dve ravni črti poravnati, izberi tisto, ki naj se zavrti, v vrstici klikni {{ui:sketch.makeParallel}} ali {{ui:sketch.makePerpendicular}} in nato drugo črto. Izbrana črta se zavrti okoli enega svojih koncev, dokler ni vzporedna ali pravokotna na drugo, pod katerim koli kotom, in obdrži dolžino; druga črta ostane, kjer je. Na ravni stranici sklenjenega obrisa se okoli tega konca zavrti celotna oblika in ohrani svojo obliko. Če se črti srečata v kotu, se zavrti okoli tega kota. To je enkraten korak: nič ne ostane povezano, zato lahko potem prosto premikaš katero koli črto.
+Če želiš dve ravni črti poravnati, izberi tisto, ki naj se zavrti, v vrstici klikni {{ui:sketch.makeParallel}} ali {{ui:sketch.makePerpendicular}} in nato drugo črto. Izbrana črta se zavrti okoli enega svojih koncev, dokler ni vzporedna ali pravokotna na drugo, pod katerim koli kotom, in obdrži dolžino; druga črta ostane, kjer je. Na ravni stranici sklenjenega obrisa se okoli tega konca zavrti celotna oblika in ohrani svojo obliko, razen če je druga črta stranica iste oblike: takrat se zavrti samo izbrana stranica. Če se črti srečata v kotu, se zavrti okoli tega kota. To je enkraten korak: nič ne ostane povezano, zato lahko potem prosto premikaš katero koli črto.
 
 ![Spodnja stranica obrisa v obliki L, upognjena v krivuljo, z dvema ročicama na koncih.](shot:sketch-curve)
 
@@ -273,7 +273,7 @@ Pomožna črta ti pomaga pri postavljanju točk, ne da bi spadala k telesu. Nari
 - Vklopi {{ui:sketch.construction}} ([[6]]) v skupini {{ui:sketch.group.draw}}. Nove črte, tudi tiste po meri, so potem pomožne črte. Z gumbom se spet vrneš na običajne črte.
 - Že narisano črto spremeniš v pomožno tako, da jo klikneš in izbereš {{ui:sketch.makeConstruction}}. {{ui:sketch.makeSolid}} jo spet naredi za običajno črto. To deluje tudi za več izbranih črt ali celotno izbrano obliko (potegni okvir ali pritisni [[Ctrl]]+[[A]]): en klik pretvori vse izbrane črte v enem samem koraku.
 - Nove točke se zaskočijo tam, kjer pomožna črta seka drugo črto, modri obroč to pokaže, in na koncih pomožne črte. Tako vogal položiš na sredino, v stalno razdaljo od roba ali na presečišče, ne da bi računal.
-- Nove točke se zaskočijo tudi na sredini vsake ravne črte skice, v središču vsakega kroga in zaobljenega vogala ter na sredinah stranic telesa, prikazanega spodaj. Točka, ki jo vlečeš, prezre sredino svojih lastnih črt.
+- Nove točke se zaskočijo tudi na sredini vsake ravne črte skice, v središču vsakega kroga in zaobljenega vogala ter na sredinah stranic kvadra, prikazanega spodaj. Točka, ki jo vlečeš, prezre sredino svojih lastnih črt.
 - Izbor, ki ga vlečeš, se zaskoči s svojo sredino in svojimi točkami: pristanejo na koncih, vogalih in sredinah drugih črt, v središčih krogov in drugih sklenjenih obrisov, kjer se sekajo pomožne črte, ter na vogalih telesa spodaj; modri obroč pokaže mesto. Oblika, ki jo prineseš ali povlečeš iz {{ui:sketch.addShape}}, s svojo sredino prav tako pristane na teh točkah. Pridrži [[Alt]], da ostaneš samo na mreži.
 - {{ui:sketch.fromMiddle}} ([[7]]) v skupini {{ui:sketch.group.draw}} nariše črto od njene sredine: najprej klikni sredino, nato konec, in črta teče enako daleč na drugo stran. Sredina postane lastna točka. Znova klikni gumb, da rišeš običajne črte.
 - Pomožna črta obrisa tam, kjer ga seka, ne razreže. Pri vrtenju sme ležati tudi desno od osi.
@@ -283,14 +283,14 @@ Pomožna črta ti pomaga pri postavljanju točk, ne da bi spadala k telesu. Nari
 Klikni {{ui:sketch.finishSketch}}. Obris stoji kot telo na delovni ravnini in nosi ime »Skicirano telo«. V njegovih nastavitvah spreminjaš višino, barvo in vse drugo kot pri vsaki drugi obliki. Če spremeniš njegovo velikost, ga layerling kmalu zatem znova zgradi iz skice, skica pa raste z njim. Tako ostane natančno telo, na katerem gresta posnetje in zaokrožitev, in ob naslednjem urejanju ima skica velikost, ki jo ima telo.
 Skico, v kateri ni ničesar, {{ui:sketch.finishSketch}} preprosto zapre, tako kot {{ui:sketch.cancel}}. Če si odprl skico telesa in v njej vse izbrisal, {{ui:sketch.finishSketch}} telo odstrani; Razveljavi ga vrne. Če obris ni zaprt, to pove sporočilo, odprti konci pa so rdeče obkroženi, dokler skice ne spremeniš.
 
-Vsak sklenjen obris mora biti nedvoumen. Če se tri ali več črt stikajo tako, da to ni jasno, na primer dva vogala pravokotnika povezana še po drugi poti, {{ui:sketch.finishSketch}} ne zgradi ničesar: te točke so obkrožene z rdečo, dokler tam ne izbrišete odvečnih črt. Dva obrisa, ki si delita le eno točko, nista težava. Črte zunaj sklenjenega obrisa, na primer štrleč konec, niso del telesa, sporočilo pa pove, koliko jih je bilo. Stranica brez dolžine, ki nastane, ko točko povlečete na sosednjo, preprosto izgine.
+Vsak sklenjen obris mora biti nedvoumen. Če se tri ali več črt stikajo tako, da to ni jasno, na primer dva vogala pravokotnika povezana še po drugi poti, {{ui:sketch.finishSketch}} ne zgradi ničesar: te točke so obkrožene z rdečo, dokler tam ne izbrišeš odvečnih črt. Dva obrisa, ki si delita le eno točko, nista težava. Črte zunaj sklenjenega obrisa, na primer štrleč konec, niso del telesa, sporočilo pa pove, koliko jih je bilo. Stranica brez dolžine, ki nastane, ko točko povlečeš na sosednjo, preprosto izgine.
 
 Če delovna ravnina leži na strani telesa, riši tako, kot gledaš na to stran: zgoraj v skici je zgoraj tudi na končnem telesu. Bledi obris telesa v pogledu skice kaže, kje stoji. Če delovna ravnina seka telo, pogled skice namesto tega pokaže obris tega preseka: izdolbeno telo se pokaže kot obroč in skico lahko poravnaš ob njegove stene. Točka, ki jo postaviš ali povlečeš blizu vogala teh obrisov, se tam natanko zaskoči; majhen modri obroč to pokaže. Tako v skico prevzameš robove drugih teles, tudi če delovna ravnina ne leži natanko na njih. Če želiš slediti obstoječemu delu, vklopi {{ui:sketch.showPartEdges}} (gumb s plastmi med gumbi pogleda na levi): vsi robovi teles so potem narisani na ravnini skice, tanki in bledi, kot da bi gledal skozi, ne glede na to, na kateri višini ležijo. Pokončna ravnina, postavljena na primer na sprednjo ploskev, tako pokaže pogled od spredaj. Izbira se shrani v brskalniku.
 Gumb s plastmi v vrstici pogleda ima tri stanja: dele z vsemi robovi, samo njihove blede obrise ali povsem skrite, kadar so le v napoto; na skrite dele se nič ne pripenja. Točka, ki jo rišeš ali vlečeš blizu višine ali strani druge točke skice, se poravna z njo, kar pokaže črtkana modra črta; [[Alt]] drži točko samo na mreži. Klik znotraj okvirja izbora, na nobeno njegovo črto, izbor spusti, zato ti ni treba oddaljiti pogleda, da bi našel prazno mesto.
 
 ![Iz obrisa je nastalo telo. Vogal je zaobljen.](shot:sketch-result)
 
-Z {{ui:inspector.editSketch}} se kadarkoli vrneš v skico, da jo spremeniš. Dvoklik na telo naredi isto, kot v Tinkercadu (zaklenjeno telo ostane zaprto); v nastavitvah to izklopiš z {{ui:workspace.doubleClickOpensSketch}}. Telo pri tem nastane znova, z novimi robovi. Njegova posnetja in zaokrožitve se znova nanesejo na robove, ki ležijo tam, kjer so ležali njihovi, dokler ima novo telo toliko robov kot staro: premaknjena točka, podaljšana stranica. Z vogalom več ali manj se izpustijo, sporočilo pa pove, koliko; izdolbljenje, odmik in izbrisane ploskve se vedno izgubijo. Razveljavi vrne vse. Telo, ki si ga v 3D-urejevalniku zavrtel ali premaknil, se odpre tam, kjer stoji na plošči, zavrteno tako, kot ga vidiš tam, in na mreži plošče; le nagnjeno ali zrcaljeno telo se odpre v svoji lastni legi.
+Z {{ui:inspector.editSketch}} se kadarkoli vrneš v skico, da jo spremeniš. Dvoklik na telo naredi isto, kot v Tinkercadu (zaklenjeno telo ostane zaprto); v nastavitvah to izklopiš z {{ui:workspace.doubleClickOpensSketch}}. Če skico zaključiš brez sprememb, telo ostane, kakršno je. Sicer nastane znova, z novimi robovi. Njegova posnetja in zaokrožitve se znova nanesejo na robove, ki ležijo tam, kjer so ležali njihovi, dokler ima novo telo toliko robov kot staro: premaknjena točka, podaljšana stranica. Z vogalom več ali manj se izpustijo, sporočilo pa pove, koliko; izdolbljenje, odmik in izbrisane ploskve se vedno izgubijo, z njimi pa tudi zaokrožitve in posnetja takega telesa. Razveljavi vrne vse. Telo, ki si ga v 3D-urejevalniku zavrtel ali premaknil, se odpre tam, kjer stoji na plošči, zavrteno tako, kot ga vidiš tam, in na mreži plošče; le nagnjeno ali zrcaljeno telo se odpre v svoji lastni legi.
 
 Skica z več obrisi da eno telo, obrisi, ki se prekrivajo, pa se v njem zlijejo. Če želiš vsak obris posebej, izberi telo in klikni {{ui:inspector.separateParts}}: vsak zunanji obris postane samostojno telo z luknjami, ki ležijo v njem, in obdrži višino, barvo in mesto telesa. Vsak del ima svojo skico za urejanje, s pomožnimi črtami, tako da lahko dele dvigaš ali spuščaš enega za drugim in jih nato združiš ali odšteješ. Obdelave robov to preprečijo: telo se potem razstavi kot mreža.
 
@@ -300,9 +300,9 @@ Skica z več obrisi da eno telo, obrisi, ki se prekrivajo, pa se v njem zlijejo.
 
 Pri vrtenju narišeš pol preseka **levo od osi**, ki je vrisana v skici. Poleg vidiš 3D-predogled vrtenja. Takoj pokaže, kako telo izgleda. Z miško ga lahko vrtiš, premikaš in povečuješ; majhen gumb v zgornjem desnem kotu ali dvoklik nanj vrne prvi pogled. Obris mora biti sklenjen, ali pa odprto črto zgradiš kot potezo, glej spodaj. Na koncu klikneš {{ui:sketch.finishRevolve}}. Druga telesa načrta so prikazana od spredaj, v istem pogledu kot profil, z osjo na sredini: profil nariši ob njih ali nad njimi. Telo stoji tam, kjer si ga narisal, vodoravna črta na sredini skice pa je tla: profil nad njo da telo, ki stoji više, njegova najnižja točka pa je noga telesa. Za večji polmer premakni profil dlje od osi, po potrebi čez rob plošče: plošča raste s skico, njena mreža sledi, ko spustiš, gumb minus pa oddalji pogled, dokler vse ne gre v okvir.
 
-Zavrteno telo je natančno telo kot izvlečeno: sprejme posnetja in zaokrožitve ter ga lahko izdolbeš, za kozarec ali vazo. Telo, ki je bilo zavrteno s starejšo različico programa layerling, je mreža; odpri {{ui:inspector.editSketch}} in ga znova zaključi, pa bo natančno. Obris, ki sega čez os, ni mogoče zgraditi natančno in postane kot doslej mreža. Če zavrteno telo v urejevalniku 3D povečate ali pomanjšate naokrog ali po višini, njegova skica prevzame novo velikost: profil se spremeni prečno na os in po višini od svojega vznožja, zato telo ostane tako veliko, kot ste ga naredili, ko skico znova urejate. Sprememba merila, ki ji profil ne more slediti, na primer ovalna, pusti telo takšno, kot je, in obvestilo to pove.
+Zavrteno telo je natančno telo kot izvlečeno: sprejme posnetja in zaokrožitve ter ga lahko izdolbeš, za kozarec ali vazo. Telo, ki je bilo zavrteno s starejšo različico programa layerling, je mreža; odpri {{ui:inspector.editSketch}} in ga znova zaključi, pa bo natančno. Obris, ki sega čez os, ni mogoče zgraditi natančno in postane kot doslej mreža. Če zavrteno telo v urejevalniku 3D povečaš ali pomanjšaš naokrog ali po višini, njegova skica prevzame novo velikost: profil se spremeni prečno na os in po višini od svojega vznožja, zato telo ostane tako veliko, kot si ga naredil, ko skico znova urejaš. Sprememba merila, ki ji profil ne more slediti, na primer ovalna, se izgubi, ko skico spremeniš in zaključiš; obvestilo to pove, ko jo odpreš.
 
-**Bolj gladke okrogle ploskve: {{ui:prop.revolveSmoothness}}.** Natančno vrtenino se za prikaz, izvoz in tisk razdeli na majhne ravne facete, na velikem loncu pa so lahko vidne na tisku. Izberite telo in v podoknu lastnosti nastavite {{ui:prop.revolveSmoothness}} na {{ui:prop.revolveSmoothnessFine}} ali {{ui:prop.revolveSmoothnessExtraFine}}: okrogle ploskve se razdelijo bolj fino, za ceno več trikotnikov in počasnejšega načrta. Vijačnica ali vrtenina iz mreže ima za to {{ui:prop.sides}}.
+**Bolj gladke okrogle ploskve: {{ui:prop.revolveSmoothness}}.** Natančno vrtenino se za prikaz, izvoz in tisk razdeli na majhne ravne facete, na velikem loncu pa so lahko vidne na tisku. Izberi telo in v podoknu lastnosti nastavi {{ui:prop.revolveSmoothness}} na {{ui:prop.revolveSmoothnessFine}} ali {{ui:prop.revolveSmoothnessExtraFine}}: okrogle ploskve se razdelijo bolj fino, za ceno več trikotnikov in počasnejšega načrta. Vijačnica ali vrtenina iz mreže ima za to {{ui:prop.sides}}.
 
 **En sam neprekinjen pramen: {{ui:prop.pitch}}.** Vrtenje iz obrisa naredi zaprte obroče. Izberi zavrteno telo in mu v podoknu lastnosti nastavi {{ui:prop.pitch}} večji od 0, višino, za katero se dvigne na en obrat, in obris se navije v vijačnico: en sam neprekinjen pramen kot filament na tuljavi ali vzmet. {{ui:prop.sweep}} takrat postane {{ui:prop.turns}}, do 200; negativno število navija levo. Ovoji, ki so bližje, kot je obris visok, se zlijejo v eno telo, zato deluje tudi polno jedro z drobnim korakom. Vijačnica se zgradi kot mreža, zato zaokrožitev, posnetje in izdolbenje na njej ne delujejo; pri veliko ovojih drži {{ui:prop.sides}} nizko. Korak 0 spet naredi obroče.
 
@@ -392,7 +392,7 @@ Drevo ob hiši, figura pred nemirnim ozadjem – kjer nobena barva ne loči obli
 | [[Ctrl]]+[[I]] | {{ui:sketch.addImage}} |
 | [[Shift]] | pri risanju: črta se zaskoči v korakih po 15°; pri vlečenju: gibanje omejeno na eno os |
 | [[X]], [[Y]] | med risanjem ali vlečenjem: črta ali premik ostane na tej osi; ista tipka znova sprosti |
-| kolesce miške | med risanjem ali vlečenjem: malo daljše ali krajše; z držano tipko [[Z]]: povečava |
+| kolesce miške | med risanjem: povečava, z držano tipko [[Z]] malo daljše ali krajše; med vlečenjem: malo daljše ali krajše, z držano tipko [[Z]] povečava |
 | [[Alt]] | pri postavljanju ali vlečenju točke: samo na mrežo, brez pripenjanja na vogale in sredine; z orodjem {{ui:sketch.select}}: klik na točko preklopi med vogalom in gladko točko, vlečenje ročice razdeli ročici, vlečenje črte jo ukrivi, vlečenje izbora več delov povleče kopijo |
 | številka, [[<]], [[Tab]], [[Enter]] | pri risanju: vpiši dolžino in kot naslednje črte in jo postavi |
 | [[1]] do [[5]] | kadar ne rišeš: izberi {{ui:sketch.line}}, {{ui:sketch.arc}}, {{ui:sketch.bezier}}, {{ui:sketch.smooth}} ali {{ui:sketch.freehand}}; z {{ui:sketch.select}} in izborom [[1]]–[[3]] spremenijo v ravno/vogal, krivuljo ali gladko |

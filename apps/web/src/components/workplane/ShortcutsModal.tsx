@@ -11,7 +11,7 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { appleKeyboard, comboLabel, keyLabel } from "@/lib/keyNames";
-import { searchCommands } from "@/lib/commandSearch";
+import { foldTyped, searchCommands } from "@/lib/commandSearch";
 import {
   comboFromKeyPress,
   customShortcutCommands,
@@ -143,6 +143,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { combos: ["R"], label: "shortcuts.rotate" },
       { combos: ["Shift+R"], label: "shortcuts.rotateFine" },
       { combos: ["Shift"], label: "shortcuts.rotateRingSteps" },
+      { combos: ["Wheel", "Ctrl+Wheel"], label: "shortcuts.rotateWheel" },
       { combos: ["Shift"], label: "shortcuts.axisLockDrag" },
       { combos: ["X", "Y"], label: "shortcuts.axisKeysDrag" },
       { combos: ["Alt+Drag"], label: "shortcuts.duplicateDrag" },
@@ -163,6 +164,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { combos: ["Shift+7 / 8 / 9 / 0"], label: "shortcuts.saveView" },
       { combos: ["← / → / ↑ / ↓"], label: "shortcuts.orbit" },
       { combos: ["Shift+← / → / ↑ / ↓"], label: "shortcuts.orbitCoarse" },
+      { combos: ["Alt+← / → / ↑ / ↓"], label: "shortcuts.orbitFine" },
       { combos: ["Ctrl+← / → / ↑ / ↓"], label: "shortcuts.pan" },
       { combos: ["Ctrl+Shift+← / → / ↑ / ↓"], label: "shortcuts.panCoarse" },
       { combos: ["Home"], label: "shortcuts.resetView" },
@@ -218,6 +220,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { combos: ["Ctrl+A"], label: "shortcuts.sketchSelectAll" },
       { combos: ["Ctrl+I"], label: "sketch.addImage" },
       { combos: ["R"], label: "shortcuts.sketchRotate" },
+      { combos: ["Wheel", "Ctrl+Wheel"], label: "shortcuts.rotateWheel" },
       { combos: ["Ctrl+L"], label: "shortcuts.sketchLockImage" },
       { combos: ["N"], label: "shortcuts.note" },
       { combos: ["Shift+N"], label: "shortcuts.toggleNotes" },
@@ -271,6 +274,13 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: "camera.sectionView",
+    mode: "geometry",
+    shortcuts: [
+      { combos: ["[ / ]", "Shift+[ / ]", "{ / }", "Alt+Wheel"], label: "shortcuts.sectionDepth" },
+    ],
+  },
+  {
     title: "paint.title",
     mode: "geometry",
     shortcuts: [
@@ -312,7 +322,7 @@ function comboKeys(combo: string) {
 
 /** Lower case and without accents, so "ecran" finds "écran" and "ctrl" finds "Ctrl". */
 function searchText(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  return foldTyped(text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase());
 }
 
 /** Chinese and Japanese write words without spaces, so there a single character is a whole word. */
@@ -464,8 +474,8 @@ function CustomKeysSection({ query }: { query: string }) {
 
   const pendingFocusAfterRemoveRef = useRef<number | "add" | null>(null);
   const found = useMemo(() => searchCommands(commands, find).slice(0, 8), [commands, find]);
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const rows = customRows(shortcuts, commands).filter((row) => terms.every((term) => `${row.label} ${row.combo} ${comboLabel(row.combo, apple)}`.toLocaleLowerCase().includes(term)));
+  const terms = foldTyped(query.trim().toLocaleLowerCase()).split(/\s+/).filter(Boolean);
+  const rows = customRows(shortcuts, commands).filter((row) => terms.every((term) => foldTyped(`${row.label} ${row.combo} ${comboLabel(row.combo, apple)}`.toLocaleLowerCase()).includes(term)));
   useEffect(() => {
     const target = pendingFocusAfterRemoveRef.current;
     if (target === null) return;
@@ -702,9 +712,9 @@ function CustomKeysSection({ query }: { query: string }) {
 function CustomKeysPrint({ query }: { query: string }) {
   const apple = appleKeyboard();
   const shortcuts = useCustomShortcuts();
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const terms = foldTyped(query.trim().toLocaleLowerCase()).split(/\s+/).filter(Boolean);
   const rows = customRows(shortcuts, customShortcutCommands<PaletteCommand>()).filter((row) =>
-    terms.every((term) => `${row.label} ${row.combo} ${comboLabel(row.combo, apple)}`.toLocaleLowerCase().includes(term)),
+    terms.every((term) => foldTyped(`${row.label} ${row.combo} ${comboLabel(row.combo, apple)}`.toLocaleLowerCase()).includes(term)),
   );
   if (rows.length === 0) return null;
   return (

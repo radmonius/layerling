@@ -32,9 +32,9 @@ export type SketchDraft = {
   savedAt: number;
 };
 
-/** Whether a sketch holds anything worth bringing back: a line, a point or a picture. */
+/** Whether a sketch holds anything worth bringing back: a line, a point, a picture or a note. */
 export function sketchHasWork(profile: SketchProfile): boolean {
-  return profile.segments.length > 0 || profile.points.length > 0 || (profile.images?.length ?? 0) > 0;
+  return profile.segments.length > 0 || profile.points.length > 0 || (profile.images?.length ?? 0) > 0 || (profile.notes?.length ?? 0) > 0;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -86,10 +86,30 @@ async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectSto
   }
 }
 
+/*
+ * Each write opens the database anew, and the connections need not open in the order they were asked for: the draft of a
+ * sketch cancelled a moment later could be written after it had been deleted, and came back with the next reload (GP34).
+ * A write is left out once a newer one of its design has been carried out, and a save also once a newer deletion was
+ * asked for. A newer save only asked for drops nothing: when the page is left several come right after each other, and
+ * the last may never get to it. None waits for another, for the same reason.
+ */
+const carriedOut = new Map<string, number>();
+const newestDeletion = new Map<string, number>();
+let writes = 0;
+function writeForDesign(id: string, kind: "save" | "delete", work: (store: IDBObjectStore) => void) {
+  const own = ++writes;
+  if (kind === "delete") newestDeletion.set(id, own);
+  return withStore("readwrite", (store) => {
+    if (own < (carriedOut.get(id) ?? 0) || (kind === "save" && own < (newestDeletion.get(id) ?? 0))) return;
+    carriedOut.set(id, own);
+    work(store);
+  });
+}
+
 /** Keeps the open sketch of a design, in place of the one kept before. Never fails: a draft that cannot be written is left out. */
 export async function saveSketchDraft(draft: SketchDraft): Promise<void> {
   try {
-    await withStore("readwrite", (store) => {
+    await writeForDesign(draft.id, "save", (store) => {
       store.put(draft);
     });
   } catch {
@@ -111,7 +131,7 @@ export async function loadSketchDraft(id: string): Promise<SketchDraft | null> {
 
 export async function deleteSketchDraft(id: string): Promise<void> {
   try {
-    await withStore("readwrite", (store) => {
+    await writeForDesign(id, "delete", (store) => {
       store.delete(id);
     });
   } catch {

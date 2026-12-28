@@ -5,7 +5,7 @@ import { roundedAlignedValue } from "@/lib/alignRounding";
 import { alignBounds } from "@/lib/alignSize";
 import { rotationFromQuaternion } from "@/lib/editorBooleans";
 import { boundsForShapes } from "@/lib/editorMeshCore";
-import { quaternionForShape } from "@/lib/geometryRotation";
+import { quaternionForShape, withReadableAngles } from "@/lib/geometryRotation";
 import { mirrorHidesReferenceImage } from "@/lib/referenceImage";
 import { bodyLocked } from "@/lib/shapeLock";
 import { cleanNearZero } from "@/lib/workplaneShapes";
@@ -80,12 +80,12 @@ export function mirroredShapePatch(shape: WorkplaneShape, axis: AlignAxis, pivot
         ? { z: cleanNearZero(roundedAlignedValue(nextCenter), ALIGN_EPSILON) }
         : { elevation: cleanNearZero(roundedAlignedValue(nextCenter - shape.height / 2), ALIGN_EPSILON) };
 
-  return {
+  return withReadableAngles({
     ...shape,
     ...positionPatch,
     ...rotationPatch,
     ...mirrorFlagPatch(shape, axis),
-  };
+  });
 }
 
 export function mirroredShapesForSelection(

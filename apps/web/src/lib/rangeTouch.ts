@@ -126,12 +126,20 @@ export function installRangeTouch() {
   installed = true;
   /** A press on a bar away from its knob: the click it ends in must not reach the row's label. */
   let swallowClickUntil = 0;
+  /** The sliders whose knob is held now: by which pointer, and what ends that drag when its own end never comes. */
+  const holds = new Map<HTMLInputElement, { pointerId: number; pointerType: string; letGo: () => void }>();
+  const letGoAll = (which: (pointerType: string) => boolean) => [...holds.values()].filter((hold) => which(hold.pointerType)).forEach((hold) => hold.letGo());
+  // Once the window has lost the focus a release may never come.
+  window.addEventListener("blur", () => letGoAll(() => true));
 
   window.addEventListener(
     "pointerdown",
     (event) => {
       // The events this module hands the slider itself go through untouched.
       if (!event.isTrusted) return;
+      // A finger is the first one only when no other is down, and there is one pen: any still noted here has gone without
+      // a word. A finger beside a pen, or a pen beside a finger, ends nothing.
+      if (event.isPrimary) letGoAll((pointerType) => pointerType === event.pointerType);
       const input = sliderAt(event.target, event.clientX, event.clientY);
       if (!input) return;
       const geometry = geometryOf(input);
@@ -143,6 +151,10 @@ export function installRangeTouch() {
       swallowClickUntil = Date.now() + 1500;
       event.preventDefault();
       event.stopPropagation();
+      // A second finger on a knob that is held: the first one goes on, and its end is the drag's end.
+      const hold = holds.get(input);
+      if (hold && hold.pointerId !== event.pointerId) return;
+      hold?.letGo();
       const step = stepOf(input);
       // A finger or pen keeps the knob where it took it; a mouse that got here jumps it as the browser does.
       const grab = mouse ? 0 : event.clientX - rangeThumbX(geometry);
@@ -158,20 +170,28 @@ export function installRangeTouch() {
       };
       const touch = event.pointerType === "touch";
       if (touch) window.addEventListener("touchmove", holdScroll, { capture: true, passive: false });
+      let last = event;
       const move = (moveEvent: PointerEvent) => {
         if (moveEvent.pointerId !== pointerId) return;
+        // Greyed out or gone from the page meanwhile: the drag is over.
+        if (input.disabled || !input.isConnected) return finish("pointercancel", moveEvent);
+        last = moveEvent;
         moveEvent.preventDefault();
         setSliderValue(input, rangeValueAt(geometryOf(input), moveEvent.clientX - grab, step));
       };
-      const end = (endEvent: PointerEvent) => {
-        if (endEvent.pointerId !== pointerId) return;
+      const finish = (type: string, endEvent: PointerEvent) => {
+        holds.delete(input);
         window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", end, true);
         window.removeEventListener("pointercancel", end, true);
         if (touch) window.removeEventListener("touchmove", holdScroll, true);
         input.dispatchEvent(new Event("change", { bubbles: true }));
-        input.dispatchEvent(pointerCopy(endEvent.type, endEvent));
+        input.dispatchEvent(pointerCopy(type, endEvent));
       };
+      const end = (endEvent: PointerEvent) => {
+        if (endEvent.pointerId === pointerId) finish(endEvent.type, endEvent);
+      };
+      holds.set(input, { pointerId, pointerType: event.pointerType, letGo: () => finish("pointercancel", last) });
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", end, true);
       window.addEventListener("pointercancel", end, true);

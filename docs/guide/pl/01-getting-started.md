@@ -11,7 +11,7 @@ layerling to program do projektowania na potrzeby druku 3D, który działa wpros
 
 Otwórz [layerling.com](https://layerling.com/). Na stronie startowej kliknij {{ui:dashboard.createDesign}}. Otworzy się edytor z pustą płaszczyzną roboczą, czyli siatką, na której wszystko nabiera kształtu.
 
-Jeśli masz już plik, nad którym chcesz pracować dalej, użyj {{ui:dashboard.importGeometry}}. Działa to z projektami layerling (`.lyl`), a także z plikami STL, OBJ, 3MF, STEP i SVG.
+Jeśli masz już plik, nad którym chcesz pracować dalej, użyj {{ui:dashboard.importGeometry}}. Działa to z projektami layerling (`.lyl`), a także z plikami STL, OBJ, 3MF, STEP i SVG. Plik możesz też przeciągnąć z menedżera plików na stronę startową.
 
 Wszystkie Twoje projekty pojawiają się potem na stronie startowej z obrazkiem podglądu. Są przechowywane w pamięci przeglądarki i zapisywane automatycznie po każdej zmianie, dlatego nie ma przycisku zapisu. **layerling nie ponosi odpowiedzialności za projekty przechowywane w przeglądarce.** Przeglądarka może zawieść, a jej aktualizacja może narobić kłopotów, więc co jakiś czas rób kopię zapasową projektów przyciskiem {{ui:dashboard.backupAll}} na stronie startowej albo zapisuj je jako pliki. Kopię przywraca {{ui:dashboard.restoreBackup}}. Jak spakować projekty do pliku i komuś je przekazać, opisuje rozdział [Pliki i zapis](chapter:files-and-saving). Jeśli chcesz mieć przypomnienie, włącz {{ui:workspace.confirmTabClose}} w ustawieniach (koło zębate w wierszu tytułu): przeglądarka zapyta wtedy przed zamknięciem lub odświeżeniem karty z otwartym projektem. To ustawienie obowiązuje dla każdego projektu w tej przeglądarce.
 
@@ -54,7 +54,7 @@ Najedź na przycisk, aby zobaczyć jego nazwę. Jeśli nie wiesz, co robi dany p
 
 ### Zmiana nazwy projektu
 
-{{ui:editor.renameProject}}: ołówek obok nazwy na samej górze. Wpisz nową nazwę i naciśnij [[Enter]].
+{{ui:editor.renameProject}}: ołówek obok nazwy na samej górze. Wpisz nową nazwę i naciśnij [[Enter]]. Przycisk obok, {{ui:dashboard.nameAndDescription}}, otwiera jedno okno na jedno i drugie: nazwę i opis.
 
 ### Nazwa projektu
 
@@ -82,7 +82,7 @@ Nazwa projektu ({{ui:confirm.projectName}}) stoi na samej górze. Kliknij ją, w
 
 ### Jednostka i skala
 
-Przełącznik **mm | in** obok {{ui:inspector.snapGrid}} zmienia dla tego projektu jednostkę, siatkę płyty i krok przyciągania. Gdy projekt zawiera klocki lub używa jednostki **stud**, obok pojawia się trzeci przycisk **stud**. Przycisk wybranej jednostki pokazuje skalę ustawioną w ustawieniach (cm, m lub ft zamiast mm lub in), a jego podpowiedź podaje pełną skalę, na przykład 1:10 (centymetry).
+Przełącznik **mm | in** obok {{ui:inspector.snapGrid}} zmienia dla tego projektu jednostkę, siatkę płyty i krok przyciągania. Gdy projekt zawiera klocki lub używa jednostki **stud**, obok pojawia się trzeci przycisk {{icon:BrickUnitIcon}}. Przycisk wybranej jednostki pokazuje skalę ustawioną w ustawieniach (cm, m lub ft zamiast mm lub in), a jego podpowiedź podaje pełną skalę, na przykład 1:10 (centymetry).
 
 ### Stopka
 
@@ -95,7 +95,7 @@ Pasek pokazuje też nazwę projektu; kliknij ją, aby zmienić nazwę bez wychod
 
 ### Podgląd i prezentacja
 
-Aby obejrzeć model bez edytora dookoła, [[Ctrl]]+[[Alt]]+[[P]] włącza {{ui:viewMode.preview}}: znikają wstążka, wiersz tytułu, stopka, lista obiektów, właściwości i pasek kamery, a płaszczyzna robocza z siatką i kostka widoku zostają. [[Ctrl]]+[[Alt]]+[[F]] włącza {{ui:viewMode.presentation}}: zostaje sam model, bez płaszczyzny roboczej i zaznaczenia, a przeglądarka wypełnia ekran, by pokazać projekt albo zrobić czysty zrzut ekranu. Ten sam klawisz, [[Esc]] lub przycisk w prawym górnym rogu przywraca wszystko jak było; oba są też w wyszukiwarce poleceń. Działają też w otwartym szkicu: w podglądzie rysujesz dalej, a [[Esc]] kończy najpierw linię, narzędzie i zaznaczenie, a dopiero potem widok; prezentacja pokazuje sam rysunek, który można przesuwać i powiększać, bez obrotu. W prezentacji [[T]] lub przycisk {{ui:viewMode.turntable}} powoli obraca widok wokół modelu, do pokazania go lub krótkiego nagrania ekranu; przeciąganie myszą go zatrzymuje.
+Aby obejrzeć model bez edytora dookoła, [[Ctrl]]+[[Alt]]+[[P]] włącza {{ui:viewMode.preview}}: znikają wstążka, wiersz tytułu, stopka, lista obiektów, właściwości i pasek kamery, a płaszczyzna robocza z siatką i kostka widoku zostają. [[Ctrl]]+[[Alt]]+[[F]] włącza {{ui:viewMode.presentation}}: zostaje sam model, bez płaszczyzny roboczej i zaznaczenia, a przeglądarka wypełnia ekran, by pokazać projekt albo zrobić czysty zrzut ekranu. Ten sam klawisz, [[Esc]] lub przycisk w prawym górnym rogu przywraca wszystko jak było; oba są też w wyszukiwarce poleceń. Działają też w otwartym szkicu: w podglądzie rysujesz dalej, a [[Esc]] kończy najpierw linię, narzędzie i zaznaczenie, a dopiero potem widok; prezentacja pokazuje sam rysunek, który można przesuwać i powiększać, bez obrotu. W prezentacji [[T]] lub przycisk {{ui:viewMode.turntable}} powoli obraca widok wokół modelu, do pokazania go lub krótkiego nagrania ekranu; przeciąganie myszą go zatrzymuje. Przy kilku płytach roboczych stół obrotowy obraca się wokół części z bieżącej płyty, a po wyjściu z prezentacji wracają wcześniejszy widok i powiększenie.
 
 ![Tryb podglądu: zostaje tylko płaszczyzna robocza z siatką, kostka widoku i model, a w prawym górnym rogu przycisk Wyjdź z podglądu.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Tak powstają otwory, rowki i kieszenie. Szczegółowo wyjaśnia to rozdział [B
 
 Gdy po aktualizacji znów otworzysz layerling, karta na stronie startowej pokaże, co dodano od Twojej ostatniej wizyty: każdą wersję od tamtego czasu, od najnowszej. Po długiej przerwie przewiniesz listę wewnątrz karty. Pod nimi {{ui:whatsNew.earlier}} dokłada też wersje sprzed Twojej ostatniej wizyty. Zamknij kartę przyciskiem {{ui:whatsNew.dismiss}}, a nie pojawi się do następnej aktualizacji. {{ui:whatsNew.footerLink}} w stopce strony startowej w każdej chwili znów pokaże najnowsze zmiany. W edytorze tę samą listę otwiera przycisk {{ui:whatsNew.footerLink}} obok {{ui:editor.guide}} w prawym górnym rogu albo wyszukiwarka poleceń; zostaje otwarta obok projektu, gdy wypróbowujesz nowości. Przeglądarka zapamiętuje ostatnią wersję, którą widziałeś, i nic o Tobie jej nie opuszcza.
 
-Od czasu do czasu nad nią pojawia się druga karta: wiadomość od autora layerlinga, na przykład o przerwie, w której odpowiedzi trwają dłużej. Widać ją tylko w dniach, dla których jest przeznaczona, a {{ui:whatsNew.dismiss}} ją ukrywa.
+Od czasu do czasu nad nią pojawia się druga karta: wiadomość od autora layerlinga, na przykład o przerwie, w której odpowiedzi trwają dłużej. Widać ją tylko w dniach, dla których jest przeznaczona, a {{ui:announcement.hide}} ją ukrywa. Niektóre, na przykład życzenia świąteczne, przez pierwsze dni pozostają na miejscu i dopiero potem można je ukryć.
 
 W kopii layerling na Twoim własnym komputerze lub serwerze komunikat „Dostępna aktualizacja” ma przycisk {{ui:update.previewShow}}, który przed instalacją pokazuje, co aktualizacja przynosi. Lista jest pobierana z GitHuba dopiero po naciśnięciu przycisku.
 

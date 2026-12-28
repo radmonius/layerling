@@ -11,7 +11,7 @@ layerling è un programma di progettazione per la stampa 3D che funziona diretta
 
 Apri [layerling.com](https://layerling.com/). Nella pagina iniziale fai clic su {{ui:dashboard.createDesign}}. Si apre l’editor con il piano di lavoro vuoto: la griglia su cui prenderà forma il progetto.
 
-Se hai già un file da cui continuare, usa {{ui:dashboard.importGeometry}}. Puoi aprire progetti layerling (`.lyl`) e file STL, OBJ, 3MF, STEP o SVG.
+Se hai già un file da cui continuare, usa {{ui:dashboard.importGeometry}}. Puoi aprire progetti layerling (`.lyl`) e file STL, OBJ, 3MF, STEP o SVG. Puoi anche trascinare il file dal gestore file sulla pagina iniziale.
 
 In seguito, tutti i tuoi progetti compariranno nella pagina iniziale con un’immagine di anteprima. Sono conservati nella memoria del browser e salvati automaticamente dopo ogni modifica: non c’è un pulsante Salva. **layerling non si assume responsabilità per i progetti conservati nel browser.** Il browser potrebbe danneggiarsi o un aggiornamento potrebbe causare problemi; perciò crea periodicamente una copia di sicurezza con {{ui:dashboard.backupAll}} nella pagina iniziale oppure salva i progetti come file. Puoi ripristinare una copia con {{ui:dashboard.restoreBackup}}. Il capitolo [File, salvataggio e condivisione](chapter:files-and-saving) spiega come raccogliere i progetti in un file e condividerli. Se desideri un promemoria, attiva {{ui:workspace.confirmTabClose}} nelle impostazioni (l’ingranaggio nella riga del titolo): il browser chiede conferma prima di chiudere o ricaricare una scheda con un progetto aperto. Questa impostazione vale per ogni progetto in questo browser.
 
@@ -54,7 +54,7 @@ Passa il puntatore su un pulsante per vederne il nome. Se non sai a cosa serve, 
 
 ### Rinominare il progetto
 
-{{ui:editor.renameProject}} è la matita accanto al nome in cima alla finestra. Digita il nuovo nome e premi [[Enter]].
+{{ui:editor.renameProject}} è la matita accanto al nome in cima alla finestra. Digita il nuovo nome e premi [[Enter]]. Il pulsante accanto, {{ui:dashboard.nameAndDescription}}, apre un'unica finestra per entrambi, il nome e la descrizione.
 
 ### Nome del progetto
 
@@ -82,7 +82,7 @@ Il nome del progetto ({{ui:confirm.projectName}}) si trova in cima alla finestra
 
 ### Unità e scala
 
-L’interruttore **mm | in** accanto a {{ui:inspector.snapGrid}} cambia l’unità di misura, la griglia della piastra e l’intervallo di aggancio per il progetto corrente. Quando il progetto contiene mattoncini da costruzione o usa l’unità **stud**, accanto compare un terzo pulsante **stud**. Il pulsante dell’unità in uso mostra la scala scelta nelle impostazioni (cm, m o ft invece di mm o in) e il suo suggerimento indica la scala completa, per esempio 1:10 (centimetri).
+L’interruttore **mm | in** accanto a {{ui:inspector.snapGrid}} cambia l’unità di misura, la griglia della piastra e l’intervallo di aggancio per il progetto corrente. Quando il progetto contiene mattoncini da costruzione o usa l’unità **stud**, accanto compare un terzo pulsante {{icon:BrickUnitIcon}}. Il pulsante dell’unità in uso mostra la scala scelta nelle impostazioni (cm, m o ft invece di mm o in) e il suo suggerimento indica la scala completa, per esempio 1:10 (centimetri).
 
 ### Piè di pagina
 
@@ -95,7 +95,7 @@ La barra mostra anche il nome del progetto; un clic sopra lo rinomina senza usci
 
 ### Anteprima e presentazione
 
-Per guardare il modello senza l'editor intorno, [[Ctrl]]+[[Alt]]+[[P]] attiva l'{{ui:viewMode.preview}}: spariscono la barra multifunzione, la riga del titolo, il piè di pagina, l'elenco degli oggetti, le proprietà e la barra della fotocamera, restano il piano di lavoro con la sua griglia e il cubo di vista. [[Ctrl]]+[[Alt]]+[[F]] attiva la {{ui:viewMode.presentation}}: resta solo il modello, senza piano di lavoro né selezione, e il browser riempie lo schermo, per mostrare un progetto o per uno screenshot pulito. Lo stesso tasto, [[Esc]] o il pulsante in alto a destra riporta tutto com'era; entrambe sono anche nella ricerca comandi. Funzionano anche in uno schizzo aperto: nell'anteprima si continua a disegnare e [[Esc]] chiude prima la linea, lo strumento e la selezione, poi la vista; la presentazione mostra solo il disegno, da spostare e ingrandire, senza la rotazione. Nella presentazione [[T]] o il pulsante {{ui:viewMode.turntable}} fa girare lentamente la vista intorno al modello, per mostrarlo o per un breve video dello schermo; trascinare con il mouse la ferma.
+Per guardare il modello senza l'editor intorno, [[Ctrl]]+[[Alt]]+[[P]] attiva l'{{ui:viewMode.preview}}: spariscono la barra multifunzione, la riga del titolo, il piè di pagina, l'elenco degli oggetti, le proprietà e la barra della fotocamera, restano il piano di lavoro con la sua griglia e il cubo di vista. [[Ctrl]]+[[Alt]]+[[F]] attiva la {{ui:viewMode.presentation}}: resta solo il modello, senza piano di lavoro né selezione, e il browser riempie lo schermo, per mostrare un progetto o per uno screenshot pulito. Lo stesso tasto, [[Esc]] o il pulsante in alto a destra riporta tutto com'era; entrambe sono anche nella ricerca comandi. Funzionano anche in uno schizzo aperto: nell'anteprima si continua a disegnare e [[Esc]] chiude prima la linea, lo strumento e la selezione, poi la vista; la presentazione mostra solo il disegno, da spostare e ingrandire, senza la rotazione. Nella presentazione [[T]] o il pulsante {{ui:viewMode.turntable}} fa girare lentamente la vista intorno al modello, per mostrarlo o per un breve video dello schermo; trascinare con il mouse la ferma. Con più piani di stampa, il piatto girevole ruota attorno ai pezzi del piano attuale, e uscendo dalla presentazione tornano la vista e lo zoom di prima.
 
 ![La modalità anteprima: restano solo il piano di lavoro con la griglia, il cubo di vista e il modello, e in alto a destra il pulsante Esci dall'anteprima.](shot:preview-mode)
 
@@ -119,7 +119,7 @@ Come esempio, creiamo un cubo con un foro.
 
 Quando riapri layerling dopo un aggiornamento, nella pagina iniziale un riquadro elenca tutte le novità introdotte dalla tua ultima visita, dalla versione più recente alla meno recente. Se è passato molto tempo, scorri il contenuto del riquadro. Sotto, {{ui:whatsNew.earlier}} aggiunge anche le versioni precedenti alla tua ultima visita. Chiudi il riquadro con {{ui:whatsNew.dismiss}}: resterà nascosto fino al prossimo aggiornamento. Puoi riaprire in qualsiasi momento l’elenco delle ultime novità con {{ui:whatsNew.footerLink}}, nel piè di pagina della pagina iniziale. Nell’editor lo stesso elenco si apre con il pulsante {{ui:whatsNew.footerLink}} accanto a {{ui:editor.guide}} in alto a destra, oppure dalla ricerca comandi; resta aperto accanto al tuo progetto mentre provi le novità. Il browser ricorda l’ultima versione che hai visualizzato e nessun dato su di te viene trasmesso.
 
-Di tanto in tanto sopra compare una seconda scheda: un messaggio dell'autore di layerling, per esempio su una pausa in cui le risposte arrivano più lentamente. Si vede solo nei giorni a cui è destinata, e {{ui:whatsNew.dismiss}} la nasconde.
+Di tanto in tanto sopra compare una seconda scheda: un messaggio dell'autore di layerling, per esempio su una pausa in cui le risposte arrivano più lentamente. Si vede solo nei giorni a cui è destinata, e {{ui:announcement.hide}} la nasconde. Alcuni messaggi, come un augurio per le feste, restano fissi nei primi giorni e si possono nascondere solo dopo.
 
 Se usi una copia di layerling sul tuo computer o server, l’avviso «Aggiornamento disponibile» include un pulsante, {{ui:update.previewShow}}, che mostra le novità prima di installare l’aggiornamento. L’elenco viene scaricato da GitHub solo quando premi il pulsante.
 

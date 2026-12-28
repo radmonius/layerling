@@ -91,13 +91,29 @@ register_shutdown_function(static function (): void {
     foreach ($GLOBALS['store_cleanup'] ?? [] as $path) {
         @unlink($path);
     }
-    // A lock that was taken over as stale meanwhile is somebody else's and stays.
-    foreach ($GLOBALS['store_locks'] ?? [] as $lockPath => $token) {
-        if (@file_get_contents($lockPath) === $token) {
-            @unlink($lockPath);
-        }
+    foreach (array_keys($GLOBALS['store_locks'] ?? []) as $lockPath) {
+        release_lock($lockPath);
     }
 });
+
+/**
+ * Lets a lock go. One that was taken over as stale meanwhile is somebody else's and stays: that is known only once
+ * another token has been read. Windows can refuse to read or to remove a file for a moment, and a lock left behind for
+ * that kept its design from being saved for a minute, so it is tried again.
+ */
+function release_lock(string $lockPath): void
+{
+    $token = $GLOBALS['store_locks'][$lockPath];
+    unset($GLOBALS['store_locks'][$lockPath]);
+    for ($attempt = 1; $attempt <= 25; $attempt++) {
+        clearstatcache(true, $lockPath);
+        $owner = @file_get_contents($lockPath);
+        if ($owner === false ? !path_exists($lockPath) : ($owner !== $token || @unlink($lockPath))) {
+            return;
+        }
+        usleep(20000);
+    }
+}
 
 function send_json(array $payload, int $status = 200, array $headers = []): void
 {
@@ -354,6 +370,9 @@ function ensure_store_guard(string $root): void
     }
 }
 
+/** The longest name of a design, without its ending. */
+const STEM_LENGTH = 115;
+
 /** The same sanitising the Node route applies, so both write identical names. */
 function project_stem(string $requested, bool $wideSpaces = true): string
 {
@@ -364,7 +383,9 @@ function project_stem(string $requested, bool $wideSpaces = true): string
     $stem = $wideSpaces ? js_collapse_whitespace($stem) : preg_replace('/\s+/', ' ', $stem);
     // No dot in front, as in an export's name: a ".plan.lyl" is written but shown in no list.
     $stem = ltrim($wideSpaces ? js_trim($stem) : trim($stem), '. ');
-    $stem = first_characters($stem, 115);
+    // No blank at the end of the cut: read back it would be trimmed, and the design could not be opened under its name.
+    $stem = first_characters($stem, STEM_LENGTH);
+    $stem = $wideSpaces ? js_trim($stem) : trim($stem);
     return $stem === '' ? 'Untitled project' : $stem;
 }
 
@@ -458,6 +479,12 @@ function existing_project_file_name(string $requested): string
     $asWritten = project_stem($requested, false) . $extension;
     if ($asWritten === $requested) {
         return $asWritten;
+    }
+    // Up to 1.212.0 a name cut right behind a blank kept the blank: such a file is listed and must open as well.
+    $stem = substr($requested, 0, -strlen($extension));
+    if (substr($requested, -strlen($extension)) === $extension && substr($stem, -1) === ' ' && first_characters($stem, STEM_LENGTH) === $stem && first_characters($stem, STEM_LENGTH - 1) !== $stem
+        && substr($stem, 0, -1) . $extension === $asWritten) {
+        return $requested;
     }
     return project_stem($requested) . $extension;
 }
@@ -567,6 +594,8 @@ function resolve_folder(string $root, string $requested, bool $mustExist = true)
     if (!$mustExist) {
         return $candidate;
     }
+    // PHP remembers for two minutes how a path was spelled, across requests: the folder may have been renamed since.
+    clearstatcache(true);
     $resolved = false;
     if ($asWritten !== $segments && count(array_filter($asWritten, 'folder_name_ok')) === count($asWritten)) {
         // Such a folder is listed, so it must still open; it is held to the same checks below. It is looked for first:
@@ -641,22 +670,40 @@ function read_description(string $folder, string $fileName, array $stat, ?array 
     return normalize_description((string) @file_get_contents($found));
 }
 
-/** Takes a file's description along to its new place or name, or ($copy) gives a copy of the file one of its own. */
-function carry_description(string $folder, string $fileName, array $stat, string $toFolder, string $toName, string $toRevision, bool $copy = false): string
+/**
+ * The picture folder of a folder, made when it is missing. Never with the folder itself: that one is there, or it has
+ * been renamed or removed, and must not come back empty.
+ */
+function make_picture_folder(string $folder): void
 {
-    $found = find_thumbnail($folder, $fileName, $stat, $listings, 'txt');
-    if ($found === null || file_size_of($found) > MAX_DESCRIPTION_BYTES) {
-        return '';
+    @mkdir($folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY, 0775);
+}
+
+/**
+ * Takes the picture and the description of a design along to its new place or name, or ($copy) gives a copy of it its
+ * own. What is left under the old name goes only then: one that cannot follow (the picture folder there belongs to
+ * somebody else) stays where it is, and the design is moved all the same. Answers whether the picture came along, and
+ * the description. $sameFile: only the spelling of the name changes, and a disk may keep the old one for what has been
+ * carried (a Mac's, for an umlaut in one sign or in two).
+ */
+function carry_pictures(string $folder, string $fileName, array $stat, string $toFolder, string $toName, string $toRevision, bool $copy = false, bool $sameFile = false): array
+{
+    $carried = ['png' => false, 'txt' => false];
+    foreach (['png', 'txt'] as $extension) {
+        $listings = null;
+        $found = find_thumbnail($folder, $fileName, $stat, $listings, $extension);
+        $wanted = $found !== null && ($extension === 'png' || file_size_of($found) <= MAX_DESCRIPTION_BYTES);
+        if ($wanted) {
+            make_picture_folder($toFolder);
+            $target = $extension === 'png' ? thumbnail_path($toFolder, $toName, $toRevision) : description_path($toFolder, $toName, $toRevision);
+            $carried[$extension] = $copy ? @copy($found, $target) : @rename($found, $target);
+        }
+        if (!$copy && ($carried[$extension] || !$wanted)) {
+            remove_thumbnails($folder, $fileName, $sameFile && $carried[$extension] ? [$toRevision] : [], [$extension]);
+        }
     }
-    $directory = $toFolder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
-    if (!is_dir($directory)) {
-        @mkdir($directory, 0775, true);
-    }
-    $target = description_path($toFolder, $toName, $toRevision);
-    if (!($copy ? @copy($found, $target) : @rename($found, $target))) {
-        return '';
-    }
-    return normalize_description((string) @file_get_contents($target));
+    $description = $carried['txt'] ? (string) @file_get_contents(description_path($toFolder, $toName, $toRevision)) : '';
+    return [$carried['png'], normalize_description($description)];
 }
 
 function with_description(array $record, string $description): array
@@ -668,35 +715,41 @@ function with_description(array $record, string $description): array
 }
 
 /**
- * The names in a folder's picture directory that are pictures of this one
- * file, each with the size and the time of the revision it was written under.
- * Only names of exactly the shape `<fileName>.<size hex>-<time hex>.png` count,
- * so a project whose own name merely starts the same way never lends its
- * picture. A listing asks for many files of one folder; it passes $listings so
- * the directory is read once per request.
+ * The names in a folder's picture directory by the file they belong to: $index['png' or 'txt'][file name], each with
+ * the size and the time of the revision it was written under. Only names of exactly the shape
+ * `<fileName>.<size hex>-<time hex>.png` count (.txt for a description), so a project whose own name merely starts
+ * the same way never lends its picture. With $onlyFor only that file's names are looked at.
+ */
+function thumbnail_index(string $folder, ?string $onlyFor = null): array
+{
+    $index = ['png' => [], 'txt' => []];
+    $prefix = $onlyFor === null ? '' : $onlyFor . '.';
+    foreach (@scandir($folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY) ?: [] as $name) {
+        if ($prefix !== '' && strncmp($name, $prefix, strlen($prefix)) !== 0) {
+            continue;
+        }
+        if (preg_match('/^(.*)[.]([0-9a-f]{1,13})-([0-9a-f]{1,13})[.](png|txt)$/s', $name, $match) === 1) {
+            $index[$match[4]][$match[1]][] = ['name' => $name, 'sizeHex' => $match[2], 'timeMicros' => (int) hexdec($match[3])];
+        }
+    }
+    return $index;
+}
+
+/**
+ * The names in a folder's picture directory that are pictures of this one file. A listing asks for many files of one
+ * folder; it passes $listings, so the directory is read and sorted by file once per request. Going through all its
+ * names for every file took the time of a whole request in a folder with some thousand designs: most have no
+ * description, and that was known only at the end of the names.
  */
 function thumbnails_of(string $folder, string $fileName, ?array &$listings = null, string $extension = 'png'): array
 {
-    if ($listings !== null && isset($listings[$folder])) {
-        $listing = $listings[$folder];
-    } else {
-        $listing = @scandir($folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY) ?: [];
-        if ($listings !== null) {
-            $listings[$folder] = $listing;
-        }
+    if ($listings === null) {
+        return thumbnail_index($folder, $fileName)[$extension][$fileName] ?? [];
     }
-    $prefix = $fileName . '.';
-    $pictures = [];
-    foreach ($listing as $name) {
-        $name = (string) $name;
-        if (strncmp($name, $prefix, strlen($prefix)) !== 0) {
-            continue;
-        }
-        if (preg_match('/^([0-9a-f]{1,13})-([0-9a-f]{1,13})[.](png|txt)$/', substr($name, strlen($prefix)), $match) === 1 && $match[3] === $extension) {
-            $pictures[] = ['name' => $name, 'sizeHex' => $match[1], 'timeMicros' => (int) hexdec($match[2])];
-        }
+    if (!isset($listings[$folder])) {
+        $listings[$folder] = thumbnail_index($folder);
     }
-    return $pictures;
+    return $listings[$folder][$extension][$fileName] ?? [];
 }
 
 /**
@@ -747,10 +800,10 @@ function find_thumbnail(string $folder, string $fileName, array $stat, ?array &$
  * time in its name (#1874) and would otherwise stay behind, to be shown again
  * for later contents that happen to have the same length.
  */
-function remove_thumbnails(string $folder, string $fileName, array $keepRevisions = []): void
+function remove_thumbnails(string $folder, string $fileName, array $keepRevisions = [], array $extensions = ['png', 'txt']): void
 {
     // The descriptions beside the pictures go by the same rule.
-    foreach (['png', 'txt'] as $extension) {
+    foreach ($extensions as $extension) {
         $keep = [];
         foreach ($keepRevisions as $revision) {
             $keep[$fileName . '.' . $revision . '.' . $extension] = true;
@@ -1013,18 +1066,38 @@ function take_over_stale_lock(string $lockPath, string $token): bool
         @unlink($lockPath);
         return write_lock($lockPath, $token);
     } finally {
-        if (@file_get_contents($takeoverPath) === $token) {
-            @unlink($takeoverPath);
-        }
+        $GLOBALS['store_locks'][$takeoverPath] = $token;
+        release_lock($takeoverPath);
     }
 }
 
-/** An exclusive lock file, so two browsers cannot write the same project at once. */
+/**
+ * An exclusive lock file, so two browsers cannot write the same project at once. At once or not at all, and it says
+ * nothing about the folder it lies in: see acquire_lock_in.
+ */
 function acquire_lock(string $filePath): string
 {
     $lockPath = $filePath . '.lock';
     $token = bin2hex(random_bytes(16));
     $taken = write_lock($lockPath, $token);
+    if (!$taken) {
+        // No lock taken and none there: it was let go in that moment, or none can be created here at all.
+        clearstatcache(true, $lockPath);
+        $seen = path_exists($lockPath);
+        for ($try = 0; !$seen && $try < 5 && is_dir(dirname($lockPath)); $try++) {
+            usleep(20000);
+            $taken = write_lock($lockPath, $token);
+            clearstatcache(true);
+            $seen = $taken || path_exists($lockPath);
+        }
+        if (!$seen) {
+            if (!is_dir(dirname($lockPath))) {
+                // The folder itself is gone: somebody else has just renamed, moved or removed it.
+                fail('That folder is not on the server', 404);
+            }
+            fail('The store folder is not writable by the web server', 500);
+        }
+    }
     if (!$taken) {
         // A lock older than a minute is a leftover from a crashed request.
         clearstatcache(true, $lockPath);
@@ -1034,10 +1107,292 @@ function acquire_lock(string $filePath): string
         }
     }
     if (!$taken) {
-        fail('This shared project is currently being changed by someone else', 409);
+        refuse_being_changed();
     }
     $GLOBALS['store_locks'][$lockPath] = $token;
     return $lockPath;
+}
+
+function refuse_being_changed(): void
+{
+    fail('This shared project is currently being changed by someone else', 409);
+}
+
+/*
+ * Folders. One that is renamed, moved or removed is held by the lock of its place, a hidden file beside it. Whoever is
+ * to change something in it, or below it, takes the lock for that first and only then asks for the folder's
+ * (folder_is_held); whoever is to change the folder takes the folder's first and only then looks through it for locks
+ * (fresh_locks_in). So the second of two that come at the same moment always sees the other, and gives way. The Node
+ * route (lib/storeLock.ts) does the same with the same files.
+ */
+
+/** The place of a folder: `.Name.dir` beside it, for whose lock is asked when the folder is to be changed as a whole. */
+function folder_place(string $folder): string
+{
+    return dirname($folder) . DIRECTORY_SEPARATOR . '.' . basename($folder) . '.dir';
+}
+
+/** The files a request makes to hold a design, a file for a slicer or a folder's place, or to take a dead lock over. */
+function is_store_lock_name(string $name): bool
+{
+    return preg_match('/\.(?:lyl|skf|stl|3mf|obj|step|stp|svg|dxf|png|pdf|dir)\.lock(?:\.takeover)?$/i', $name) === 1;
+}
+
+/** Whether a lock is there and not a leftover. One that cannot be looked at counts: somebody may be at it right now. */
+function is_fresh_lock(string $lockPath): bool
+{
+    clearstatcache(true, $lockPath);
+    $stat = @lstat($lockPath);
+    return $stat === false ? path_exists($lockPath) : time() - $stat['mtime'] <= 60;
+}
+
+/** Whether $folder, or one it lies in, is just being renamed, moved or removed. The store itself never is. */
+function folder_is_held(string $root, string $folder): bool
+{
+    for ($at = $folder; $at !== $root && $at !== dirname($at); $at = dirname($at)) {
+        if (is_fresh_lock(folder_place($at) . '.lock')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * A folder itself, not a link to one. is_dir() before is_link() takes a junction, the link to a folder Windows makes
+ * without special rights, for a folder of its own, and what is removed "in it" is gone where it leads to.
+ */
+function is_own_folder(string $path): bool
+{
+    clearstatcache(true, $path);
+    $stat = @lstat($path);
+    return $stat !== false && ($stat['mode'] & 0170000) === 0040000;
+}
+
+/**
+ * The locks somebody holds in a folder and everything under it. The picture folders have none. What is there and cannot
+ * be read or looked at just now is named itself: somebody may be at work in it.
+ */
+function fresh_locks_in(string $folder): array
+{
+    $found = [];
+    $entries = false;
+    // Not read at once: Windows can refuse for a moment, and a save at work in there must not be missed.
+    insist(static function () use ($folder, &$entries): bool {
+        $entries = @scandir($folder, SCANDIR_SORT_NONE);
+        return $entries !== false || !path_exists($folder);
+    });
+    // Closed to this server for good (another program's folder on a NAS): then it holds nothing in there either.
+    if ($entries === false && path_exists($folder) && is_readable($folder)) {
+        return [$folder];
+    }
+    foreach ($entries ?: [] as $entry) {
+        renew_locks();
+        if ($entry === '.' || $entry === '..' || $entry === THUMBNAILS_DIRECTORY) {
+            continue;
+        }
+        $full = $folder . DIRECTORY_SEPARATOR . $entry;
+        clearstatcache(true, $full);
+        $stat = @lstat($full);
+        $kind = $stat === false ? null : $stat['mode'] & 0170000;
+        if ($kind === 0040000) {
+            array_push($found, ...fresh_locks_in($full));
+        } elseif ($kind === null ? path_exists($full) : $kind === 0100000 && is_store_lock_name($entry) && is_fresh_lock($full)) {
+            $found[] = $full;
+        }
+    }
+    return $found;
+}
+
+/** A large folder can take longer than a lock counts: a request that goes through one renews its locks on the way. */
+function renew_locks(): void
+{
+    static $renewed = null;
+    $renewed ??= time();
+    if (time() - $renewed < 10) {
+        return;
+    }
+    $renewed = time();
+    foreach ($GLOBALS['store_locks'] as $lockPath => $token) {
+        if (@file_get_contents($lockPath) === $token) {
+            @touch($lockPath);
+        }
+    }
+}
+
+/**
+ * The lock a request needs to change something in a folder: a design, a file for a slicer, or a folder in it. Until it
+ * is let go the folder stays where it is (see hold_folder). The lock is taken first and the folder asked for only then,
+ * and at the end the lock is looked at once more: if the folder was moved in between, it has gone along. While the
+ * folder is being changed the request waits up to two seconds, holding nothing in there; one that holds a folder's
+ * place already does not wait ($waits), or two could wait for each other. The same in the Node route (acquireLock).
+ */
+function acquire_lock_in(string $root, string $filePath, bool $waits = true): string
+{
+    $folder = dirname($filePath);
+    for ($until = microtime(true) + 2; ; usleep(25000)) {
+        // Asked beforehand too, only so as not to get in the way of somebody who is at the folder already.
+        if (!folder_is_held($root, $folder)) {
+            $lock = acquire_lock($filePath);
+            if (!folder_is_held($root, $folder) && is_the_locked_file($lock, $filePath)) {
+                return $lock;
+            }
+            release_lock($lock);
+        }
+        if (!$waits || microtime(true) > $until) {
+            refuse_being_changed();
+        }
+    }
+}
+
+/**
+ * Holds a folder that is to be renamed, moved or removed until the request ends: nobody else changes anything in it,
+ * nor in the place it goes to ($target). The lock of its place is taken first and the folder looked through only then,
+ * so a request at work in it is seen, and nothing is touched; one that comes later sees the lock (acquire_lock_in).
+ * The folder never leaves its place but to be in the new one. The same in the Node route (holdFolder). Answers whether
+ * only the spelling changes ("box" to "Box") on a disk that has one place, and one lock, for both names.
+ */
+function hold_folder(string $root, string $folder, ?string $target = null): bool
+{
+    $lock = acquire_lock_in($root, folder_place($folder));
+    $sameFolder = $target !== null && is_the_locked_file($lock, folder_place($target));
+    if ($target !== null && !$sameFolder) {
+        if (dirname($target) === dirname($folder)) {
+            // Beside the folder itself the first lock keeps everything where it is already.
+            acquire_lock(folder_place($target));
+        } else {
+            acquire_lock_in($root, folder_place($target), false);
+        }
+    }
+    clearstatcache(true);
+    if (!is_dir($folder)) {
+        fail('That folder is not on the server', 404);
+    }
+    if (fresh_locks_in($folder) !== []) {
+        refuse_being_changed();
+    }
+    return $sameFolder;
+}
+
+/** Tries a step on the disk for up to a second: Windows refuses to rename or to remove what somebody is reading right now. */
+function insist(callable $step): bool
+{
+    for ($until = microtime(true) + 1; !$step(); usleep(25000)) {
+        if (microtime(true) > $until) {
+            return false;
+        }
+        clearstatcache(true);
+    }
+    return true;
+}
+
+/** Puts a held folder in its new place, in one step. */
+function relocate_folder(string $folder, string $target, string $failure): void
+{
+    if (!insist(static fn(): bool => @rename($folder, $target))) {
+        clearstatcache(true);
+        // Some network drives report a failure for what they have done: the disk itself says where the folder is.
+        if (path_exists($folder) || !is_dir($target)) {
+            fail($failure, 500);
+        }
+    }
+    // The locks of requests that came after the folder was looked through have gone along. They start again, and cannot
+    // find these any more: what stays here would block its design for a minute.
+    foreach (fresh_locks_in($target) as $lock) {
+        renew_locks();
+        if (!is_store_lock_name(basename($lock))) {
+            continue;
+        }
+        insist(static fn(): bool => @unlink($lock) || !path_exists($lock));
+    }
+}
+
+/**
+ * Whether the disk takes $otherPath for the very file a lock is held on (one that ignores case, for "Box" and "box"):
+ * then the lock beside that name is this request's own. One answer in one step: asked by looking for the name and
+ * reading the folder's listing, a second file that came or went in between was taken for the same one.
+ */
+function is_the_locked_file(string $lockPath, string $otherPath): bool
+{
+    return @file_get_contents($otherPath . '.lock') === $GLOBALS['store_locks'][$lockPath];
+}
+
+/**
+ * How the hidden files begin that this one is written to before it is put in its place (`.Box.lyl.<id>.tmp`), the one
+ * to write under first. A disk of Linux takes 255 bytes for a name, and a Chinese, Japanese or Thai character is three:
+ * where the name would get too long, a short sum of it stands for it. What lies there under the full name is still this
+ * one's. The Node route (lib/storeTemporary.ts) makes the same, and counts with its longer id here as well.
+ */
+function temporary_starts(string $fileName): array
+{
+    $full = '.' . $fileName . '.';
+    $short = '.' . substr(hash('sha256', $fileName), 0, 32) . '.';
+    return strlen($fileName) + 1 + 1 + 36 + 4 <= 255 ? [$full, $short] : [$short, $full];
+}
+
+/** A hidden name of its own for each call, so two requests at once never write into one file. */
+function temporary_name(string $fileName): string
+{
+    return temporary_starts($fileName)[0] . bin2hex(random_bytes(8)) . '.tmp';
+}
+
+/**
+ * Removes what a request that died has left of this design: the hidden file of half a save or half a copy, by either
+ * server (temporary_starts), once it is older than a day. Under the design's lock, so that nobody is writing it.
+ */
+function remove_dead_uploads(string $folder, string $fileName): void
+{
+    $starts = temporary_starts($fileName);
+    foreach (@scandir($folder, SCANDIR_SORT_NONE) ?: [] as $name) {
+        $start = strncmp($name, $starts[0], strlen($starts[0])) === 0 ? $starts[0] : $starts[1];
+        if (strncmp($name, $start, strlen($start)) !== 0 || preg_match('/^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16})\.tmp$/D', substr($name, strlen($start))) !== 1) {
+            continue;
+        }
+        $path = $folder . DIRECTORY_SEPARATOR . $name;
+        $stat = regular_file_stat($path);
+        if ($stat !== null && time() - $stat['mtime'] > 24 * 60 * 60) {
+            @unlink($path);
+        }
+    }
+}
+
+/** Removes the file a save has replaced, unless a sync program has changed it since: what it holds now is nowhere else. */
+function remove_replaced_file(string $folder, string $fileName, array $stat): void
+{
+    $path = $folder . DIRECTORY_SEPARATOR . $fileName;
+    clearstatcache(true, $path);
+    $now = regular_file_stat($path);
+    if ($now !== null && revision_for($now) === revision_for($stat)) {
+        // One that cannot be removed keeps its pictures and its description.
+        if (@unlink($path)) {
+            remove_thumbnails($folder, $fileName);
+        }
+    }
+}
+
+/**
+ * Puts a finished design in its place. Windows does not replace a file somebody is reading, so a save failed whenever
+ * the same design was being downloaded: it is tried again for half a second. Each time it is looked at once more, since
+ * a large design takes a while to arrive in the store, and one put there meanwhile by a sync program, or by a request
+ * that took this lock over after its minute, is not the one this save was made for.
+ */
+function put_in_place(string $temporaryPath, string $filePath, ?string $currentRevision): void
+{
+    $until = microtime(true) + 0.5;
+    for ($attempt = 1; ; $attempt++) {
+        clearstatcache(true, $filePath);
+        $nowStat = regular_file_stat($filePath);
+        if ($nowStat !== null && revision_for($nowStat) !== $currentRevision) {
+            fail('The shared project changed after you opened it. Reload it or save under a different name.', 409, ['currentRevision' => revision_for($nowStat)]);
+        }
+        if (@rename($temporaryPath, $filePath)) {
+            return;
+        }
+        // A few times in any case: on a machine under load one try can take longer than all of them should.
+        if ($nowStat === null || ($attempt >= 5 && microtime(true) > $until)) {
+            fail('The finished project could not be moved into place', 500);
+        }
+        usleep(25000);
+    }
 }
 
 /** What is inside a folder, without looking any deeper. */
@@ -1047,7 +1402,8 @@ function folder_contents_count(string $folder): array
     $folders = 0;
     $files = 0;
     foreach (scandir($folder) ?: [] as $entry) {
-        if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
+        // The lock of a request is no file of the folder.
+        if ($entry[0] === '.' || is_store_lock_name($entry)) {
             continue;
         }
         $full = $folder . DIRECTORY_SEPARATOR . $entry;
@@ -1071,30 +1427,60 @@ function folder_contents_count(string $folder): array
 }
 
 /**
- * A folder and everything under it. Links are unlinked rather than followed,
- * so nothing outside the store can be reached through one.
+ * A folder and everything under it, piece by piece at its own place: should the server stop in between, what is left
+ * is still found under its name, and with its pictures, which go last. Links are unlinked rather than followed,
+ * so nothing outside the store can be reached through one. With $onlyHidden a folder that is to go as an empty one:
+ * what somebody has put into it from outside meanwhile stays.
  */
-function remove_folder_tree(string $path): bool
+function remove_folder_tree(string $path, bool $onlyHidden = false): bool
 {
-    foreach (scandir($path) ?: [] as $entry) {
-        if ($entry === '.' || $entry === '..') {
-            continue;
+    for ($until = 0.0; ; usleep(25000)) {
+        renew_locks();
+        clearstatcache(true);
+        $entries = array_diff(@scandir($path) ?: [], ['.', '..']);
+        if ($onlyHidden && array_filter($entries, static fn(string $entry): bool => $entry[0] !== '.' && !is_store_lock_name($entry)) !== []) {
+            fail('That folder is not empty', 409, folder_contents_count($path));
         }
-        $full = $path . DIRECTORY_SEPARATOR . $entry;
-        if (is_link($full) || !is_dir($full)) {
-            if (!@unlink($full)) {
-                return false;
+        foreach ([false, true] as $hidden) {
+            foreach ($entries as $entry) {
+                if (($entry[0] === '.') !== $hidden) {
+                    continue;
+                }
+                renew_locks();
+                $full = $path . DIRECTORY_SEPARATOR . $entry;
+                // A junction goes with rmdir(), and only the link does.
+                $gone = is_own_folder($full)
+                    ? remove_folder_tree($full)
+                    : insist(static fn(): bool => @unlink($full) || @rmdir($full) || !path_exists($full));
+                if (!$gone) {
+                    return false;
+                }
             }
-            continue;
         }
-        if (!remove_folder_tree($full)) {
+        if (@rmdir($path) || !path_exists($path)) {
+            return true;
+        }
+        // A request that came too late has put its lock there, which it takes back at once; or Windows is not through yet.
+        $until = $until ?: microtime(true) + 1;
+        if (microtime(true) > $until) {
             return false;
         }
     }
-    return @rmdir($path);
 }
 
 // ------------------------------------------------------------------ handlers
+
+/**
+ * What keyboards and people type differently for the same word, folded as foldTyped() in commandSearch.ts does it:
+ * one apostrophe for its three forms, none in a Cyrillic word, and г for the Ukrainian ґ.
+ */
+function fold_typed(string $text): string
+{
+    $plain = str_replace(["\u{2018}", "\u{2019}", "\u{02BC}"], "'", $text);
+    // Null for a name that is not UTF-8: it stays as it is.
+    $joined = preg_replace("/(\\p{Cyrillic})'(?=\\p{Cyrillic}|[" . JS_WHITESPACE . "]|$)/uD", '$1', $plain) ?? $plain;
+    return str_replace(["\u{0491}", "\u{0490}"], ["\u{0433}", "\u{0413}"], $joined);
+}
 
 /**
  * Die Suche durch den ganzen Speicher, von oben.
@@ -1110,16 +1496,21 @@ function remove_folder_tree(string $path): bool
  */
 function search_store(string $root, string $term): void
 {
-    $needle = function_exists('mb_strtolower') ? mb_strtolower($term) : strtolower($term);
+    // As designSearch.ts: small letters, an umlaut or accent always one sign where PHP has the extension for it.
+    $plain = static function (string $text): string {
+        $lower = function_exists('mb_strtolower') ? mb_strtolower($text) : strtolower($text);
+        $composed = class_exists('Normalizer') ? Normalizer::normalize($lower, Normalizer::FORM_C) : false;
+        return fold_typed($composed === false ? $lower : $composed);
+    };
+    $needle = $plain($term);
     $projects = [];
     $folders = [];
     $truncated = false;
     $visited = 0;
     $thumbnailListings = [];
 
-    $contains = static function (string $haystack) use ($needle): bool {
-        $lower = function_exists('mb_strtolower') ? mb_strtolower($haystack) : strtolower($haystack);
-        return $needle === '' || strpos($lower, $needle) !== false;
+    $contains = static function (string $haystack) use ($needle, $plain): bool {
+        return $needle === '' || strpos($plain($haystack), $needle) !== false;
     };
 
     $walk = static function (string $folder, int $depth) use (&$walk, $root, $contains, &$projects, &$folders, &$truncated, &$visited, &$thumbnailListings): void {
@@ -1129,7 +1520,7 @@ function search_store(string $root, string $term): void
         }
         $visited++;
         $folderKey = folder_key($root, $folder);
-        foreach (scandir($folder) ?: [] as $entry) {
+        foreach (@scandir($folder) ?: [] as $entry) {
             if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
                 continue;
             }
@@ -1140,7 +1531,7 @@ function search_store(string $root, string $term): void
             $full = $folder . DIRECTORY_SEPARATOR . $entry;
             if (is_dir($full) && !is_link($full)) {
                 if ($contains($entry)) {
-                    $folders[] = ['name' => $entry, 'path' => $folderKey] + folder_contents_count($full);
+                    $folders[] = ['name' => $entry, 'path' => $folderKey] + @folder_contents_count($full);
                 }
                 $walk($full, $depth + 1);
                 continue;
@@ -1195,7 +1586,7 @@ function store_designs(string $root): array
             return;
         }
         $visited++;
-        $entries = array_values(array_filter(scandir($folder) ?: [], static fn(string $entry): bool => $entry[0] !== '.'));
+        $entries = array_values(array_filter(@scandir($folder) ?: [], static fn(string $entry): bool => $entry[0] !== '.'));
         if ($depth > 0) {
             $key = folder_key($root, $folder);
             $allFolders[] = $key;
@@ -1261,13 +1652,19 @@ function handle_list(string $root, string $folder, ?string $studentsRoot = null)
     $shownPath = $studentsRoot === null
         ? folder_key($root, $folder)
         : implode('/', array_filter([STUDENTS_FOLDER, folder_key($studentsRoot, $folder)], static fn(string $part): bool => $part !== ''));
-    foreach (scandir($folder) ?: [] as $entry) {
+    $entries = @scandir($folder);
+    clearstatcache(true, $folder);
+    if ($entries === false && !is_dir($folder)) {
+        // Gone just now: not an empty folder.
+        fail('That folder is not on the server', 404);
+    }
+    foreach ($entries ?: [] as $entry) {
         if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
             continue;
         }
         $full = $folder . DIRECTORY_SEPARATOR . $entry;
         if (is_dir($full) && !is_link($full)) {
-            $folders[] = ['name' => $entry] + folder_contents_count($full);
+            $folders[] = ['name' => $entry] + @folder_contents_count($full);
             continue;
         }
         if (!preg_match('/\.(lyl|skf)$/i', $entry)) {
@@ -1325,7 +1722,9 @@ function handle_create_folder(string $root, string $folder, string $name): void
     if (path_exists($target)) {
         fail('A folder of that name is already there', 409);
     }
+    acquire_lock_in($root, folder_place($target));
     if (!@mkdir($target, 0775)) {
+        clearstatcache(true, $target);
         if (path_exists($target)) {
             fail('A folder of that name is already there', 409);
         }
@@ -1360,35 +1759,17 @@ function handle_rename_folder(string $root, string $folder, string $name): void
         fail('That folder is already called that', 409);
     }
     $target = $parent . DIRECTORY_SEPARATOR . $name;
-    // Lock the hidden target slot so two concurrent renames into the same name never race on rename()
-    // (which returns 500 on Windows or silently replaces an empty directory on POSIX).
-    acquire_lock($parent . DIRECTORY_SEPARATOR . '.' . $name . '.dir');
-    // A file system that ignores case reports the folder itself as being in
-    // the way when only the spelling of the name changes. That one is allowed.
-    // One that minds case may hold a second folder of exactly that name, which
-    // rename() would replace if it is empty - so the parent's own listing
-    // decides. Umlauts count too ("Über" and "über").
-    $sameFolderInOtherCase = function_exists('mb_strtolower')
-        ? mb_strtolower($name, 'UTF-8') === mb_strtolower($current, 'UTF-8')
-        : strcasecmp($name, $current) === 0;
-    if ($sameFolderInOtherCase) {
-        if (in_array($name, scandir($parent) ?: [], true)) {
-            fail('A folder of that name is already there', 409);
-        }
-    } elseif (path_exists($target)) {
+    $sameFolder = hold_folder($root, $folder, $target);
+    // A disk that ignores case finds the folder itself under the new name when only the spelling changes: there its
+    // parent's listing says whether it is called that already.
+    if ($sameFolder ? in_array($name, @scandir($parent) ?: [], true) : path_exists($target)) {
         fail('A folder of that name is already there', 409);
     }
-    if (!@rename($folder, $target)) {
-        fail('The folder could not be renamed', 500);
-    }
-    $resolved = realpath($target);
-    if ($resolved === false) {
-        fail('The folder vanished right after it was renamed', 500);
-    }
+    relocate_folder($folder, $target, 'The folder could not be renamed');
     send_json([
         'renamed' => true,
         'from'    => folder_key($root, $folder),
-        'path'    => folder_key($root, $resolved),
+        'path'    => folder_key($root, $target),
     ]);
 }
 
@@ -1417,9 +1798,9 @@ function handle_move_folder(string $root, string $folder, string $requestedTarge
     }
     $name = basename($folder);
     $destination = $target . DIRECTORY_SEPARATOR . $name;
-    acquire_lock($target . DIRECTORY_SEPARATOR . '.' . $name . '.dir');
+    hold_folder($root, $folder, $destination);
     $lowerName = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
-    foreach (scandir($target) ?: [] as $entry) {
+    foreach (@scandir($target) ?: [] as $entry) {
         if ($entry === '.' || $entry === '..') {
             continue;
         }
@@ -1431,25 +1812,40 @@ function handle_move_folder(string $root, string $folder, string $requestedTarge
     if (path_exists($destination)) {
         fail('A folder of that name is already there', 409);
     }
-    if (!@rename($folder, $destination)) {
-        fail('The folder could not be moved', 500);
-    }
-    $resolved = realpath($destination);
-    if ($resolved === false) {
-        fail('The folder vanished right after it was moved', 500);
-    }
+    relocate_folder($folder, $destination, 'The folder could not be moved');
     send_json([
         'moved' => true,
         'from'  => folder_key($root, $folder),
-        'path'  => folder_key($root, $resolved),
+        'path'  => folder_key($root, $destination),
     ]);
 }
 
 /**
- * Streams a file to the client in small chunks with output buffering cleared,
+ * A plain file, opened, and the size and the time of the very file that is open; null when there is none. Asked by its
+ * path first and opened afterwards, a save in between gave the new design under the length and the revision of the old.
+ */
+function open_regular_file(string $path): ?array
+{
+    if (regular_file_stat($path) === null) {
+        return null;
+    }
+    $handle = @fopen($path, 'rb');
+    if ($handle === false) {
+        return null;
+    }
+    $stat = fstat($handle);
+    if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
+        fclose($handle);
+        return null;
+    }
+    return [$handle, ['size' => (int) $stat['size'], 'mtime' => (int) $stat['mtime']]];
+}
+
+/**
+ * Streams an open file to the client in small chunks with output buffering cleared,
  * ensuring constant low memory usage (~64 KB) and immediate TTFB even for large files.
  */
-function stream_file(string $path): void
+function stream_file($handle): void
 {
     while (ob_get_level()) {
         ob_end_clean();
@@ -1461,10 +1857,6 @@ function stream_file(string $path): void
         @set_time_limit(0);
     }
 
-    $handle = @fopen($path, 'rb');
-    if ($handle === false) {
-        return;
-    }
     fpassthru($handle);
     fclose($handle);
 }
@@ -1476,21 +1868,23 @@ function handle_download(string $root, string $folder, string $requested): void
         fail('Invalid shared project name', 400);
     }
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
-    $stat = regular_file_stat($filePath);
-    if ($stat === null) {
-        fail('Shared project was not found', 404);
-    }
-    $revision = revision_for($stat);
 
     if (($_GET['thumbnail'] ?? '') === '1') {
+        $stat = regular_file_stat($filePath);
+        if ($stat === null) {
+            fail('Shared project was not found', 404);
+        }
+        $revision = revision_for($stat);
         $requestedRevision = $_GET['v'] ?? '';
         if ($requestedRevision !== '' && $requestedRevision !== $revision) {
             fail('Shared project thumbnail revision is stale', 404);
         }
         $imagePath = find_thumbnail($folder, $fileName, $stat);
-        if ($imagePath === null) {
+        $image = $imagePath === null ? null : open_regular_file($imagePath);
+        if ($image === null) {
             fail('Shared project thumbnail was not found', 404);
         }
+        [$imageHandle, $imageStat] = $image;
         header('Content-Type: image/png');
         header('X-Content-Type-Options: nosniff');
         // A picture found by size only (#1874) may be replaced by the exact one once the sync program has
@@ -1498,18 +1892,32 @@ function handle_download(string $root, string $folder, string $requested): void
         $exactPicture = $imagePath === thumbnail_path($folder, $fileName, $revision);
         header('Cache-Control: ' . ($exactPicture ? 'private, max-age=31536000, immutable' : 'no-store'));
         header('ETag: "' . $revision . '"');
-        header('Content-Length: ' . (string) filesize($imagePath));
-        stream_file($imagePath);
+        header('Content-Length: ' . (string) $imageStat['size']);
+        stream_file($imageHandle);
         exit;
     }
 
+    // Not opened at once: it may have come, or have been replaced, in that very moment.
+    for ($try = 1; ($file = open_regular_file($filePath)) === null; $try++) {
+        clearstatcache(true, $filePath);
+        if (regular_file_stat($filePath) === null) {
+            fail('Shared project was not found', 404);
+        }
+        if ($try >= 5) {
+            // It is there and may not be read: said as the Node route says it.
+            fail('Could not read shared projects', 500);
+        }
+        usleep(20000);
+    }
+    [$handle, $stat] = $file;
+    $revision = revision_for($stat);
     header('Content-Type: ' . LYL_MEDIA_TYPE);
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
     header('ETag: "' . $revision . '"');
     header('Content-Length: ' . (string) $stat['size']);
     header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($fileName));
-    stream_file($filePath);
+    stream_file($handle);
     exit;
 }
 
@@ -1637,7 +2045,7 @@ function handle_save(string $root, string $folder): void
     $requestedFileName = (string) ($_GET['fileName'] ?? packaged_project_name($receivedPath));
     $fileName = safe_project_file_name($requestedFileName);
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
-    acquire_lock($filePath);
+    $lock = acquire_lock_in($root, $filePath);
 
     $currentStat = regular_file_stat($filePath);
     $currentOccupied = $currentStat === null && path_exists($filePath);
@@ -1654,10 +2062,9 @@ function handle_save(string $root, string $folder): void
         || ($nameOnDisk === $requestedFileName && $nameOnDisk !== $fileName);
     // "Box.LYL" is saved back as "Box.lyl". A file system that ignores case finds the same file under both names: then
     // it is written over like any other, with one lock, and nothing is removed afterwards - that would be the design
-    // just saved. Only a folder that lists both names holds two files.
+    // just saved.
     $otherSpelling = $nameOnDisk === $requestedFileName && $nameOnDisk !== $fileName
-        && strtolower($nameOnDisk) === strtolower($fileName) && $currentStat !== null
-        && count(array_intersect([$nameOnDisk, $fileName], scandir($folder) ?: [])) < 2;
+        && is_the_locked_file($lock, $folder . DIRECTORY_SEPARATOR . $nameOnDisk);
     $legacyFileName = $expectedRevision !== null && $savedBefore && !$otherSpelling ? $nameOnDisk : '';
     $legacyPath = $legacyFileName === '' ? '' : $folder . DIRECTORY_SEPARATOR . $legacyFileName;
     if ($legacyPath !== '') {
@@ -1685,7 +2092,7 @@ function handle_save(string $root, string $folder): void
         }
     }
 
-    $temporaryPath = $folder . DIRECTORY_SEPARATOR . '.' . $fileName . '.' . bin2hex(random_bytes(8)) . '.tmp';
+    $temporaryPath = $folder . DIRECTORY_SEPARATOR . temporary_name($fileName);
     cleanup_later($temporaryPath);
     if (!move_received_file($receivedPath, $temporaryPath, $uploaded)) {
         fail('The store folder is not writable by the web server', 500);
@@ -1695,24 +2102,18 @@ function handle_save(string $root, string $folder): void
 
     $thumbnailWritten = false;
     if ($thumbnailBytes !== null) {
-        $thumbnailsRoot = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
-        if (!is_dir($thumbnailsRoot)) {
-            @mkdir($thumbnailsRoot, 0775, true);
-        }
-        $pendingThumbnail = thumbnail_path($folder, $fileName, $savedRevision);
+        make_picture_folder($folder);
         // Written beside its place first and moved there only once the project is: written straight onto its name,
         // a failed move in the same second at the same size took away the picture the project already had
         // (Antigravity round 33). Removed again unless the project below makes it into place.
-        $temporaryThumbnail = $pendingThumbnail . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $temporaryThumbnail = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY . DIRECTORY_SEPARATOR . temporary_name($fileName);
         cleanup_later($temporaryThumbnail);
         // A picture that could not be written (the folder belongs to someone else) is not announced below:
         // the design is saved without one instead of showing a broken picture.
         $thumbnailWritten = @file_put_contents($temporaryThumbnail, $thumbnailBytes) !== false;
     }
 
-    if (!@rename($temporaryPath, $filePath)) {
-        fail('The finished project could not be moved into place', 500);
-    }
+    put_in_place($temporaryPath, $filePath, $currentRevision);
     cleanup_now($temporaryPath);
     if ($otherSpelling) {
         // Replacing a file can leave it the spelling it had; the list and the pictures go by the name answered below.
@@ -1728,8 +2129,7 @@ function handle_save(string $root, string $folder): void
     }
     if ($legacyStat !== null) {
         // The .lyl holds it now: the .skf goes, with its pictures and description.
-        @unlink($legacyPath);
-        remove_thumbnails($folder, $legacyFileName);
+        remove_replaced_file($folder, $legacyFileName, $legacyStat);
     }
 
     $savedStat = regular_file_stat($filePath);
@@ -1761,14 +2161,12 @@ function handle_save(string $root, string $folder): void
     @unlink(description_path($folder, $fileName, $savedRevision));
     @unlink(description_path($folder, $fileName, $finalRevision));
     if ($description !== '') {
-        $thumbnailsRoot = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
-        if (!is_dir($thumbnailsRoot)) {
-            @mkdir($thumbnailsRoot, 0775, true);
-        }
+        make_picture_folder($folder);
         if (@file_put_contents(description_path($folder, $fileName, $finalRevision), $description) === false) {
             $description = '';
         }
     }
+    remove_dead_uploads($folder, $fileName);
 
     $record = with_description(project_record($fileName, $savedStat, $thumbnailWritten, folder_key($root, $folder)), $description);
     send_json(['project' => $record], $currentStat === null && $legacyStat === null ? 201 : 200, ['ETag' => '"' . $record['revision'] . '"']);
@@ -1882,7 +2280,7 @@ function handle_save_export(string $root, string $folder, string $requested): vo
     }
 
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
-    acquire_lock($filePath);
+    acquire_lock_in($root, $filePath);
     $exists = regular_file_stat($filePath) !== null;
     if (!$exists && path_exists($filePath)) {
         fail($fileName . ' is already in that folder', 409);
@@ -1890,7 +2288,7 @@ function handle_save_export(string $root, string $folder, string $requested): vo
     if ($exists && ($_GET['overwrite'] ?? '') !== '1') {
         fail($fileName . ' is already in that folder', 409, ['exists' => true, 'fileName' => $fileName]);
     }
-    $temporaryPath = $folder . DIRECTORY_SEPARATOR . '.' . $fileName . '.' . bin2hex(random_bytes(8)) . '.tmp';
+    $temporaryPath = $folder . DIRECTORY_SEPARATOR . temporary_name($fileName);
     cleanup_later($temporaryPath);
     if (!move_received_file($receivedPath, $temporaryPath, false)) {
         fail('The store folder is not writable by the web server', 500);
@@ -1990,11 +2388,12 @@ function handle_delete_folder(string $root, string $folder, bool $recursive): vo
     if (dirname($folder) === $root && basename($folder) === 'Custom shapes') {
         fail('The custom shapes folder cannot be removed', 400);
     }
+    hold_folder($root, $folder);
     $counts = folder_contents_count($folder);
     if (!$recursive && ($counts['projects'] > 0 || $counts['folders'] > 0 || $counts['files'] > 0)) {
         fail('That folder is not empty', 409, $counts);
     }
-    if (!remove_folder_tree($folder)) {
+    if (!remove_folder_tree($folder, !$recursive)) {
         fail('The folder could not be removed', 500);
     }
     send_json(['deleted' => true, 'path' => folder_key($root, $folder)] + $counts);
@@ -2015,7 +2414,7 @@ function handle_delete(string $root, string $folder): void
     }
 
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
-    acquire_lock($filePath);
+    acquire_lock_in($root, $filePath);
 
     $currentStat = regular_file_stat($filePath);
     if ($currentStat === null) {
@@ -2033,6 +2432,7 @@ function handle_delete(string $root, string $folder): void
         fail('The project could not be removed', 500);
     }
     remove_thumbnails($folder, $fileName);
+    remove_dead_uploads($folder, $fileName);
     send_json(['deleted' => true, 'fileName' => $fileName]);
 }
 
@@ -2063,7 +2463,7 @@ function handle_move(string $root, string $folder, string $requestedTarget): voi
     }
 
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
-    acquire_lock($filePath);
+    acquire_lock_in($root, $filePath);
 
     $currentStat = regular_file_stat($filePath);
     if ($currentStat === null) {
@@ -2081,7 +2481,7 @@ function handle_move(string $root, string $folder, string $requestedTarget): voi
     $targetPath = $target . DIRECTORY_SEPARATOR . $fileName;
     // The target name is locked before it is asked for, as the Node route does: a save under that name could
     // otherwise land between the question and the rename, and be overwritten by it.
-    acquire_lock($targetPath);
+    acquire_lock_in($root, $targetPath);
     if (path_exists($targetPath)) {
         fail('A project of that name is already in that folder', 409);
     }
@@ -2097,17 +2497,7 @@ function handle_move(string $root, string $folder, string $requestedTarget): voi
     // What a design of this name left in the target folder, deleted outside the app, is not this one's
     // (clear before moving the source picture and description, or a stale .txt at the same revision would stay).
     remove_thumbnails($target, $fileName);
-    $thumbnail = find_thumbnail($folder, $fileName, $currentStat);
-    $hasThumbnail = false;
-    if ($thumbnail !== null) {
-        $thumbnailsRoot = $target . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
-        if (!is_dir($thumbnailsRoot)) {
-            @mkdir($thumbnailsRoot, 0775, true);
-        }
-        $hasThumbnail = @rename($thumbnail, thumbnail_path($target, $fileName, $movedRevision));
-    }
-    $description = carry_description($folder, $fileName, $currentStat, $target, $fileName, $movedRevision);
-    remove_thumbnails($folder, $fileName);
+    [$hasThumbnail, $description] = carry_pictures($folder, $fileName, $currentStat, $target, $fileName, $movedRevision);
 
     $record = with_description(project_record($fileName, $movedStat, $hasThumbnail, folder_key($root, $target)), $description);
     send_json([
@@ -2141,7 +2531,7 @@ function handle_rename_file(string $root, string $folder, string $requestedName)
 
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
     $newPath = $folder . DIRECTORY_SEPARATOR . $newFileName;
-    acquire_lock($filePath);
+    $sourceLock = acquire_lock_in($root, $filePath);
 
     $currentStat = regular_file_stat($filePath);
     if ($currentStat === null) {
@@ -2159,20 +2549,15 @@ function handle_rename_file(string $root, string $folder, string $requestedName)
     // case finds the file itself under the new name, and its lock under the new
     // name's lock, and answered "being changed by someone else" every time. One
     // that minds case may hold a second file of exactly that name, which
-    // rename() would overwrite without a word - so the folder's own listing
-    // decides, not the question whether the name is found.
-    $sameFile = false;
-    $sameNameInOtherCase = function_exists('mb_strtolower')
-        ? mb_strtolower($newFileName, 'UTF-8') === mb_strtolower($fileName, 'UTF-8')
-        : strcasecmp($newFileName, $fileName) === 0;
-    if ($sameNameInOtherCase) {
-        if (in_array($newFileName, scandir($folder) ?: [], true)) {
+    // rename() would overwrite without a word - so the lock decides, not the
+    // question whether the name is found.
+    $sameFile = is_the_locked_file($sourceLock, $newPath);
+    if ($sameFile) {
+        // Asked for under another spelling than its own: it already is called that.
+        if (in_array($newFileName, @scandir($folder) ?: [], true)) {
             fail('A project of that name is already in this folder', 409);
         }
-        // Not listed, yet found: the name is this very file, and the lock held on it covers it.
-        $sameFile = file_exists($newPath);
-    }
-    if (!$sameFile) {
+    } else {
         // Locked before it is asked for, so a save under the new name cannot slip in between.
         acquire_lock($newPath);
         if (path_exists($newPath)) {
@@ -2193,13 +2578,7 @@ function handle_rename_file(string $root, string $folder, string $requestedName)
     if (!$sameFile) {
         remove_thumbnails($folder, $newFileName);
     }
-    $thumbnail = find_thumbnail($folder, $fileName, $currentStat);
-    $hasThumbnail = false;
-    if ($thumbnail !== null) {
-        $hasThumbnail = @rename($thumbnail, thumbnail_path($folder, $newFileName, $renamedRevision));
-    }
-    $description = carry_description($folder, $fileName, $currentStat, $folder, $newFileName, $renamedRevision);
-    remove_thumbnails($folder, $fileName);
+    [$hasThumbnail, $description] = carry_pictures($folder, $fileName, $currentStat, $folder, $newFileName, $renamedRevision, false, $sameFile);
 
     $record = with_description(project_record($newFileName, $renamedStat, $hasThumbnail, folder_key($root, $folder)), $description);
     send_json([
@@ -2237,7 +2616,7 @@ function handle_copy(string $root, string $folder, string $requestedName): void
     }
 
     $filePath = $folder . DIRECTORY_SEPARATOR . $fileName;
-    acquire_lock($filePath);
+    $sourceLock = acquire_lock_in($root, $filePath);
 
     $currentStat = regular_file_stat($filePath);
     if ($currentStat === null) {
@@ -2253,15 +2632,10 @@ function handle_copy(string $root, string $folder, string $requestedName): void
     }
 
     $copyPath = $folder . DIRECTORY_SEPARATOR . $copyFileName;
-    // Only the spelling differs ("box" to "Box"): a file system that ignores case
-    // finds the original under the copy's name, and its lock under the copy's
-    // lock, and answered "being changed by someone else" (Antigravity round 37).
-    // There the name is taken by the original itself; one that minds case goes on
-    // as for any other name.
-    $sameNameInOtherCase = function_exists('mb_strtolower')
-        ? mb_strtolower($copyFileName, 'UTF-8') === mb_strtolower($fileName, 'UTF-8')
-        : strcasecmp($copyFileName, $fileName) === 0;
-    if ($sameNameInOtherCase && path_exists($copyPath)) {
+    // Only the spelling differs ("box" to "Box", or an umlaut in one sign or in two): a disk that takes both for one
+    // finds the original under the copy's name, and its lock under the copy's lock, and answered "being changed by
+    // someone else" (Antigravity round 37). There the original itself has the name; others go on as for any other name.
+    if (is_the_locked_file($sourceLock, $copyPath)) {
         fail('A project of that name is already in that folder', 409);
     }
     // The lock is taken before the question, so a save under the same name cannot
@@ -2272,12 +2646,24 @@ function handle_copy(string $root, string $folder, string $requestedName): void
     }
     // Copied beside it under a hidden name and put in place in one step, as a save is: a list read while a large
     // design is being copied does not show half of it, and a copy that breaks off (a full disk) leaves nothing behind.
-    $copyTemporary = $folder . DIRECTORY_SEPARATOR . '.' . $copyFileName . '.' . bin2hex(random_bytes(8)) . '.tmp';
+    $copyTemporary = $folder . DIRECTORY_SEPARATOR . temporary_name($copyFileName);
     // A copy cut off by the time limit is taken away when the request ends, as a half-written upload is.
     cleanup_later($copyTemporary);
-    if (!@copy($filePath, $copyTemporary) || !@rename($copyTemporary, $copyPath)) {
+    $copied = @copy($filePath, $copyTemporary);
+    // Made from outside while a large design was being copied: not overwritten, as in the Node route. link() fails on
+    // it, where rename() would replace it; a disk or a host without links is asked for the name instead.
+    $linked = $copied && function_exists('link') && @link($copyTemporary, $copyPath);
+    clearstatcache(true, $copyPath);
+    if ($copied && !$linked && path_exists($copyPath)) {
+        fail('A project of that name is already in that folder', 409);
+    }
+    if (!$copied || (!$linked && !@rename($copyTemporary, $copyPath))) {
         @unlink($copyTemporary);
         fail('The project could not be duplicated', 500);
+    }
+    // Before the answer, so that no list or folder action finds it; what refuses now goes when the request ends.
+    if (@unlink($copyTemporary) || !path_exists($copyTemporary)) {
+        cleanup_now($copyTemporary);
     }
 
     $copyStat = regular_file_stat($copyPath);
@@ -2287,16 +2673,7 @@ function handle_copy(string $root, string $folder, string $requestedName): void
     $copyRevision = revision_for($copyStat);
     // What a design of this name left here, deleted outside the app, is not the copy's (as moving does).
     remove_thumbnails($folder, $copyFileName);
-    $thumbnail = find_thumbnail($folder, $fileName, $currentStat);
-    $hasThumbnail = false;
-    if ($thumbnail !== null) {
-        $thumbnailsRoot = $folder . DIRECTORY_SEPARATOR . THUMBNAILS_DIRECTORY;
-        if (!is_dir($thumbnailsRoot)) {
-            @mkdir($thumbnailsRoot, 0775, true);
-        }
-        $hasThumbnail = @copy($thumbnail, thumbnail_path($folder, $copyFileName, $copyRevision));
-    }
-    $description = carry_description($folder, $fileName, $currentStat, $folder, $copyFileName, $copyRevision, true);
+    [$hasThumbnail, $description] = carry_pictures($folder, $fileName, $currentStat, $folder, $copyFileName, $copyRevision, true);
 
     $record = with_description(project_record($copyFileName, $copyStat, $hasThumbnail, folder_key($root, $folder)), $description);
     send_json([

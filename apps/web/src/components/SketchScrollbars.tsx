@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { capturePointer } from "@/lib/pointerCapture";
+import { capturePointer, dragHeldByAnotherPointer } from "@/lib/pointerCapture";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/lib/useLanguage";
@@ -22,7 +22,7 @@ const PAGE_STEP = 0.8;
 const REPEAT_DELAY_MS = 350;
 const REPEAT_EVERY_MS = 30;
 
-type Drag = { axis: Axis; pointerId: number; startPx: number; trackPx: number; metrics: ScrollAxisMetrics; window: number; moved: number };
+type Drag = { axis: Axis; pointerId: number; heldBy: Element | null; startPx: number; trackPx: number; metrics: ScrollAxisMetrics; window: number; moved: number };
 
 export type SketchScrollbarsProps = {
   /** The middle of the view, in the sketch's millimetres. */
@@ -57,7 +57,25 @@ export function SketchScrollbars({ pan, board, shown, viewPx, onSlide }: SketchS
     if (repeat.current.interval !== null) window.clearInterval(repeat.current.interval);
     repeat.current = { timer: null, interval: null };
   };
-  useEffect(() => stopRepeat, []);
+  /** Ends a drag whose pointer is gone; the bar it lit goes dark. */
+  const dropDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    trackX.current?.classList.remove("dragging");
+    trackZ.current?.classList.remove("dragging");
+  };
+  useEffect(() => {
+    // The release never comes when the window loses the focus: an arrow slid on until the sketch was closed.
+    const clearOnBlur = () => {
+      stopRepeat();
+      dropDrag();
+    };
+    window.addEventListener("blur", clearOnBlur);
+    return () => {
+      window.removeEventListener("blur", clearOnBlur);
+      stopRepeat();
+    };
+  }, []);
 
   const slide = (axis: Axis, distance: number) => {
     if (!Number.isFinite(distance) || distance === 0) return;
@@ -79,7 +97,8 @@ export function SketchScrollbars({ pan, board, shown, viewPx, onSlide }: SketchS
   };
 
   const onTrackDown = (axis: Axis) => (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragHeldByAnotherPointer(drag.current, event.pointerId)) return;
+    dropDrag();
     event.preventDefault();
     const track = (axis === "x" ? trackX : trackZ).current;
     if (!track) return;
@@ -93,7 +112,7 @@ export function SketchScrollbars({ pan, board, shown, viewPx, onSlide }: SketchS
     }
     // A drag holds on to the track as it was, so the thumb stays under the pointer while the view moves.
     capturePointer(event.currentTarget, event.pointerId);
-    drag.current = { axis, pointerId: event.pointerId, startPx: axis === "x" ? event.clientX : event.clientY, trackPx, metrics: now, window: axis === "x" ? shown.width : shown.depth, moved: 0 };
+    drag.current = { axis, pointerId: event.pointerId, heldBy: event.currentTarget, startPx: axis === "x" ? event.clientX : event.clientY, trackPx, metrics: now, window: axis === "x" ? shown.width : shown.depth, moved: 0 };
     track.classList.add("dragging");
   };
 

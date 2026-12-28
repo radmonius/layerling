@@ -1,5 +1,6 @@
 import { archivedHistoryMesh, HISTORY_RELIEF_KEEP_STEPS, HISTORY_RELIEF_MIN_NUMBERS } from "@/lib/historyMeshRelief";
 import { diagnostics } from "@/lib/memoryDiagnostics";
+import { normalizeTagCable } from "@/lib/tagCable";
 import { CAGED_LADDER_KEYS } from "@/lib/cagedLadder";
 import { ENTRY_STAIRS_KEYS, ENTRY_STAIRS_RAILINGS, ENTRY_STAIRS_STYLES } from "@/lib/entryStairs";
 import { GRATING_PLATFORM_BARS_ALONG, GRATING_PLATFORM_GRATINGS, GRATING_PLATFORM_KEYS, GRATING_PLATFORM_OPENINGS, GRATING_PLATFORM_SWITCHES } from "@/lib/gratingPlatform";
@@ -12,7 +13,7 @@ import { normalizeFlushLayer } from "@/lib/flushLayers";
 import { customFontEntry, registerCustomFont } from "@/lib/textFonts";
 import { AsyncInflate, strFromU8, strToU8 } from "fflate";
 import { projectInflateWorker } from "@/lib/projectInflateWorker";
-import { inflateBounded } from "@/lib/boundedUnzip";
+import { inflateBounded, MAX_DEFLATE_RATIO } from "@/lib/boundedUnzip";
 import { boundedProjectZip, forgetDeflatedProjectEntries, type LazyZipFile } from "@/lib/boundedProjectZip";
 import { canonicalShapeList, editorHistoryEntry, forgetStringSignatures, hydrateEditorHistoryState, normalizeHistoryPlateChange, onHistoryMeshAdoption, withHistoryPlateChange, type EditorHistoryEntry, type HistoryPlateChange } from "@/lib/editorHistory";
 import { normalizePlacementWorkplane, placementWorkplaneIsBase, type PlacementWorkplane } from "@/lib/placementWorkplane";
@@ -27,6 +28,7 @@ import { normalizeTagBack } from "@/lib/tagBack";
 import { normalizeTextLogo } from "@/lib/textLogo";
 import { isTextKeyring } from "@/lib/textGeometry";
 import { normalizeNotes } from "@/lib/workplaneNotes";
+import { designSidesOf, type DesignPartsList, type DesignSides } from "@/lib/serverDesignParts";
 import {
   attachmentListProblem,
   attachmentProblemText,
@@ -113,7 +115,7 @@ export const LYL_LIMITS = {
 
 const SHAPE_KINDS = new Set([
   "box", "roundedBox", "cylinder", "slot", "ellipse", "sphere", "sketch", "scribble", "cone", "pyramid", "trapezohedron", "roof", "text", "roundRoof",
-  "halfSphere", "paraboloid", "curvedCone", "head", "torus", "tube", "bentTube", "star", "heart", "crescent", "sector", "gear", "hirth", "pulley", "bearing", "patties", "honeycomb", "hinge", "knurl", "dovetail", "skadis", "screwBoss", "snapFit", "latch", "rib", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "teardrop", "keyhole", "arrow", "port", "loft", "vase", "thread", "spring", "gridfinity", "ring", "wedge", "cove", "archPart", "pictureFrame", "windowFrame", "vesaPlate", "pipeClamp", "cagedLadder", "entryStairs", "gratingPlatform", "brick", "braille", "polygon", "icosahedron", "ruler", "mesh",
+  "halfSphere", "paraboloid", "curvedCone", "head", "egg", "torus", "tube", "bentTube", "star", "heart", "crescent", "sector", "gear", "hirth", "pulley", "bearing", "patties", "honeycomb", "hinge", "knurl", "dovetail", "skadis", "screwBoss", "snapFit", "latch", "rib", "counterbore", "countersink", "doubleCountersink", "finishingWasher", "teardrop", "keyhole", "arrow", "port", "loft", "vase", "thread", "spring", "gridfinity", "ring", "wedge", "cove", "archPart", "pictureFrame", "windowFrame", "vesaPlate", "pipeClamp", "cagedLadder", "entryStairs", "gratingPlatform", "brick", "braille", "polygon", "icosahedron", "ruler", "mesh",
 ]);
 
 /** A pulley's number settings (types/layerling.ts), checked on reading a design. */
@@ -1664,6 +1666,29 @@ export async function readLylCardText(input: ArrayBuffer | Uint8Array): Promise<
   return { projectName: metadata.projectName, description: normalizeDesignDescription(metadata.description) };
 }
 
+/**
+ * The files (without their bytes) and the notes a package made here holds, for the page to know what a design it put on
+ * the server has there (lib/serverDesignParts.ts). Only project.json is read. Null when it cannot be.
+ */
+export async function packagedDesignParts(input: ArrayBuffer | Uint8Array): Promise<DesignPartsList & { sides: DesignSides } | null> {
+  const projectJson = await unzipProjectJson(projectInputBytes(input));
+  if (!projectJson) return null;
+  try {
+    const document = parseJsonBytes(projectJson) as LylProjectDocumentV1;
+    const assets = new Map(document.assets.map((asset) => [asset.id, asset]));
+    return {
+      attachments: (document.attachments ?? []).map(({ id, fileName, assetId }) => {
+        const { mediaType, sha256 } = assets.get(assetId) as LylAssetRecordV1;
+        return { id, name: fileName, mediaType, sha256 };
+      }),
+      notes: normalizeNotes(document.states.find((state) => state.id === document.sceneStateId)?.notes),
+      sides: designSidesOf(document.editor),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function exportLylProject(input: LylProjectExportInput) {
   return diagnostics.active
     ? diagnostics.measure("export LYL", () => exportLylProjectImpl(input), result => result.byteLength)
@@ -1932,26 +1957,37 @@ function unzipBounded(bytes: Uint8Array): ArchiveFiles {
   const entryCount = view.getUint16(eocd + 10, true);
   let offset = view.getUint32(eocd + 16, true);
   const files: ArchiveFiles = Object.create(null);
+  const certain = new Set<string>();
   for (let index = 0; index < entryCount; index += 1) {
     const method = view.getUint16(offset + 10, true);
     const packed = view.getUint32(offset + 20, true);
     const expanded = view.getUint32(offset + 24, true);
     const nameLength = view.getUint16(offset + 28, true);
     const local = view.getUint32(offset + 42, true);
-    const name = strFromU8(bytes.subarray(offset + 46, offset + 46 + nameLength));
+    const nameBytes = bytes.subarray(offset + 46, offset + 46 + nameLength);
+    const name = strFromU8(nameBytes);
+    // A name without the UTF-8 flag is read as Latin-1, as unzipArchive reads it: a package another program packed again
+    // opened in the browser and was refused here for a missing file. It is found under its UTF-8 reading as well, as it
+    // was before, unless another file has that name for certain.
+    const marked = Boolean(view.getUint16(offset + 8, true) & 2048);
+    const readAs = marked ? name : strFromU8(nameBytes, true);
     offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
     if (local + 30 > bytes.byteLength || view.getUint32(local, true) !== 0x04034b50) throw new Error(`'${name}' is damaged`);
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     if (start + packed > bytes.byteLength) throw new Error(`'${name}' is damaged`);
     const data = bytes.subarray(start, start + packed);
+    let content: Uint8Array;
     if (method === 0) {
       // Stored as it is: it must be as long as the directory says, or its limits would be checked on a size it is not
       // (Antigravity, round 21, review round 1).
       if (packed !== expanded) throw new Error(`'${name}' holds more than its directory says`);
-      files[name] = data.slice();
-      continue;
+      content = data.slice();
+    } else {
+      content = inflateBounded(data, expanded, name);
     }
-    files[name] = inflateBounded(data, expanded, name);
+    if (marked || !certain.has(readAs)) files[readAs] = content;
+    certain.add(readAs);
+    files[name] ??= content;
   }
   return files;
 }
@@ -2188,6 +2224,9 @@ function validateShapeDefinition(definition: Record<string, unknown>, label: str
   // Text on a name tag's back, and the part that fills it.
   if (definition.textBack !== undefined && !normalizeTagBack(definition.textBack)) {
     throw new Error(`${label}.textBack must be { text, size, depth } with some text`);
+  }
+  if (definition.textCable !== undefined && !normalizeTagCable(definition.textCable)) {
+    throw new Error(`${label}.textCable must be { diameter, grip, play } in millimetres`);
   }
   if (definition.textBackFill !== undefined && typeof definition.textBackFill !== "boolean") {
     throw new Error(`${label}.textBackFill must be true or false`);
@@ -2996,6 +3035,13 @@ function validateShapeDefinition(definition: Record<string, unknown>, label: str
       if (definition[key] !== undefined && definition[key] !== null && typeof definition[key] !== "string") throw new Error(`${label}.${key} must be a name`);
     }
   }
+  if (kind === "egg") {
+    // Lenient on purpose: eggPlan clamps the values itself, and an unknown kind of halves reads as a whole egg; only nonsense is refused.
+    for (const key of ["eggWidth", "eggHeight", "eggWidest", "eggBase", "eggHole", "eggWall", "eggGap", "eggNeck", "eggPitch", "eggTeeth", "eggToothHeight", "eggCrackAt", "eggCrackWidth", "eggCrackDepth"] as const) {
+      if (definition[key] !== undefined && definition[key] !== null) finiteNumber(definition[key], `${label}.${key}`);
+    }
+    if (definition.eggParts !== undefined && definition.eggParts !== null && typeof definition.eggParts !== "string") throw new Error(`${label}.eggParts must be a name`);
+  }
   if (kind === "bearing") {
     for (const key of BEARING_NUMBER_KEYS) {
       if (definition[key] !== undefined && definition[key] !== null) finiteNumber(definition[key], `${label}.${key}`);
@@ -3067,6 +3113,8 @@ function validateShapeDefinition(definition: Record<string, unknown>, label: str
         if (key === "brickPlay" ? number < limits.min || number > limits.max : number < 1) throw new Error(`${label}.${key} must be ${key === "brickPlay" ? `between ${limits.min} and ${limits.max}` : "at least 1"}`);
       }
     }
+    // A gear's turned cross hole (lib/shaftBore), as on the other gears; null reads as not set.
+    if (definition.boreRotation !== undefined && definition.boreRotation !== null) finiteNumber(definition.boreRotation, `${label}.boreRotation`);
     if (definition.brickV2 !== undefined && typeof definition.brickV2 !== "boolean") {
       throw new Error(`${label}.brickV2 must be true or false`);
     }
@@ -3078,7 +3126,7 @@ function validateShapeDefinition(definition: Record<string, unknown>, label: str
       if (key === "brailleText") {
         if (typeof value !== "string") throw new Error(`${label}.brailleText must be a string`);
       } else if (key === "brailleGrade") {
-        if (value !== "grade1" && value !== "grade2") throw new Error(`${label}.brailleGrade must be "grade1" or "grade2"`);
+        if (value !== "grade1" && value !== "grade2" && value !== "ascii") throw new Error(`${label}.brailleGrade must be "grade1", "grade2" or "ascii"`);
       } else if (key === "brailleCells") {
         if (typeof value !== "string" || !isValidBrailleCells(value)) {
           throw new Error(`${label}.brailleCells must be a string of 6-dot Unicode braille cells`);
@@ -3375,7 +3423,8 @@ function validateFeatureGraph(features: unknown, activeObjectIds: Set<string>) {
   }
 }
 
-async function validateDocumentAndAssets(raw: unknown, files: ArchiveFiles) {
+/** With `listed` (lylPackageFitsItsDirectory) only how long each file is is known of all; `files` holds those kept without deflate. */
+async function validateDocumentAndAssets(raw: unknown, files: ArchiveFiles, listed: ReadonlyMap<string, number> | null = null) {
   const document = objectRecord(raw, "project.json") as unknown as LylProjectDocumentV1;
   if (!knownSchema(document.schema)) throw new Error("This file is not a layerling project");
   if (!Number.isInteger(document.formatVersion)) throw new Error("layerling formatVersion is missing");
@@ -3410,16 +3459,19 @@ async function validateDocumentAndAssets(raw: unknown, files: ArchiveFiles) {
     if (!safeArchivePath(asset.path) || assetPaths.has(asset.path)) throw new Error(`Asset '${id}' has an unsafe or duplicate path`);
     assetPaths.add(asset.path);
     const bytes = files[asset.path];
-    if (!(bytes instanceof Uint8Array)) throw new Error(`Missing asset '${asset.path}'`);
-    if (typeof asset.byteLength !== "number" || bytes.byteLength !== asset.byteLength) throw new Error(`Asset '${asset.path}' has an invalid size`);
+    const length = listed ? listed.get(asset.path) : bytes instanceof Uint8Array ? bytes.byteLength : undefined;
+    if (length === undefined) throw new Error(`Missing asset '${asset.path}'`);
+    if (typeof asset.byteLength !== "number" || length !== asset.byteLength) throw new Error(`Asset '${asset.path}' has an invalid size`);
     assetById.set(id, asset);
     checkedAssets.push({ asset, bytes });
   }
-  const assetHashes = checkedAssets.length > 0 ? await Promise.all(checkedAssets.map(({ bytes }) => sha256Hex(bytes))) : [];
+  const assetHashes = await Promise.all(checkedAssets.map(({ bytes }) => (listed && !bytes ? null : sha256Hex(bytes))));
   for (let index = 0; index < checkedAssets.length; index += 1) {
     const { asset, bytes } = checkedAssets[index];
     const id = asset.id;
-    if (assetHashes[index] !== asset.sha256) throw new Error(`Asset '${asset.path}' failed its integrity check`);
+    // Of a file that is not at hand it can only be told whether the document names a hash at all.
+    const intact = assetHashes[index] === null ? typeof asset.sha256 === "string" && /^[0-9a-f]{64}$/.test(asset.sha256) : assetHashes[index] === asset.sha256;
+    if (!intact) throw new Error(`Asset '${asset.path}' failed its integrity check`);
     if (asset.kind === "source" && !["stl", "obj", "svg", "step", "3mf"].includes(asset.sourceFormat ?? "")) {
       throw new Error(`Source asset '${id}' has an unknown source format`);
     }
@@ -3429,6 +3481,7 @@ async function validateDocumentAndAssets(raw: unknown, files: ArchiveFiles) {
     // An attachment's bytes are checked again here, whatever the package says about them: its type has to
     // be one that may be attached and its content has to be what that type is (see projectAttachments.ts).
     if (asset.kind === "attachment") {
+      if (listed) throw new Error(`Attachment asset '${id}' is checked by its content`);
       const type = attachmentTypeForMediaType(asset.mediaType);
       if (!type) throw new Error(`Attachment asset '${id}' has a file type that cannot be attached`);
       if (bytes.byteLength > type.maxBytes) throw new Error(`Attachment asset '${id}' is larger than ${type.maxBytes / (1024 * 1024)} MB`);
@@ -3766,6 +3819,7 @@ async function defaultSourceImporter(asset: ProjectAsset, options: { stl?: StlRe
     return importedShapeFromSvg(asset.name, decodeSvgBytes(asset.bytes), {
       legacyNestedSvg: true,
       legacyRotatedArcs: true,
+      legacyMarkup: true,
       ...options.svg,
     }).importedMesh as NonNullable<WorkplaneShape["importedMesh"]>;
   }
@@ -4272,6 +4326,52 @@ export async function inspectLylProjectPackage(input: ArrayBuffer | Uint8Array, 
 }
 
 /**
+ * Whether a package is sound as far as it can be told without unpacking it: no name stands for two files, every file lies
+ * where the directory says and is as long as the document says, those kept without deflate have the content the document
+ * names, and the document passes the checks each design gets. Nothing but project.json is unpacked, so a package of many
+ * megabytes takes no longer than a small one; what is wrong inside a deflated file shows in a checksum of the whole
+ * package, which the caller has, or when the package is opened. False says that the package has to be read to tell.
+ */
+export async function lylPackageFitsItsDirectory(bytes: Uint8Array): Promise<boolean> {
+  try {
+    const { sizes } = inspectZipBeforeExpansion(bytes);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let eocd = bytes.byteLength - 22;
+    while (eocd >= 0 && view.getUint32(eocd, true) !== 0x06054b50) eocd -= 1;
+    let offset = view.getUint32(eocd + 16, true);
+    const entryCount = view.getUint16(eocd + 10, true);
+    // Two names that come to the same one are one size here, both added up.
+    if (sizes.size !== entryCount) return false;
+    let project: Uint8Array | null = null;
+    const kept: ArchiveFiles = Object.create(null);
+    for (let left = entryCount; left > 0; left -= 1) {
+      const flags = view.getUint16(offset + 8, true);
+      const method = view.getUint16(offset + 10, true);
+      const packed = view.getUint32(offset + 20, true);
+      const expanded = view.getUint32(offset + 24, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const local = view.getUint32(offset + 42, true);
+      // As unzipArchive reads it: UTF-8 only where the entry says so.
+      const name = strFromU8(bytes.subarray(offset + 46, offset + 46 + nameLength), !(flags & 2048));
+      offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+      if (local + 30 > bytes.byteLength || view.getUint32(local, true) !== 0x04034b50) return false;
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      if (start + packed > bytes.byteLength || (method === 0 && packed !== expanded)) return false;
+      const data = bytes.subarray(start, start + packed);
+      if (name === "project.json") project = method === 0 ? data : inflateBounded(data, expanded, name);
+      else if (method === 0) kept[name] = data;
+      // Deflate makes no more than this of so many bytes: the size given cannot be true.
+      else if (expanded > packed * MAX_DEFLATE_RATIO) return false;
+    }
+    if (!project) return false;
+    await validateDocumentAndAssets(parseJsonBytes(project), kept, sizes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The package with another design name inside. Renaming a design on the start page changes its card only; the
  * saved package keeps the old name until the design is changed again, so whatever hands the package on writes the
  * card's name in first (#689). The description written on the start page goes in the same way, when it is given
@@ -4306,6 +4406,13 @@ export async function withLylProjectName(input: ArrayBuffer | Uint8Array, projec
   files["project.json"] = nextProjectJson;
   stored.delete("project.json");
   return zipAsync(Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))), 1, stored);
+}
+
+/** The package with this description in it under the name it has; the same bytes when it says so already, null when it cannot be read. */
+export async function withLylDescription(input: Uint8Array, description: string): Promise<Uint8Array | null> {
+  const card = await readLylCardText(input);
+  if (!card) return null;
+  return card.description === normalizeDesignDescription(description) ? input : withLylProjectName(input, card.projectName, description);
 }
 
 /**

@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 import { GuideHelpLink } from "@/components/GuideHelpLink";
 import { EdgeModifierSlider } from "@/components/workplane/EdgeModifierPanel";
 import { MovableToolPanel } from "@/components/workplane/MovableToolPanel";
-import { t } from "@/lib/i18n";
+import { shownNumber, t } from "@/lib/i18n";
 import { formatLengthMm, formatMeasurementNumber, lengthDisplayUnit } from "@/lib/measurementUnits";
 import { MODEL_SCALE_PRESETS, MODEL_SCALE_RATIO_MAX, MODEL_SCALE_RATIO_MIN, modelScalePercent, modelScalePercentInRange, type ModelScaleAxis } from "@/lib/modelScale";
 import { isUnchangedPercent, SCALE_PERCENT_MAX, SCALE_PERCENT_MIN, type ScaleByPercentMode } from "@/lib/scaleByPercent";
@@ -46,9 +46,9 @@ function realSizeUnit(workspace: WorkplaneWorkspaceSettings) {
     : { label: "m", millimetres: 1000, parseWorkspace: { units: "Metric (Default)", scale: "1:1000 (meters)" } as const };
 }
 
-/** 87, 22.5: no trailing zeros. */
+/** 87, 22.5 (22,5 in German): no trailing zeros. */
 function formatRatio(ratio: number) {
-  return String(Math.round(ratio * 100) / 100);
+  return shownNumber(Math.round(ratio * 100) / 100);
 }
 
 /**
@@ -197,7 +197,7 @@ function ModelScaleFields({
   const percent = scalePercentToApply(settings, selectionSize);
   const inRange = modelScalePercentInRange(percent);
   const unit = lengthDisplayUnit(workspace).label;
-  const scaled = (value: number) => formatLengthMm(value * percent / 100, workspace.accuracy, workspace);
+  const scaled = (value: number) => shownNumber(formatLengthMm(value * percent / 100, workspace.accuracy, workspace));
   // Enter in a field applies at once, with the value just typed (#760).
   const applyWith = (patch: Partial<ScalePercentSettings>) => {
     const next = scalePercentToApply({ ...settings, ...patch }, selectionSize);
@@ -303,7 +303,7 @@ function ModelScaleFields({
             depth: scaled(selectionSize.depth),
             height: scaled(selectionSize.height),
             unit,
-            percent: formatMeasurementNumber(percent, 2),
+            percent: shownNumber(formatMeasurementNumber(percent, 2)),
           })
           : t("scalePercent.errorPercent")}
       </p>

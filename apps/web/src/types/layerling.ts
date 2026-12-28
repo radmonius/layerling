@@ -17,6 +17,7 @@ export type ShapeKind =
   | "paraboloid"
   | "curvedCone"
   | "head"
+  | "egg"
   | "screwBoss"
   | "snapFit"
   | "latch"
@@ -208,6 +209,29 @@ export type ShapeCustomization = {
    * below the jaw past the opening.
    */
   headNeckStraight?: boolean;
+  /** Egg (Discussion #3018): one body, plain or with a jagged crack round it; broken along that crack into two shells; or two halves that screw, slip or click together. */
+  eggParts?: "whole" | "crack" | "broken" | "screw" | "slip" | "click";
+  /** Egg: the closed egg's width and height, mm; its box follows from them. */
+  eggWidth?: number;
+  eggHeight?: number;
+  /** Egg: how high the widest point lies, as a share of the height. */
+  eggWidest?: number;
+  /** Egg: a flat base's diameter as a share of the width, 0 for none. */
+  eggBase?: number;
+  /** Egg: the hole for a string through the tip, mm, 0 for none. */
+  eggHole?: number;
+  /** Egg in halves: the wall, the room per side, the neck's length and the thread's pitch, mm. */
+  eggWall?: number;
+  eggGap?: number;
+  eggNeck?: number;
+  eggPitch?: number;
+  /** Egg with a crack: how many teeth it has round the egg, how high they are and how high its middle lies, both as shares of the height. */
+  eggTeeth?: number;
+  eggToothHeight?: number;
+  eggCrackAt?: number;
+  /** Egg in one piece with a crack: the groove's width and depth, mm. */
+  eggCrackWidth?: number;
+  eggCrackDepth?: number;
   /** Screw boss: what goes into its hole - a heat-set insert, a self-tapping screw, or a hole of one's own. */
   screwBossFastener?: "insert" | "selfTapping" | "custom";
   /** Screw boss: the size from its list (M3, #4-40, ST2.9 ...); the hole follows it unless typed in. */
@@ -514,7 +538,7 @@ export type ShapeCustomization = {
   brickArm?: number;
   /** Grade 1 & Grade 2 (UEB) English Braille (ISO 17049, lib/braille.ts): text, grade, dot/cell/line geometry, optional backing plate. */
   brailleText?: string;
-  brailleGrade?: "grade1" | "grade2";
+  brailleGrade?: "grade1" | "grade2" | "ascii";
   brailleDotDiameter?: number;
   brailleDotHeight?: number;
   brailleDotSpacing?: number;
@@ -768,8 +792,8 @@ export type ShapeCustomization = {
   /** Skådis fork: the room between its two prongs, in mm. */
   skadisForkGap?: number;
   /**
-   * Skådis hook: a snap lock (Discussion #2921), a springy tongue in the plate over every top hook whose catch clicks
-   * into the slot when the hook drops, so that it is not lifted off by accident; off unless true.
+   * Skådis hook, bin and cup: a snap lock (Discussion #2921), a springy tongue in the plate or back over every top hook
+   * whose catch clicks into the slot when the part drops, so that it is not lifted off by accident; off unless true.
    */
   skadisSnapLock?: boolean;
   /**
@@ -874,8 +898,9 @@ export type ShapeCustomization = {
   /**
    * A loose insert made by Hollow (dividers "as a loose insert"): the body it goes into (its id). When that body is
    * hollowed again or resized the insert is made again in its place, and taken away when the dividers are fixed again.
+   * `rule` says how it was worked out (shellInsert.ts SHELL_INSERT_RULE), so made again it stays as it was; none up to 1.212.0.
    */
-  insertFor?: { body: string };
+  insertFor?: { body: string; rule?: number };
   /** Transition (loft, #188): the outline at the bottom and at the top. */
   loftBottomOutline?: "round" | "rectangle" | "polygon";
   loftTopOutline?: "round" | "rectangle" | "polygon";
@@ -1271,6 +1296,14 @@ export type SketchStrokeCap = "flat" | "square" | "round";
  */
 export type TagBack = { text: string; size: number; depth: number; font?: string; /** The font picked for the back itself; without it a name tag's back takes the tag's own font. */ ownFont?: string; fill?: string; /** Set by the build: some letters reached past the bottom layer's outline and were cut off. */ clipped?: boolean; /** Set by the build: the smaller letter height the text was made at to fit. */ fitted?: number };
 
+/**
+ * A cable channel along the underside of a name tag (Discussion #2887): the tag is pressed onto a cable (USB, UTP) and
+ * holds it. `diameter` is the cable's, `play` the printer's play added round it when it was set, `grip` how much
+ * narrower than the cable the opening in the underside is, so the cable snaps in. The channel runs along the letters,
+ * under their middle, with a 45 degree point on top so it prints without supports. Kept on the bottom layer.
+ */
+export type TagCable = { diameter: number; grip: number; play: number };
+
 export type FlushLayer = {
   depth: number;
   height: number;
@@ -1521,7 +1554,7 @@ export type EdgeTreatmentFeature = {
   /** Only for "shell" with the top open: a Gridfinity baseplate in the floor with at most `cells` cells; with `fit` the walls are thickened to the cells. */
   shellGrid?: { cells: number; fit?: boolean; magnets?: boolean; screws?: boolean };
   /** Only for "shell" with the top open: this many dividers across (x) and along (z) the inside, evenly spaced. */
-  shellDividers?: { x: number; z: number; height?: number; thickness?: number; manual?: boolean; walls?: { dir: "x" | "z"; at: number; from: number; to: number; slant?: number }[]; angle?: number; scoops?: { x: number; z: number; side: "front" | "back" | "left" | "right" }[]; scoopRadius?: number; pockets?: { points: { x: number; z: number }[]; depth: number }[]; pocketFill?: number; insert?: boolean; insertPlay?: number; insertKnob?: "knob" | "bar"; insertKnobSize?: number };
+  shellDividers?: { x: number; z: number; height?: number; thickness?: number; manual?: boolean; walls?: { dir: "x" | "z"; at: number; from: number; to: number; slant?: number }[]; angle?: number; scoops?: { x: number; z: number; side: "front" | "back" | "left" | "right" }[]; scoopRadius?: number; pockets?: { points: { x: number; z: number }[]; depth: number }[]; pocketFill?: number; insert?: boolean; insertPlay?: number; insertKnob?: "knob" | "bar" | "bow" | "cup" | "notch"; insertKnobSize?: number; insertRails?: "under" | "sides"; insertRailSize?: number; insertFront?: "flat" | "bevel" | "frame" };
   /** Only for "shell" with the top open (#1663): the width in mm of a ledge round the inside of the wall for a plate to rest on; missing means none. */
   shellShelf?: number;
   /** Only with `shellShelf`: how high in mm the top of the ledge lies above the inside of the floor. */
@@ -1583,14 +1616,18 @@ export type CadBrepFrame = {
 };
 
 /**
- * Where an extruded sketch body's sketch lay once an edge treatment or hollowing baked its turn and place into its exact
+ * Where a sketch body's sketch lay once an edge treatment or hollowing baked its turn and place into its exact
  * body (#1006): `transform` takes sketch points (y up from the sketch) into the exact body's own coordinates, `height`
- * is the extrusion's and `anchor` the point of the outline under the body's middle, as it was before.
+ * is the body's own and `anchor` the point of the outline under its middle, as they were before. Along which of its axes
+ * it was mirrored is kept beside the transform, which only turns and moves.
  */
 export type SketchPose = {
   transform: number[];
   height: number;
   anchor: { x: number; z: number };
+  mirrorX?: boolean;
+  mirrorY?: boolean;
+  mirrorZ?: boolean;
 };
 
 /**
@@ -1681,6 +1718,13 @@ export type GroupResizeMode = "stretch" | "keepParts";
 export type WorkplaneShape = {
   id: string;
   name: string;
+  /**
+   * What the body was while it got its name from the editor ("Box"), kept when a tool makes something else of it - a mesh
+   * by hollowing, say - so the name goes on being shown in the language (shapeCatalog.ts, keepDefaultName).
+   */
+  defaultNameOf?: { kind: ShapeKind; archPartModel?: string; polygonRoof?: boolean; washer?: boolean };
+  /** Somebody typed this name although the editor hands out the same one ("Box"): it is shown as typed, in every language. */
+  nameTyped?: boolean;
   kind: ShapeKind;
   color: string;
   hole?: boolean;
@@ -1740,6 +1784,29 @@ export type WorkplaneShape = {
    * below the jaw past the opening.
    */
   headNeckStraight?: boolean;
+  /** Egg (Discussion #3018): one body, plain or with a jagged crack round it; broken along that crack into two shells; or two halves that screw, slip or click together. */
+  eggParts?: "whole" | "crack" | "broken" | "screw" | "slip" | "click";
+  /** Egg: the closed egg's width and height, mm; its box follows from them. */
+  eggWidth?: number;
+  eggHeight?: number;
+  /** Egg: how high the widest point lies, as a share of the height. */
+  eggWidest?: number;
+  /** Egg: a flat base's diameter as a share of the width, 0 for none. */
+  eggBase?: number;
+  /** Egg: the hole for a string through the tip, mm, 0 for none. */
+  eggHole?: number;
+  /** Egg in halves: the wall, the room per side, the neck's length and the thread's pitch, mm. */
+  eggWall?: number;
+  eggGap?: number;
+  eggNeck?: number;
+  eggPitch?: number;
+  /** Egg with a crack: how many teeth it has round the egg, how high they are and how high its middle lies, both as shares of the height. */
+  eggTeeth?: number;
+  eggToothHeight?: number;
+  eggCrackAt?: number;
+  /** Egg in one piece with a crack: the groove's width and depth, mm. */
+  eggCrackWidth?: number;
+  eggCrackDepth?: number;
   /** Screw boss: what goes into its hole - a heat-set insert, a self-tapping screw, or a hole of one's own. */
   screwBossFastener?: "insert" | "selfTapping" | "custom";
   /** Screw boss: the size from its list (M3, #4-40, ST2.9 ...); the hole follows it unless typed in. */
@@ -2103,7 +2170,7 @@ export type WorkplaneShape = {
   brickV2?: true;
   /** Grade 1 & Grade 2 (UEB) English Braille (ISO 17049, lib/braille.ts): text, grade, stored Grade 2 cells, dot/cell/line geometry, optional backing plate. */
   brailleText?: string;
-  brailleGrade?: "grade1" | "grade2";
+  brailleGrade?: "grade1" | "grade2" | "ascii";
   brailleCells?: string;
   brailleDotDiameter?: number;
   brailleDotHeight?: number;
@@ -2383,8 +2450,8 @@ export type WorkplaneShape = {
   /** Skådis fork: the room between its two prongs, in mm. */
   skadisForkGap?: number;
   /**
-   * Skådis hook: a snap lock (Discussion #2921), a springy tongue in the plate over every top hook whose catch clicks
-   * into the slot when the hook drops, so that it is not lifted off by accident; off unless true.
+   * Skådis hook, bin and cup: a snap lock (Discussion #2921), a springy tongue in the plate or back over every top hook
+   * whose catch clicks into the slot when the part drops, so that it is not lifted off by accident; off unless true.
    */
   skadisSnapLock?: boolean;
   /**
@@ -2489,8 +2556,9 @@ export type WorkplaneShape = {
   /**
    * A loose insert made by Hollow (dividers "as a loose insert"): the body it goes into (its id). When that body is
    * hollowed again or resized the insert is made again in its place, and taken away when the dividers are fixed again.
+   * `rule` says how it was worked out (shellInsert.ts SHELL_INSERT_RULE), so made again it stays as it was; none up to 1.212.0.
    */
-  insertFor?: { body: string };
+  insertFor?: { body: string; rule?: number };
   /** Transition (loft, #188): the outline at the bottom and at the top. */
   loftBottomOutline?: "round" | "rectangle" | "polygon";
   loftTopOutline?: "round" | "rectangle" | "polygon";
@@ -2736,6 +2804,8 @@ export type WorkplaneShape = {
   /** The bottom layer of a name tag with text on its back: see TagBack. With `textBackFill`, the part that fills that text. */
   textBack?: TagBack;
   textBackFill?: boolean;
+  /** The bottom layer of a name tag with a cable channel on its underside (Discussion #2887): see TagCable. */
+  textCable?: TagCable;
   /** A name tag's logo beside or above its letters (Discussion #2604): see TextLogo. */
   textLogo?: TextLogo;
   /**
