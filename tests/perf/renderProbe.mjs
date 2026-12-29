@@ -1,5 +1,14 @@
 // Test-only hooks at actual lookup sites. Never retain meshes or renderer objects here.
-export function renderProbe(code, id) {
+export function renderProbe(code, id, caches = false) {
+  if (caches && id.endsWith("/workplane/ViewportOverlays.tsx")) {
+    code = code.replace("if (!known) {\n    const mesh = measuringMesh(shape);",
+      'globalThis.paint.count("reach", !!known); if (!known) {\n    const mesh = measuringMesh(shape);')
+      .replace("measuredReaches.shift();", "{ globalThis.paint.reachEvictions = (globalThis.paint.reachEvictions ?? 0) + 1; measuredReaches.shift(); }")
+      + "\nglobalThis.paint.reaches = () => measuredReaches;";
+  }
+  if (caches && id.endsWith("/lib/editorMeshCore.ts")) {
+    code += "\nglobalThis.paint.unplaced = () => unplacedMeshCache;";
+  }
   const hit = (key, condition) => `globalThis.paint.count("${key}", ${condition});`;
   if (id.endsWith("/workplane/viewportScene.ts")) {
     return code.replace("renderer.localClippingEnabled = true;", "globalThis.observeRenderer?.(renderer); renderer.localClippingEnabled = true;");

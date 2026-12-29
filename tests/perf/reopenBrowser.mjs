@@ -8,7 +8,8 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 
 const dir = process.argv[2];
-const sessions = process.argv[3] === "--sessions";
+const caches = process.argv[3] === "--caches";
+const sessions = caches || process.argv[3] === "--sessions";
 const rendering = sessions || process.argv[3] === "--rendering";
 const stepWorker = process.argv[3] === "--step-worker";
 const stepPage = process.argv[3] === "--step-page";
@@ -32,7 +33,7 @@ const server = await createServer({
     transform(code, id) {
       // Emulate Next.js build ID substitution for both the page and the decompression worker.
       if (id.endsWith("/lib/buildStamp.ts")) return code.replace("process.env.NEXT_PUBLIC_BUILD_ID", JSON.stringify("benchmark"));
-      if (render) return render(code, id) ?? probe(code, id, false);
+      if (render) return render(code, id, caches) ?? probe(code, id, false);
       if (probe) return probe(code, id, stepWorker);
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
@@ -59,6 +60,7 @@ const server = await createServer({
           return;
         }
         if (kernels && req.url?.startsWith("/occt/")) req.url = req.url.split("?")[0];
+        if (sessions && req.url === "/cache-mode") { res.end(JSON.stringify(caches)); return; }
         if (sessions && req.url === "/session-size") { res.end(process.argv[4] ?? "20"); return; }
         if (rendering && req.url?.startsWith("/stage?")) { console.error(decodeURIComponent(req.url)); res.end(); return; }
         if (req.url === "/") {
