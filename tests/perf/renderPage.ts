@@ -228,3 +228,5 @@ export async function measure() {
       paint.shared().some(([size]:number[]) => size)) throw Error("Retained viewport resources");
   return { meshChecks, backend, frames, pixels, rows, cold, warm, sha256 };
 }
+
+export { paint, block, collect, digest, heap, pause, tick, watchGl };
