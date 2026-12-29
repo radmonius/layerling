@@ -8,11 +8,12 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 
 const dir = process.argv[2];
-const rendering = process.argv[3] === "--rendering";
+const sessions = process.argv[3] === "--sessions";
+const rendering = sessions || process.argv[3] === "--rendering";
 const stepWorker = process.argv[3] === "--step-worker";
 const stepPage = process.argv[3] === "--step-page";
 const kernels = rendering || stepPage || stepWorker || process.argv[3] === "--kernels";
-const page = rendering ? "renderPage" : stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
+const page = sessions ? "sessionPage" : rendering ? "renderPage" : stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
 const probe = kernels ? (await import("./kernelProbe.mjs")).kernelProbe : null;
 const render = rendering ? (await import("./renderProbe.mjs")).renderProbe : null;
 let phasePeak = 0, lastRss = 0;
@@ -58,6 +59,7 @@ const server = await createServer({
           return;
         }
         if (kernels && req.url?.startsWith("/occt/")) req.url = req.url.split("?")[0];
+        if (sessions && req.url === "/session-size") { res.end(process.argv[4] ?? "20"); return; }
         if (rendering && req.url?.startsWith("/stage?")) { console.error(decodeURIComponent(req.url)); res.end(); return; }
         if (req.url === "/") {
           res.setHeader("Content-Type", "text/html");
@@ -97,7 +99,7 @@ let log = "";
 browser.stderr.on("data", chunk => { log = (log + chunk).slice(-1500); });
 const exit = once(browser, "exit");
 browser.once("exit", () => fail(Error(log)));
-const timeout = setTimeout(() => fail(Error("Timeout " + log)), rendering ? 480000 : 180000);
+const timeout = setTimeout(() => fail(Error("Timeout " + log)), sessions ? 1200000 : rendering ? 480000 : 180000);
 const timer = setInterval(() => {
   if (!measuring) return;
   const rows = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" }).trim().split("\n")

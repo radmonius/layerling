@@ -1,6 +1,9 @@
 // Test-only hooks at actual lookup sites. Never retain meshes or renderer objects here.
 export function renderProbe(code, id) {
   const hit = (key, condition) => `globalThis.paint.count("${key}", ${condition});`;
+  if (id.endsWith("/workplane/viewportScene.ts")) {
+    return code.replace("renderer.localClippingEnabled = true;", "globalThis.observeRenderer?.(renderer); renderer.localClippingEnabled = true;");
+  }
   if (id.endsWith("/LayerlingEditor.tsx")) {
     return code.replace("  const goToHistoryState =", `
       useLayoutEffect(() => {
