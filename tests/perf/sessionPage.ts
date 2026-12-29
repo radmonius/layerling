@@ -13,7 +13,9 @@ function observe() {
   const edges: { owner:number; kind:string; target:WeakRef<Target>; listener:WeakRef<Listener> }[] = [];
   const seen = new WeakMap<Target,WeakSet<Listener>>();
   let drawing = -1;
-  const proto = THREE.EventDispatcher.prototype as unknown as Target;
+  const proto = THREE.EventDispatcher.prototype as unknown as {
+    addEventListener(this: Target, type: string, listener: Listener): void;
+  };
   const add = proto.addEventListener;
   proto.addEventListener = function(type, listener) {
     add.call(this, type, listener);

@@ -94,6 +94,32 @@ describe("the dispose listeners of a renderer", () => {
     expect(all.map(listeners)).toEqual([1, 1, 1]);
   });
 
+  it("restores the outer owner when a nested draw throws", () => {
+    const target = new THREE.Material();
+    const outerListener = vi.fn();
+    const innerListener = vi.fn();
+    const independent = vi.fn();
+    const inner = { render() {
+      target.addEventListener("dispose", innerListener);
+      throw new Error("interrupted draw");
+    } };
+    const outer = { render() {
+      expect(() => inner.render()).toThrow("interrupted draw");
+      target.addEventListener("dispose", outerListener);
+    } };
+    trackDisposeListeners(inner);
+    trackDisposeListeners(outer);
+    outer.render();
+    target.addEventListener("dispose", independent);
+    releaseDisposeListeners(inner);
+    expect(target.hasEventListener("dispose", innerListener)).toBe(false);
+    expect(target.hasEventListener("dispose", outerListener)).toBe(true);
+    releaseDisposeListeners(outer);
+    target.dispose();
+    expect(outerListener).not.toHaveBeenCalled();
+    expect(independent).toHaveBeenCalledOnce();
+  });
+
   it("do not pile up from view to view", () => {
     const { all, scene } = shared();
     for (let visit = 0; visit < 4; visit += 1) {
