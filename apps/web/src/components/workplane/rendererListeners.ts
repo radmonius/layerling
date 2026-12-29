@@ -1,11 +1,10 @@
 import * as THREE from "three";
 
 /*
- * Every WebGLRenderer hangs a "dispose" listener of its own on each material, texture and geometry it draws, and its
- * dispose() leaves them there. What outlives a view - the shared materials, the cached geometries - so kept the whole
- * renderer of every view that ever drew it, one more for each visit to the sketcher and each design opened. The listeners
- * are private to the renderer, so they are noted while it draws. Only those are taken off again: a view still open draws
- * with the same materials and hangs its own on them.
+ * Three.js registers renderer-specific dispose listeners during draw. Renderer disposal already removes many
+ * of them, but a surviving material can still hold the closed renderer through its callback. Record the pairs
+ * during synchronous draws so teardown can remove the remaining callbacks without disposing shared resources
+ * or detaching the other view's listeners. Register application-owned disposal callbacks outside render.
  */
 
 type Dispatcher = THREE.EventDispatcher<{ dispose: unknown }>;
