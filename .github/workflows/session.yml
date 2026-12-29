@@ -1,0 +1,53 @@
+name: Renderer session pairs
+on:
+  push:
+    branches: [bench/renderer-2d-5-1]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - name: Prepare original fixture and pin both application revisions
+        run: |
+          cp summary.py /tmp/
+          git switch --detach 6e00b8d3f1a06e31e4de8a9fc85fe1ddfe91e92d
+          npm ci --no-audit --no-fund
+          mkdir -p /tmp/layerling-2b1
+          sed -n '182,209p' docs/audits/phase-2b-1-memory-regression-investigation.md > tests/perf/reopenFixture.perf.ts
+          npm run perf -- tests/perf/reopenFixture.perf.ts
+          mv tests/perf/reopenFixture.perf.ts /tmp/
+          echo 'a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f  /tmp/layerling-2b1/fixture.lyl' | sha256sum -c -
+          git switch --detach f9bceb78fb4d74cb4f82b95927253cfb1fcb5ccf
+          npm ci --no-audit --no-fund
+          npm run copy:manifold && npm run copy:occt
+      - name: Run both sessions
+        run: |
+          export CHROME_BIN=google-chrome MEM_CONTAINER=1
+          order="A B"
+          if (( ${{ matrix.pair }} % 2 == 0 )); then order="B A"; fi
+          for arm in $order; do
+            if [[ "$arm" == A ]]; then git switch --detach 20031b47b278791381692dc24a761a79cb98fa97
+            else git switch --detach f9bceb78fb4d74cb4f82b95927253cfb1fcb5ccf; fi
+            node tests/perf/reopenBrowser.mjs /tmp/layerling-2b1 --sessions >/tmp/$arm.json 2>/tmp/stages || { echo "::error::$(tail -c 1600 /tmp/stages | tr '\n' ' ')"; exit 1; }
+            python3 /tmp/summary.py $arm
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sessions-${{ matrix.pair }}
+          path: |
+            /tmp/A.json
+            /tmp/B.json
