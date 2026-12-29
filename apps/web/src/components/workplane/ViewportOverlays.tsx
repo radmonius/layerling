@@ -3044,6 +3044,15 @@ function sameShapeApartFromPosition(a: WorkplaneShape, b: WorkplaneShape) {
   return true;
 }
 
+// Paint never participates in sameShapeApartFromPosition. A live mesh or
+// translated copy must not keep the previous brush paths alive via its bounds.
+function projectionCacheShape(shape: WorkplaneShape): WorkplaneShape {
+  if (shape.paint === undefined) return shape;
+  const copy = { ...shape };
+  delete copy.paint;
+  return copy;
+}
+
 function importedShapeProjectionBounds(
   shape: WorkplaneShape,
   xAxis: THREE.Vector3,
@@ -3065,7 +3074,7 @@ function importedShapeProjectionBounds(
   }
   let entry = meshCache.find((candidate) => sameShapeApartFromPosition(candidate.shape, shape));
   if (!entry) {
-    entry = { shape, byAxis: new Map() };
+    entry = { shape: projectionCacheShape(shape), byAxis: new Map() };
     meshCache.push(entry);
     if (meshCache.length > MAX_PROJECTION_BOUNDS_PER_MESH) meshCache.shift();
   }
@@ -3233,6 +3242,11 @@ const MAX_REACHES_PER_BODY = 16;
 const measuredReaches: MeasuredReach[] = [];
 const MAX_MEASURED_REACHES = 256;
 
+/** Drop only the strong cross-shape lookup. Live shapes keep their own weakly keyed results. */
+export function clearMeasuredReaches() {
+  measuredReaches.length = 0;
+}
+
 /** Whether each of these axes runs along one of the body's own: turned by quarter turns against them, or not at all. */
 function standsAlongAxes(shape: WorkplaneShape, axes: readonly THREE.Vector3[]) {
   const back = quaternionForShape(shape).invert();
@@ -3316,7 +3330,7 @@ export function measuredShapeExtent(shape: WorkplaneShape, xAxis: THREE.Vector3,
       });
     }
     if (![...min.toArray(), ...max.toArray()].every(Number.isFinite)) return projectShapeExtent(shape, xAxis, yAxis, zAxis, origin);
-    known = { shape, key, min, max };
+    known = { shape: projectionCacheShape(shape), key, min, max };
     measuredReaches.push(known);
     if (measuredReaches.length > MAX_MEASURED_REACHES) measuredReaches.shift();
   }
