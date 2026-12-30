@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { isKernelMemoryFault } from "@/lib/kernelFault";
 import { kernelMetrics } from "@/lib/memorySnapshot";
 import type { StretchOptions } from "@/lib/stretchPattern";
 import type { WorkplaneWorkspaceSettings } from "@/types/layerling";
@@ -53,6 +54,12 @@ self.postMessage(buildMessage());
  * shapes along, and forgetting a kept mould master could delete it under a check still reading it.
  */
 let queue: Promise<void> = Promise.resolve();
+let kernelLost = false;
+
+// Do not treat an ordinary cancelled fetch or invalid model as a dead kernel.
+function trapped(error: unknown) {
+  return error instanceof Error && /^(?:WebAssembly\.)?RuntimeError$|^OcctError$/.test(error.name) && isKernelMemoryFault(error);
+}
 
 /** Tasks that read files or forget kept work: they build no body's display mesh, so they need not wait for Manifold. */
 const MANIFOLD_FREE_TASKS = new Set<GeometryWorkerRequest["task"]>(["stl", "obj", "step", "simplifyForget", "moldCheckForget"]);
@@ -62,6 +69,8 @@ self.onmessage = (event: MessageEvent<GeometryWorkerRequest>) => {
 };
 
 async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
+  // The page retires this realm and settles its remaining requests on receipt of the fault.
+  if (kernelLost) return;
   const request = event.data;
   try {
     setManifoldAssetBase(request.assetBase);
@@ -71,9 +80,12 @@ async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
     // A body's display mesh is built in full (Skadis holes, Gridfinity dividers, frames' round ends) only once
     // Manifold has loaded, and a fresh worker - after a timeout or a called-off request - has not loaded it yet:
     // without this an export, estimate, face read or overhang figure could take the stand-in mesh, and a STEP
-    // export would leave a Gridfinity bin out (report round 34, 19). Loaded once per worker; a failed load leaves
-    // the task as it was.
-    if (!MANIFOLD_FREE_TASKS.has(request.task)) await getManifoldRuntime().catch(() => null);
+    // export would leave a Gridfinity bin out (report round 34, 19). Preserve the existing
+    // best-effort preload for ordinary load failures, but never continue after a trap.
+    if (!MANIFOLD_FREE_TASKS.has(request.task)) await getManifoldRuntime().catch((error) => {
+      if (trapped(error)) throw error;
+      return null;
+    });
     let result: unknown;
     if (request.task === "group") {
       const { selected, triangleLimit } = args as { selected: WorkplaneShape[]; triangleLimit: number };
@@ -213,7 +225,9 @@ async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
     }
     post(response, transfer);
   } catch (error) {
+    kernelLost = trapped(error);
     post({
+      ...(kernelLost ? { kernelLost: true as const } : {}),
       requestId: request.requestId,
       ok: false,
       message: error instanceof Error ? error.message : String(error ?? ""),

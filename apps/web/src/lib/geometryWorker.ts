@@ -74,6 +74,9 @@ type Pending = {
 
 let worker: Worker | null = null;
 let workerReady: Promise<Worker | null> | null = null;
+let cancelStart: (() => void) | null = null;
+// Requests suspended at await startWorker() have no pending entry yet.
+const startingTasks = new Set<{ signal?: AbortSignal }>();
 let disabled = false;
 let crashes = 0;
 let requestCounter = 0;
@@ -149,29 +152,32 @@ function dropWorker(crashed: boolean) {
 }
 
 function startWorker(): Promise<Worker | null> {
+  if (disabled) return Promise.resolve(null);
   if (workerReady) return workerReady;
+  let created: Worker;
+  try {
+    created = new Worker(new URL("../workers/geometry.worker.ts", import.meta.url), { type: "module" });
+    diagnostics.count("workerCreated");
+  } catch {
+    // Construct before assigning workerReady: a synchronous failure must leave no cached promise.
+    disabled = true;
+    return Promise.resolve(null);
+  }
   workerReady = new Promise<Worker | null>((resolve) => {
-    let created: Worker;
-    try {
-      created = new Worker(new URL("../workers/geometry.worker.ts", import.meta.url), { type: "module" });
-      diagnostics.count("workerCreated");
-    } catch {
-      disabled = true;
-      workerReady = null;
-      resolve(null);
-      return;
-    }
     let started = false;
-    const giveUp = () => {
+    const stopStarting = (failed: boolean) => {
       if (started) return;
       started = true;
+      clearTimeout(startTimer);
+      cancelStart = null;
       created.terminate();
       diagnostics.count("workerTerminated");
-      disabled = true;
+      if (failed) disabled = true;
       workerReady = null;
       resolve(null);
     };
-    const startTimer = setTimeout(giveUp, GEOMETRY_WORKER_START_TIMEOUT_MS);
+    cancelStart = () => stopStarting(false);
+    const startTimer = setTimeout(() => stopStarting(true), GEOMETRY_WORKER_START_TIMEOUT_MS);
     created.onmessage = (event: MessageEvent<GeometryWorkerResponse>) => {
       if (isBuildMessage(event.data)) {
         if (started) return;
@@ -179,10 +185,11 @@ function startWorker(): Promise<Worker | null> {
         reportWorkerBuild(event.data);
         // A worker from another build may not understand this page; the page does the work itself.
         if (buildsDiffer(BUILD_ID, event.data.build)) {
-          giveUp();
+          stopStarting(true);
           return;
         }
         started = true;
+        cancelStart = null;
         worker = created;
         resolve(created);
         return;
@@ -200,6 +207,9 @@ function startWorker(): Promise<Worker | null> {
           workerManifoldCapacityBytes: m.manifoldCapacityBytes, workerOcctShapeHandles: m.occtShapeHandles });
       }
       const entry = settle(response.requestId);
+      // Cancellation removes its entry, but a trap still poisons this worker. Do not
+      // replay the failing task. Other live requests retain their page fallbacks.
+      if (!response.ok && response.kernelLost && worker === created) dropWorker(true);
       if (!entry) return;
       if (response.ok) {
         try {
@@ -221,8 +231,7 @@ function startWorker(): Promise<Worker | null> {
     };
     const crash = () => {
       if (!started) {
-        clearTimeout(startTimer);
-        giveUp();
+        stopStarting(true);
         return;
       }
       if (worker === created) dropWorker(true);
@@ -244,14 +253,19 @@ function startWorker(): Promise<Worker | null> {
 async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: () => Promise<T>, timedOut: () => T, signal?: AbortSignal, quiet = false, progress?: (fraction: number) => void, finishCalledOff = false): Promise<T> {
   if (signal?.aborted) return new Promise<T>(() => {});
   if (disabled || typeof Worker === "undefined" || typeof window === "undefined") return runFallback(fallback, signal);
-  let ready = await startWorker();
-  if (signal?.aborted) return new Promise<T>(() => {});
-  // If another task dropped the worker while we awaited startWorker(), `ready` is already terminated:
-  // posting to it would hang until GEOMETRY_WORKER_TIMEOUT_MS and later drop the replacement worker.
-  while (ready && ready !== worker) {
-    if (disabled) return runFallback(fallback, signal);
-    ready = await startWorker();
-    if (signal?.aborted) return new Promise<T>(() => {});
+  const waiter = task === "warm" ? null : { signal };
+  if (waiter) startingTasks.add(waiter);
+  let ready: Worker | null;
+  try {
+    do {
+      ready = await startWorker();
+      if (signal?.aborted) return new Promise<T>(() => {});
+      // A dropped worker may have been replaced while this continuation was queued.
+      // Speculative warm-up must not undo an explicit idle release.
+      if (!waiter && ready !== worker) return runFallback(fallback, signal);
+    } while (ready && ready !== worker);
+  } finally {
+    if (waiter) startingTasks.delete(waiter);
   }
   if (!ready) return runFallback(fallback, signal);
   const requestId = ++requestCounter;
@@ -295,8 +309,11 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
       if (finish) entry.trace = { session: diagnostics.session, finish };
     }
     pending.set(requestId, entry);
-    notifyBusy();
+    // A busy subscriber may cancel synchronously. Listen before publishing the
+    // request and do not transfer buffers if the subscriber already removed it.
     signal?.addEventListener("abort", onAbort, { once: true });
+    notifyBusy();
+    if (!pending.has(requestId)) return;
     try {
       const transfer = packedTransfer(packed);
       const bytes = diagnostics.active ? transfer.reduce((sum, item) => sum + item.byteLength, 0) : 0;
@@ -315,7 +332,13 @@ async function runGeometryTask<T>(task: GeometryTask, args: unknown, fallback: (
 
 /** Terminates the geometry worker when no request is pending so its WASM heap and mesh caches are freed. */
 export function releaseIdleGeometryWorker() {
-  if (pending.size > 0 || !worker) return false;
+  if (pending.size > 0) return false;
+  for (const waiter of startingTasks) if (!waiter.signal?.aborted) return false;
+  if (cancelStart) {
+    cancelStart();
+    return true;
+  }
+  if (!worker) return false;
   terminateGeometryWorker();
   return true;
 }

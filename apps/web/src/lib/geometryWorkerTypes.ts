@@ -28,7 +28,7 @@ export type GeometryWorkerResponse =
     /** The view's geometry for each of resultMeshes(task, result), in that order (lib/importedMeshDisplay.ts). */
     displays: Array<PreparedImportedMeshDisplay | null>;
   }
-  | { requestId: number; ok: false; message: string; name: string }
+  | { requestId: number; ok: false; message: string; name: string; kernelLost?: true }
   /** How far a long task got (0 to 1), sent now and then before its answer; the layer check sends it. */
   | { requestId: number; progress: number };
 

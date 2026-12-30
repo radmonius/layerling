@@ -895,3 +895,133 @@ it("isolates a cancelled STEP request, recovers both remaining waiters and ignor
   expect(jobs.geometryWorkerMetrics().workerPending).toBe(0);
   expect(jobs.releaseIdleGeometryWorker()).toBe(true);
 });
+
+describe("geometry worker startup and kernel fault recovery", () => {
+  it("releases a cancelled handshake without disabling the next worker or accepting a late hello", async () => {
+    const jobs = await load();
+    const ac = new AbortController();
+    void jobs.buildGroupedShapeOffThread(solidAndHole, 1000, ac.signal);
+    const old = FakeWorker.instances[0];
+    expect(jobs.releaseIdleGeometryWorker()).toBe(false);
+    ac.abort();
+    expect(jobs.releaseIdleGeometryWorker()).toBe(true);
+    expect(old.terminated).toBe(true);
+    const result = jobs.buildGroupedShapeOffThread(solidAndHole, 1000);
+    const current = FakeWorker.instances[1];
+    old.hello();
+    old.crash();
+    current.hello();
+    expect(jobs.releaseIdleGeometryWorker()).toBe(false);
+    await flush();
+    expect(old.posted).toHaveLength(0);
+    current.answer(current.posted[0].requestId, { group: { id: "fresh" } });
+    expect((await result).group?.id).toBe("fresh");
+    expect(jobs.releaseIdleGeometryWorker()).toBe(true);
+  });
+
+  it("releases speculative startup, clears the handshake timer and does not rewarm itself", async () => {
+    const jobs = await load();
+    vi.useFakeTimers();
+    jobs.warmGeometryWorker();
+    expect(jobs.releaseIdleGeometryWorker()).toBe(true);
+    expect(FakeWorker.instances[0].terminated).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(FakeWorker.instances).toHaveLength(1);
+    expect(jobs.releaseIdleGeometryWorker()).toBe(false);
+  });
+
+  it("protects the last live caller sharing a starting worker", async () => {
+    const jobs = await load();
+    const ac = new AbortController();
+    void jobs.exportShapesToStepOffThread([], ac.signal);
+    const live = jobs.exportShapesToStepOffThread([]);
+    ac.abort();
+    expect(jobs.releaseIdleGeometryWorker()).toBe(false);
+    const w = FakeWorker.instances[0];
+    w.hello();
+    await flush();
+    expect(w.posted).toHaveLength(1);
+    w.answer(w.posted[0].requestId, { text: "live", exportedCount: 1, skipped: [] });
+    expect(await (await live).blob.text()).toBe("live");
+    expect(jobs.releaseIdleGeometryWorker()).toBe(true);
+  });
+
+  it("retires a lost kernel after cancellation and falls back once per surviving caller", async () => {
+    const jobs = await load();
+    const ac = new AbortController();
+    const delivered = vi.fn();
+    void jobs.exportShapesToStepOffThread([], ac.signal).then(delivered, delivered);
+    const others = [jobs.exportShapesToStepOffThread([]), jobs.exportShapesToStepOffThread([])];
+    const w = FakeWorker.instances[0];
+    w.hello();
+    await flush();
+    ac.abort();
+    const fault = { requestId: w.posted[0].requestId, ok: false, name: "RuntimeError", message: "unreachable", kernelLost: true };
+    w.onmessage?.({ data: fault });
+    expect(w.terminated).toBe(true);
+    expect(jobs.geometryWorkerMetrics().workerPending).toBe(0);
+    await Promise.all(others);
+    expect(page.stepExports).toBe(2);
+    expect(delivered).not.toHaveBeenCalled();
+    const next = jobs.exportShapesToStepOffThread([]);
+    const fresh = FakeWorker.instances[1];
+    fresh.hello();
+    await flush();
+    const id = fresh.posted[0].requestId;
+    w.onmessage?.({ data: { ...fault, requestId: id } });
+    expect(fresh.terminated).toBe(false);
+    fresh.answer(id, { text: "ok", exportedCount: 1, skipped: [] });
+    expect(await (await next).blob.text()).toBe("ok");
+    expect(jobs.releaseIdleGeometryWorker()).toBe(true);
+  });
+
+  it("keeps ordinary errors local and stops trying after two fatal failures", async () => {
+    const jobs = await load();
+    for (let i = 0; i < 2; i++) {
+      const first = jobs.buildGroupedShapeOffThread(solidAndHole, 1000);
+      const w = FakeWorker.instances[i];
+      w.hello();
+      await flush();
+      w.onmessage?.({data: {requestId: w.posted[0].requestId, ok: false, name: "Error", message: "invalid shape"}});
+      await expect(first).rejects.toThrow("invalid shape");
+      expect(w.terminated).toBe(false);
+      const bad = jobs.buildGroupedShapeOffThread(solidAndHole, 1000);
+      await flush();
+      w.onmessage?.({data: {requestId: w.posted[1].requestId, ok: false, name: "RuntimeError", message: "unreachable", kernelLost: true}});
+      await expect(bad).rejects.toThrow("unreachable");
+      expect(w.terminated).toBe(true);
+    }
+    expect((await jobs.buildGroupedShapeOffThread(solidAndHole, 1000)).group?.id).toBe("made-on-the-page");
+    expect(page.calls).toBe(1);
+    expect(FakeWorker.instances).toHaveLength(2);
+  });
+});
+
+it("does not post a request cancelled by its first busy notification", async () => {
+  const jobs = await load();
+  const controller = new AbortController();
+  const off = jobs.subscribeGeometryBusy(busy => { if (busy) controller.abort(); });
+  void jobs.exportShapesToStepOffThread([], controller.signal);
+  const w = FakeWorker.instances[0];
+  w.hello();
+  await flush();
+  off();
+  expect(jobs.geometryWorkerMetrics().workerPending).toBe(0);
+  expect(w.posted).toHaveLength(0);
+  expect(w.terminated).toBe(true);
+});
+
+it("settles a startup message error once and ignores late error and handshake events", async () => {
+  const jobs = await load();
+  const results = [jobs.exportShapesToStepOffThread([]), jobs.exportShapesToStepOffThread([])];
+  const w = FakeWorker.instances[0];
+  w.onmessageerror?.();
+  w.hello();
+  w.crash();
+  await Promise.all(results);
+  expect(page.stepExports).toBe(2);
+  expect(w.terminated).toBe(true);
+  expect(jobs.geometryWorkerMetrics()).toMatchObject({workerPending: 0, workerReady: 0});
+  expect(jobs.releaseIdleGeometryWorker()).toBe(false);
+});
