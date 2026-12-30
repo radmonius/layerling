@@ -1002,7 +1002,7 @@ it("does not post a request cancelled by its first busy notification", async () 
   const jobs = await load();
   const controller = new AbortController();
   const off = jobs.subscribeGeometryBusy(busy => { if (busy) controller.abort(); });
-  void jobs.exportShapesToStepOffThread([], controller.signal);
+  void jobs.buildGroupedShapeOffThread(solidAndHole, 1000, controller.signal);
   const w = FakeWorker.instances[0];
   w.hello();
   await flush();
