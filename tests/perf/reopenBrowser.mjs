@@ -8,7 +8,8 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 
 const dir = process.argv[2];
-const caches = process.argv[3] === "--caches";
+const paintSwitch = process.argv[3] === "--paint-switch";
+const caches = paintSwitch || process.argv[3] === "--caches";
 const sessions = caches || process.argv[3] === "--sessions";
 const rendering = sessions || process.argv[3] === "--rendering";
 const stepWorker = process.argv[3] === "--step-worker";
@@ -60,7 +61,7 @@ const server = await createServer({
           return;
         }
         if (kernels && req.url?.startsWith("/occt/")) req.url = req.url.split("?")[0];
-        if (sessions && req.url === "/cache-mode") { res.end(JSON.stringify(caches)); return; }
+        if (sessions && req.url === "/cache-mode") { res.end(JSON.stringify(paintSwitch ? "paint" : caches)); return; }
         if (sessions && req.url === "/session-size") { res.end(process.argv[4] ?? "20"); return; }
         if (rendering && req.url?.startsWith("/stage?")) { console.error(decodeURIComponent(req.url)); res.end(); return; }
         if (req.url === "/") {

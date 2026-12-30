@@ -16,7 +16,7 @@ export function renderProbe(code, id, caches = false) {
   if (id.endsWith("/LayerlingEditor.tsx")) {
     return code.replace("  const goToHistoryState =", `
       useLayoutEffect(() => {
-        globalThis.paint.editors.set(projectId, { shapes, setShapes, setSelectedIds, historyIndex, undo, redo, splitSession, openSplit, cancelSplit });
+        globalThis.paint.editors.set(projectId, { shapes, setShapes, setSelectedIds, historyIndex, undo, redo, splitSession, openSplit, cancelSplit, togglePaint, paintTool, addPaintStroke });
         return () => { globalThis.paint.editors.delete(projectId); };
       });
       const goToHistoryState =`);
@@ -26,7 +26,7 @@ export function renderProbe(code, id, caches = false) {
       .replace("disposeViewportScene(state.scene, state.renderer);", "disposeViewportScene(state.scene, state.renderer); globalThis.paint.views.delete(state);");
   }
   if (id.endsWith("/lib/paintMesh.ts")) {
-    return code.replace("  if (index >= 0) {\n    const [entry] = paintedMeshCache", hit("painted", "index >= 0") + "if (index >= 0) {\n    const [entry] = paintedMeshCache") + "\nglobalThis.paint.painted = () => paintedMeshCache.length;";
+    return code.replace("  if (index >= 0) {\n    const [entry] = paintedMeshCache", hit("painted", "index >= 0") + "if (index >= 0) {\n    const [entry] = paintedMeshCache") + "\nglobalThis.paint.painted = () => paintedMeshCache.length; globalThis.paint.entries = () => paintedMeshCache;";
   }
   if (id.endsWith("/lib/editorMeshCore.ts")) {
     return code.replace("if (index < 0) return null;\n  const [entry] = unplacedMeshCache", hit("cpu", "index >= 0") + "if (index < 0) return null;\n  const [entry] = unplacedMeshCache")
