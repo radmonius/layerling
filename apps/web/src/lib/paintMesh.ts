@@ -1559,7 +1559,7 @@ export function paintedBodyMesh(shape: WorkplaneShape): PaintedMesh | null {
   return painted;
 }
 
-/** Forget the painted meshes kept: in tests, and when the editor closes (Antigravity round 40, point 9). */
+/** Forget the painted meshes kept: in tests, on design switches and when the editor closes (Antigravity round 40, point 9). */
 export function clearPaintedMeshCache() {
   paintedMeshCache.length = 0;
 }

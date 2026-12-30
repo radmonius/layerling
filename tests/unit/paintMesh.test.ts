@@ -642,6 +642,22 @@ describe("a painted body in the editor's frame and in the world", () => {
     expect(volume).toBeCloseTo(8000, 3);
   });
 
+  it("drops the cache reference while another caller still owns an exact painted result", () => {
+    const original = body("box", { paint: [stroke({})] });
+    const active = paintedBodyMesh(original)!;
+    const snapshot = structuredClone(active);
+    expect(active.colors).toContain(RED);
+    clearPaintedMeshCache();
+    clearPaintedMeshCache();
+    const rebuilt = paintedBodyMesh({ ...original, x: 45 })!;
+    expect(rebuilt).not.toBe(active);
+    expect(rebuilt).toEqual(snapshot);
+    const changed = paintedBodyMesh({ ...original, paint: [...original.paint!, stroke({color: GREEN})] })!;
+    expect(changed.colors).toContain(GREEN);
+    expect(active).toEqual(snapshot);
+    expect(paintedBodyMesh(original)).toBe(rebuilt);
+  });
+
   it("keeps the painted mesh while the body only moves, and has none for a body without paint", () => {
     const box = body("box", { paint: [stroke({ mode: "circle", point: [0, 20, 0], normal: [0, 1, 0], diameter: 6 })] });
     const first = paintedBodyMesh(box);

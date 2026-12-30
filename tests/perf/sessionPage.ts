@@ -54,7 +54,10 @@ function observe() {
 
 export async function measure() {
   const cycles = Number(await (await fetch("/session-size")).text());
-  const caches = await (await fetch("/cache-mode")).json() ? await import("./cacheBench") : null;
+  const mode = await (await fetch("/cache-mode")).json();
+  const switching = mode === "paint" ? await import("./paintSwitch") : null;
+  const batches: object[] = [];
+  const caches = mode ? await import("./cacheBench") : null;
   const measurements: Awaited<ReturnType<NonNullable<typeof caches>["exerciseMeasurements"]>>[] = [];
   const listeners = observe();
   const glStats = watchGl();
@@ -75,7 +78,7 @@ export async function measure() {
     const js = heap();
     const memory = await (await fetch("/memory")).json();
     const stats = view()?.renderer.info.memory;
-    const row = {i,stage,cache:caches?.cacheState(),elapsed,js,...memory,...listeners(),...paint.release(), shared:paint.shared(),
+    const row = {i,stage,cache:caches?.cacheState(),painted:switching?.paintedState(),elapsed,js,...memory,...listeners(),...paint.release(), shared:paint.shared(),
       views:paint.views.size, geometries:stats?.geometries,textures:stats?.textures,
       gl:{...glStats,lost:paint.lost}};
     rows.push(row);
@@ -136,9 +139,24 @@ export async function measure() {
       await sample(i, "measured");
     }
     if(i%5===2){
+      const batch = switching?.sphereBatch();
+      if (switching && batch) {
+        await switching.editPaint(draw, i);
+        batches.push(await batch(), await batch());
+        await collect();
+        await sample(i, "painted");
+      }
       await main.show("alternate",[{...block,id:"alternate",width:36}]);
       await draw("switch",()=>{},"switch"+i);
       if(edit("alternate").shapes[0]?.id!=="alternate") throw Error("Switch failed");
+      if (batch) {
+        await collect();
+        await sample(i, "switched");
+        await main.show("a", shapes);
+        await draw("revisit", () => {}, "revisit"+i);
+        batches.push(await batch());
+        await sample(i, "rebuilt");
+      }
     }
     await sample(i,"live");
     main.close();
@@ -230,5 +248,5 @@ export async function measure() {
   texture.dispose();
   await collect();
   await sample(0,"controlReleased");
-  return {rows,frames,pixels,measurements,sha256,agent:navigator.userAgent};
+  return {rows,frames,pixels,measurements,batches,sha256,agent:navigator.userAgent};
 }
