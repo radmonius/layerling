@@ -231,7 +231,7 @@ import { canonicalizeShape, cloneWorkplaneShapeTreeWithFreshIds, cloneWorkplaneS
 import { normalizeRibStyle, ribFootSwitch, ribGussetWallKeepingPlace, ribLengthKeepingPatch, ribThicknessOnFootPatch } from "@/lib/rib";
 import { pasteCenteringShift, pasteNudged } from "@/lib/pasteCentering";
 import { faceWorkplaneCenteringShift, workplaneCenteringOffset, workplaneFootprintBounds } from "@/lib/workplaneCentering";
-import { measuredShapesExtent, pruneUnusedSharedViewportResources } from "@/components/workplane/ViewportOverlays";
+import { clearMeasuredReaches, measuredShapesExtent, pruneUnusedSharedViewportResources } from "@/components/workplane/ViewportOverlays";
 import { bakeCadMetadataForShapeTransform, cadBrepTransformForShape, cadModifierPrimitiveForAnalyticShape, cadModifierPrimitiveForBakedShape, importedStepPartForShape } from "@/lib/cadBakeMetadata";
 import { hasOneToOneCadComponentMapping } from "@/lib/cadModifierGroups";
 import { EXACT_SINCE_MESH_NUMBERED, cadGridfinitySegmentCount, cadModifierEnclosureForShape, hasExactSinceMeshNumberedPart, meshNumberedEdgeEntry, cadModifierGridfinityForShape, cadModifierHelicalGearForShape, cadModifierHirthForShape, cadModifierEnergyChainForShape, cadModifierProfileForShape, cadModifierSpringForShape, cadModifierThreadForShape, cadProfileExpectation, cadProfileSegmentCount, textGlyphProfiles, withinExactProfileLimit } from "@/lib/cadProfileExtrusion";
@@ -5247,6 +5247,9 @@ export function LayerlingEditor({
   useEffect(() => {
     projectInfoRef.current = { projectId: projectId ?? null, projectName, projectCreatedAt };
   }, [projectCreatedAt, projectId, projectName]);
+
+  // Also release the previous design's measurement keys on an in-place project switch.
+  useEffect(() => clearMeasuredReaches, [projectId]);
 
   // The editor closed: its merged group bodies go with it. (Another design opened lets go of them where it is loaded.)
   useEffect(() => () => {

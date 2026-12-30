@@ -54,6 +54,8 @@ function observe() {
 
 export async function measure() {
   const cycles = Number(await (await fetch("/session-size")).text());
+  const caches = await (await fetch("/cache-mode")).json() ? await import("./cacheBench") : null;
+  const measurements: Awaited<ReturnType<NonNullable<typeof caches>["exerciseMeasurements"]>>[] = [];
   const listeners = observe();
   const glStats = watchGl();
   const { LayerlingEditor } = await import("@/components/LayerlingEditor");
@@ -73,7 +75,7 @@ export async function measure() {
     const js = heap();
     const memory = await (await fetch("/memory")).json();
     const stats = view()?.renderer.info.memory;
-    const row = {i,stage,elapsed,js,...memory,...listeners(),...paint.release(), shared:paint.shared(),
+    const row = {i,stage,cache:caches?.cacheState(),elapsed,js,...memory,...listeners(),...paint.release(), shared:paint.shared(),
       views:paint.views.size, geometries:stats?.geometries,textures:stats?.textures,
       gl:{...glStats,lost:paint.lost}};
     rows.push(row);
@@ -128,6 +130,11 @@ export async function measure() {
     }
     await draw("move",()=>edit().setShapes([{...block,x:8},...shapes.slice(1)]));
     if(edit().shapes[0].x!==8) throw Error("Placement failed");
+    if (caches && (i === 1 || i === 2 || i === 6)) {
+      // Revisit the first design after several closes to expose reconstruction costs.
+      measurements.push(await caches.exerciseMeasurements(i === 2 ? 64 : 0));
+      await sample(i, "measured");
+    }
     if(i%5===2){
       await main.show("alternate",[{...block,id:"alternate",width:36}]);
       await draw("switch",()=>{},"switch"+i);
@@ -223,5 +230,5 @@ export async function measure() {
   texture.dispose();
   await collect();
   await sample(0,"controlReleased");
-  return {rows,frames,pixels,sha256,agent:navigator.userAgent};
+  return {rows,frames,pixels,measurements,sha256,agent:navigator.userAgent};
 }
