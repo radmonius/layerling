@@ -1,0 +1,617 @@
+// Node 24, Playwright supplied by the test host. No application bundle edits.
+import { createRequire, stripTypeScriptTypes } from "node:module";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const [dir, count = "2", mode = "idle"] = process.argv.slice(2);
+const cycles = Number(count);
+assert(["idle", "diagnostic", "controls", "snapshot"].includes(mode));
+assert(Number.isInteger(cycles) && cycles > 0);
+if (mode === "snapshot")
+  assert(process.env.SESSION_SNAPSHOT_DIR, "Use a new private directory outside the checkout");
+const base = "http://127.0.0.1:3188";
+const archive = dir + "/fixture.lyl";
+const { expected, sha256 } = JSON.parse(readFileSync(dir + "/expected.json"));
+assert.equal(createHash("sha256").update(readFileSync(archive)).digest("hex"), sha256);
+assert.equal(sha256, "a7e11b197a0c36fa30202aadfbd73902f8d3993da85e2f9c400fef468c85471f");
+assert.equal(expected.length, 21);
+const weak = stripTypeScriptTypes(
+  readFileSync(new URL("./sessionRetention.ts", import.meta.url), "utf8"),
+).replace("export function", "function");
+const server = await chromium.launchServer({
+  executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
+  args: ["--enable-unsafe-swiftshader", "--enable-precise-memory-info", "--disable-background-networking"],
+  chromiumSandbox: process.env.MEM_CONTAINER !== "1",
+});
+const browser = await chromium.connect(server.wsEndpoint());
+const context = await browser.newContext({
+  viewport: { width: 1100, height: 720 },
+  locale: "en-US",
+  serviceWorkers: "block",
+});
+const emit = (data) => console.log(JSON.stringify(data));
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const page = await context.newPage();
+const cdp = await context.newCDPSession(page);
+await cdp.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
+const rootPid = server.process().pid;
+function rss() {
+  const list = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .map((s) => s.trim().split(/\s+/).map(Number));
+  const tree = (pid) => list.filter((r) => r[1] === pid).reduce((n, [c, , kb]) => n + kb + tree(c), 0);
+  return 1024 * (tree(rootPid) + (list.find((r) => r[0] === rootPid)?.[2] || 0));
+}
+function observe() {
+  const roots = [],
+    versions = [],
+    tracked = sessionRetention();
+  // Renderer metadata and weak roots only. No DevTools frontend or retained Fibers.
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    supportsFiber: true,
+    inject(r) {
+      versions.push([r.version, r.bundleType]);
+      return versions.length;
+    },
+    onCommitFiberRoot(id, root) {
+      if (!roots.some((r) => r.deref() === root)) roots.push(new WeakRef(root));
+    },
+    onCommitFiberUnmount() {},
+    onPostCommitFiberRoot() {},
+    checkDCE() {},
+  };
+  function props(key) {
+    for (const ref of roots) {
+      const queue = [ref.deref()?.current];
+      for (let n = 0; n < queue.length; n++) {
+        const f = queue[n];
+        if (!f) continue;
+        if (f.memoizedProps && Object.hasOwn(f.memoizedProps, key)) return f.memoizedProps;
+        if (f.child) queue.push(f.child);
+        if (f.sibling) queue.push(f.sibling);
+      }
+    }
+  }
+  window.probe = { events: [], versions, props, tracked, roots: () => roots.filter((r) => r.deref()).length };
+  const workers = new Set(),
+    tasks = {},
+    gpu = {},
+    generations = { started: 0, ended: 0 };
+  const original = window.Worker;
+  window.Worker = class extends original {
+    constructor(...args) {
+      super(...args);
+      const info = { pending: new Set(), ref: new WeakRef(this) };
+      workers.add(info);
+      generations.started++;
+      const post = this.postMessage.bind(this),
+        stop = this.terminate.bind(this);
+      this.postMessage = (m, ...rest) => {
+        if (m?.task) {
+          tasks[m.task] = (tasks[m.task] || 0) + 1;
+          if (m.task === "estimate" && window.probe.crash) {
+            window.probe.crash = false;
+            window.probe.events.push("fault");
+            queueMicrotask(() =>
+              this.dispatchEvent(new ErrorEvent("error", { message: "test worker error" })),
+            );
+          }
+          if (m.task === "stepExport" && window.probe.delay) {
+            window.probe.delay = false;
+            info.held = m.requestId;
+          }
+          if (m.requestId != null) info.pending.add(m.requestId);
+        }
+        return post(m, ...rest);
+      };
+      this.addEventListener("message", (event) => {
+        const data = event.data;
+        if (info.held != null && data.requestId === info.held && data.ok === true) {
+          event.stopImmediatePropagation();
+          window.probe.events.push("held");
+          window.probe.release = () => {
+            delete info.held;
+            window.probe.events.push("late");
+            this.dispatchEvent(new MessageEvent("message", { data }));
+            delete window.probe.release;
+          };
+        }
+        if (typeof data?.ok === "boolean") info.pending.delete(data.requestId);
+        if (data?.metrics) info.metrics = data.metrics;
+      });
+      this.terminate = () => {
+        if (info.held != null) window.probe.events.push("terminated");
+        if (workers.delete(info)) generations.ended++;
+        stop();
+      };
+    }
+  };
+  for (const type of ["Buffer", "Texture", "Program", "Framebuffer"]) {
+    for (const op of ["create", "delete"]) {
+      const name = op + type,
+        proto = WebGL2RenderingContext.prototype,
+        fn = proto[name];
+      proto[name] = function (...args) {
+        gpu[name] = (gpu[name] || 0) + 1;
+        return fn.apply(this, args);
+      };
+    }
+  }
+  const before = probe.props;
+  // Keep the existing opt-in panel mounted on each new editor for refs to
+  // the live history index and renderer. Sample on selected small cycles and in controls.
+  const replace = history.replaceState.bind(history);
+  history.replaceState = (data, title, url) => {
+    if (url && String(url).includes("editor=1")) {
+      const next = new URL(url, location.href);
+      next.searchParams.set("memoryDiagnostics", "1");
+      url = next.href;
+    }
+    return replace(data, title, url);
+  };
+  probe.history = () => probe.props("entries");
+  probe.mark = () => {
+    const v = probe.view(),
+      s = v.alignReferenceShapes[0],
+      m = s.importedMesh;
+    tracked.watch("history", probe.history().entries.current);
+    tracked.watch("view", v.diagnosticView);
+    tracked.watch("shape", s);
+    tracked.watch("mesh", m);
+    tracked.watch("positions", m.positions);
+  };
+  probe.view = () => before("onUpdateShape");
+  probe.bar = () => before("onUndo");
+  probe.editor = () => before("initialShapes");
+  probe.summary = () => {
+    const v = probe.view(),
+      editor = probe.editor(),
+      state = v?.diagnosticView?.current?.deref();
+    const w = [...workers].filter((x) => x.ref.deref());
+    return {
+      roots: probe.roots(),
+      project: v?.projectId,
+      editor: editor?.projectId,
+      shapes: v?.shapes.length,
+      views: document.querySelectorAll("canvas").length,
+      tracked: tracked.sample(),
+      gpu,
+      resources: state?.renderer.info.memory,
+      tasks,
+      generations,
+      workers: w.map((x) => ({ pending: x.pending.size, metrics: x.metrics })),
+    };
+  };
+}
+await context.addInitScript(weak + ";(" + observe.toString() + ")()");
+page.on("pageerror", (e) => console.error("page", e.message.slice(0, 180)));
+page.on("crash", () => {
+  console.error("Browser crash");
+  server.close();
+});
+const run = (fn) => page.evaluate(fn);
+const wait = (fn) => page.waitForFunction(fn, undefined, { timeout: 480000 });
+// Linux cgroup v2. Reserve at least 1/8 of a smaller container.
+const limit = Number(readFileSync("/sys/fs/cgroup/memory.max", "utf8"));
+const ceiling = Number.isFinite(limit) ? Math.min(28 * 2 ** 30, limit * 0.875) : 28 * 2 ** 30;
+let peak = 0;
+const timer = setInterval(() => {
+  peak = Math.max(peak, rss());
+  if (Number(readFileSync("/sys/fs/cgroup/memory.current", "utf8")) > ceiling) {
+    console.error("Insufficient headroom");
+    server.close();
+  }
+}, 500);
+try {
+  await page.goto(base + "/?editor=1&memoryDiagnostics=1", { waitUntil: "domcontentloaded" });
+  await wait(() => window.probe.props("onUpdateShape")?.projectId);
+  const version = await run(() => probe.versions);
+  assert.equal(version[0][1], 0);
+  const build = readFileSync("apps/web/.next/BUILD_ID", "utf8").trim();
+  assert((await page.content()).includes(build));
+  emit({ build, version, sha256, cycles, mode, chromium: browser.version() });
+  const active = () => run(() => probe.view()?.projectId);
+  const first = await active();
+  const until = async (fn, arg) => {
+    const h = await page.waitForFunction(fn, arg, { timeout: 480000, polling: 120 });
+    await h.dispose();
+  };
+  const ready = async (id) =>
+    until(
+      (id) =>
+        !!probe.view()?.projectId &&
+        (!id || probe.view().projectId === id) &&
+        !!probe.view().diagnosticView?.current?.deref() &&
+        !!probe.history()?.index,
+      id,
+    );
+  await ready(first);
+  const home = async () => {
+    await run(() => probe.bar().onHome());
+    await until(() => !!probe.props("onOpenProject") && !probe.view()?.projectId);
+  };
+  const open = async (id) => {
+    await page.evaluate((id) => probe.props("onOpenProject").onOpenProject(id), id);
+    await ready(id);
+  };
+  const add = async (kind, x) => {
+    await page.evaluate(
+      ({ kind, x }) =>
+        probe
+          .view()
+          .onAddShape(
+            {
+              id: kind,
+              kind,
+              name: kind,
+              src: "assets/editor/shape-icons-gray/" + kind + ".png",
+              color: "#d41721",
+            },
+            { x, z: 8 },
+          ),
+      { kind, x },
+    );
+    await until((kind) => probe.view().shapes.some((s) => s.kind === kind), kind);
+  };
+  const change = async (name, index) => {
+    const start = Date.now();
+    await page.evaluate((name) => probe.bar()[name](), name);
+    await until((index) => probe.history().index.current === index, index);
+    await run(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
+    return Date.now() - start;
+  };
+  const card = () =>
+    run(() => probe.view().alignReferenceShapes.map((s) => [s.kind, s.x, s.paint?.[0]?.color]));
+  const check = async (i) => {
+    const result = await run(async () => {
+      probe.mark();
+      const s = probe.view().alignReferenceShapes[0],
+        m = s.importedMesh;
+      const hash = async (a) =>
+        Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", Float64Array.from(a).buffer)), (n) =>
+          n.toString(16).padStart(2, "0"),
+        ).join("");
+      return [
+        probe.history().entries.current.length,
+        probe.history().index.current,
+        m.triangleCount,
+        s.x,
+        await hash(m.positions),
+        m.normals ? await hash(m.normals) : null,
+      ];
+    });
+    const e = expected[i];
+    assert.deepEqual(result, [21, i, 500000, e.x, e.positions, e.normals]);
+  };
+  const metric = async (cycle, stage, start) => {
+    const elapsed = Date.now() - start;
+    const [heap, dom, state, targets] = await Promise.all([
+      cdp.send("Runtime.getHeapUsage"),
+      cdp.send("Memory.getDOMCounters"),
+      run(() => probe.summary()),
+      cdp.send("Target.getTargets"),
+    ]);
+    emit({
+      cycle,
+      stage,
+      elapsed,
+      heap,
+      dom,
+      ...state,
+      workerTargets: targets.targetInfos.filter((t) => t.type === "worker").length,
+      rss: rss(),
+    });
+  };
+  const backup = async () => {
+    await run(() => probe.bar().onTopPanel("export"));
+    await until(() => !!probe.props("onExportLyl"));
+    const download = page.waitForEvent("download", { timeout: 90000 });
+    await run(() => probe.props("onExportLyl").onExportLyl("painted", "unlimited", "download"));
+    const bytes = [];
+    for await (const chunk of await (await download).createReadStream()) bytes.push(chunk);
+    return Buffer.concat(bytes);
+  };
+  // Drive the real production callbacks. The recovery file comes from a
+  // fresh download and is deliberately distinct from the stored original.
+  await add("box", 10);
+  await until(() => probe.bar().canPaint);
+  await run(() => probe.bar().onPaint());
+  await until(() => !!probe.view().paintPick);
+  await run(() =>
+    probe
+      .view()
+      .onPaintPick({
+        shapeId: probe.view().shapes[0].id,
+        point: { x: 10, y: 20, z: 8 },
+        normal: { x: 0, y: 1, z: 0 },
+      }),
+  );
+  await until(() => probe.view().shapes[0].paint?.length === 1);
+  await run(() => probe.bar().onPaint());
+  await until(() => !probe.bar().paintActive);
+  await add("ruler", -25);
+  await until(() => probe.history().index.current === 3);
+  const original = await card();
+  const file = await backup();
+  await home();
+  await page
+    .locator("input.hidden-file-input[aria-label]")
+    .first()
+    .setInputFiles({ name: "painted.lyl", mimeType: "application/octet-stream", buffer: file });
+  await ready();
+  const second = await active();
+  assert.notEqual(first, second);
+  assert.deepEqual(await card(), original);
+  assert.equal(await run(() => probe.history().entries.current.length), 4);
+  await home();
+  await open(first);
+  assert.deepEqual(await card(), original);
+  emit({ first, second, restored: original });
+  const diagnose = async () => {
+    await run(() => {
+      const panel = [...document.querySelectorAll("details")].find((d) =>
+        d.querySelector("summary")?.textContent.includes("Memory diagnostics"),
+      );
+      if (!panel) throw Error("Diagnostics unavailable");
+      panel.open = true;
+      [...panel.querySelectorAll("button")].find((b) => b.textContent === "Start").click();
+    });
+    await until(() =>
+      [...document.querySelectorAll("details tr")].some((t) => t.textContent.includes("workerPending")),
+    );
+  };
+  const counters = () =>
+    run(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll("details tbody tr")].map((tr) => [
+          tr.cells[0].textContent,
+          tr.cells[1].textContent,
+        ]),
+      ),
+    );
+  const note = async (i) => {
+    const v = await counters();
+    emit({ i, counters: v });
+    await run(() => {
+      for (const d of document.querySelectorAll("details[open]"))
+        if (d.querySelector("summary")?.textContent.includes("Memory diagnostics")) d.open = false;
+    });
+  };
+  if (mode === "controls") {
+    // Independent disposable profile. Faults do not enter the timed sessions.
+    const alt = await context.newPage();
+    await alt.goto(base + "/?editor=1&project=" + second + "&memoryDiagnostics=1", {
+      waitUntil: "domcontentloaded",
+    });
+    await alt.waitForFunction(
+      () =>
+        probe.view()?.shapes.length === 2 &&
+        probe.view().diagnosticView?.current?.deref()?.renderer.info.memory.geometries > 0,
+      undefined,
+      { timeout: 120000 },
+    );
+    const altCard = () =>
+      alt.evaluate(() => probe.view().shapes.map((s) => [s.kind, s.x, s.paint?.[0]?.color]));
+    assert.deepEqual(await altCard(), original);
+    await metric(0, "twoPages", Date.now());
+    await diagnose();
+    await run(() => probe.bar().onTopPanel("export"));
+    await until(() => !!probe.props("onExportStep"));
+    let deliveries = 0;
+    page.on("download", () => deliveries++);
+    async function step() {
+      const dl = page.waitForEvent("download", { timeout: 120000 });
+      await run(() => probe.props("onExportStep").onExportStep("control", "download"));
+      const bytes = [];
+      for await (const chunk of await (await dl).createReadStream()) bytes.push(chunk);
+      assert.match(Buffer.concat(bytes).toString(), /ISO-10303-21[\s\S]*END-ISO-10303-21/);
+      await until(() => !probe.props("onExportStep")?.stepExporting);
+    }
+    const panel = async () => {
+      if (!(await run(() => !!probe.props("onExportStep"))))
+        await run(() => probe.bar().onTopPanel("export"));
+      await until(() => !!probe.props("onExportStep"));
+    };
+    await step();
+    await metric(0, "step", Date.now());
+    await panel();
+    const volumes = await run(async () => {
+      const estimate = () => probe.props("onExportStep").onEstimatePrint(probe.view().shapes);
+      const before = await estimate();
+      probe.crash = true;
+      const fallback = await estimate();
+      const after = await estimate();
+      return [before, fallback, after];
+    });
+    assert.deepEqual(volumes[0], volumes[1]);
+    assert.deepEqual(volumes[0], volumes[2]);
+    assert(await run(() => probe.events.includes("fault")));
+    await step();
+    await metric(0, "recovered", Date.now());
+    await pause(1200);
+    await note(0);
+    await panel();
+    await run(() => {
+      probe.delay = true;
+      probe.props("onExportStep").onExportStep("cancel", "download");
+    });
+    await until(() => probe.events.includes("held"));
+    await home();
+    await open(second);
+    await until(() => probe.events.includes("terminated"));
+    await run(() => probe.release());
+    await pause(1300);
+    assert.equal(deliveries, 2);
+    assert.deepEqual(await altCard(), original);
+    await alt.close();
+    assert.deepEqual(await card(), original);
+    await metric(0, "cancelled", Date.now());
+    emit({ events: await run(() => probe.events), volumes, deliveries });
+    await run(() => {
+      const v = probe.view();
+      v.onUpdateShape(v.shapes[0].id, { x: 16 });
+    });
+    await until(() => probe.view().shapes[0].x === 16);
+    await pause(8000);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await ready(second);
+    await until(() => probe.view().shapes[0]?.x === 16);
+    const persisted = await card();
+    assert.deepEqual(persisted, [["box", 16, "#ffffff"], original[1]]);
+    emit({ persisted, completed: "controls" });
+  } else if (mode === "snapshot") {
+    // Private, separate attribution run. This changes collection timing.
+    const { openSync, closeSync, writeFileSync } = await import("node:fs");
+    async function capture(name) {
+      const fd = openSync(process.env.SESSION_SNAPSHOT_DIR + "/" + name + ".heapsnapshot", "wx", 0o600);
+      const receive = ({ chunk }) => writeFileSync(fd, chunk);
+      cdp.on("HeapProfiler.addHeapSnapshotChunk", receive);
+      try {
+        await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
+      } finally {
+        cdp.off("HeapProfiler.addHeapSnapshotChunk", receive);
+        closeSync(fd);
+      }
+    }
+    await home();
+    await page
+      .locator("input.hidden-file-input[multiple]")
+      .first()
+      .setInputFiles(archive, { timeout: 480000 });
+    await ready();
+    await until(() => probe.history().index.current === 20);
+    emit({ discarded: await active() });
+    await check(20);
+    await change("onUndo", 19);
+    await check(19);
+    await change("onRedo", 20);
+    await check(20);
+    await home();
+    await open(second);
+    const switched = Date.now();
+    await pause(60000);
+    await cdp.send("HeapProfiler.collectGarbage");
+    await metric(1, "before", switched);
+    await pause(500);
+    await capture("before");
+    await home();
+    await open(first);
+    await pause(10000);
+    await cdp.send("HeapProfiler.collectGarbage");
+    await metric(2, "after", switched);
+    await pause(500);
+    await capture("after");
+  } else {
+    const edit = async (i) => {
+      await until(() => probe.view().shapes.length === 2);
+      const x = (await card())[0][1] + 1;
+      const index = await run(() => probe.history().index.current);
+      await run(() => {
+        const v = probe.view(),
+          s = v.shapes[0];
+        v.onSelectShape(s.id);
+        v.onUpdateShape(s.id, { x: s.x + 1 });
+      });
+      await until((x) => probe.view().shapes[0].x === x, x);
+      await until((index) => probe.history().index.current > index, index);
+      const undo = await change("onUndo", index);
+      assert.equal((await card())[0][1], x - 1);
+      const redo = await change("onRedo", index + 1);
+      const now = await card();
+      assert.deepEqual(now, [
+        ["box", x, "#ffffff"],
+        ["ruler", -25, original[1][2]],
+      ]);
+      const canvas = page.locator(".editor-stage canvas").first();
+      const rect = await canvas.boundingBox();
+      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await page.mouse.wheel(0, i % 2 ? 80 : -80);
+      await pause(450);
+      return { undo, redo, x };
+    };
+    const saved = new Map([
+      [first, original],
+      [second, original],
+    ]);
+    for (let i = 1; i <= cycles; i++) {
+      const large = i % 10 === 0,
+        before = await active(),
+        next = before === first ? second : first;
+      const start = Date.now();
+      if (large) {
+        await home();
+        await page
+          .locator("input.hidden-file-input[multiple]")
+          .first()
+          .setInputFiles(archive, { timeout: 480000 });
+        await ready();
+        await until(
+          () =>
+            probe.view().shapes[0]?.importedMesh?.triangleCount === 500000 &&
+            probe.history().index.current === 20,
+        );
+        const opened = Date.now() - start;
+        await check(20);
+        const steps = i % 20 === 0 ? 20 : 1,
+          undo = [],
+          redo = [];
+        for (let j = 1; j <= steps; j++) {
+          undo.push(await change("onUndo", 20 - j));
+          await check(20 - j);
+        }
+        for (let j = 1; j <= steps; j++) {
+          redo.push(await change("onRedo", 20 - steps + j));
+          await check(20 - steps + j);
+        }
+        emit({ i, opened, undo, redo });
+      } else {
+        assert.deepEqual(await card(), saved.get(before));
+        if (i % 5 === 1) await diagnose();
+        const timing = await edit(i);
+        saved.set(before, await card());
+        if (i % 5 === 1) {
+          await pause(1100);
+          await note(i);
+        }
+        emit({ i, ...timing });
+      }
+      const closedId = await active();
+      await home();
+      assert.equal(await run(() => probe.editor().projectId), closedId);
+      await metric(i, "hidden", Date.now());
+      const switchStart = Date.now();
+      await open(next);
+      const end = Date.now();
+      await metric(i, "switched", end);
+      assert.deepEqual(await card(), saved.get(next));
+      emit({ i, switchMs: end - switchStart, large });
+      const times = cycles < 10 ? [1800] : [1800, 10000, 60000];
+      for (const t of times) {
+        await pause(Math.max(0, end + t - Date.now()));
+        await metric(i, String(t), end);
+      }
+      if (mode === "diagnostic" && i % 5 === 0) {
+        await cdp.send("HeapProfiler.collectGarbage");
+        await pause(500);
+        await metric(i, "collected", end);
+      }
+    }
+    emit({ completed: cycles, peak });
+  }
+} catch (e) {
+  console.error(
+    await run(() => [
+      location.href,
+      probe.summary(),
+      probe.history()?.index?.current,
+      document.body.innerText.slice(-200),
+    ]).catch(() => null),
+  );
+  throw e;
+} finally {
+  clearInterval(timer);
+  await server.close();
+}
