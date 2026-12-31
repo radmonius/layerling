@@ -2,7 +2,7 @@ import { diagnostics, heapBytes, type Metrics } from "@/lib/memoryDiagnostics";
 import * as jobs from "@/lib/geometryWorker";
 import type { WorkplaneShape } from "@/types/layerling";
 
-const block: WorkplaneShape = {
+export const block: WorkplaneShape = {
   id: "0", name: "Block", kind: "box", x: 0, z: 0, color: "#3366cc",
   width: 20, depth: 20, height: 20, size: 20, rotation: 0,
 };
@@ -61,7 +61,9 @@ export async function measure() {
       }
       if (!jobs.releaseIdleGeometryWorker()) throw Error("Expected idle worker");
     }
-    return { rows, samples, hash };
+    diagnostics.sample("released");
+    const { current, highWater } = diagnostics.report();
+    return { rows, samples, hash, current, highWater };
   } finally {
     diagnostics.stop();
   }

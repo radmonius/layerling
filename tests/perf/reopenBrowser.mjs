@@ -12,10 +12,12 @@ const paintSwitch = process.argv[3] === "--paint-switch";
 const caches = paintSwitch || process.argv[3] === "--caches";
 const sessions = caches || process.argv[3] === "--sessions";
 const rendering = sessions || process.argv[3] === "--rendering";
-const stepWorker = process.argv[3] === "--step-worker";
+const startupFault = process.argv[3] === "--worker-init-fault";
+const workerFault = startupFault || process.argv[3] === "--worker-fault";
+const stepWorker = workerFault || process.argv[3] === "--step-worker";
 const stepPage = process.argv[3] === "--step-page";
 const kernels = rendering || stepPage || stepWorker || process.argv[3] === "--kernels";
-const page = sessions ? "sessionPage" : rendering ? "renderPage" : stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
+const page = workerFault ? "workerFaultPage" : sessions ? "sessionPage" : rendering ? "renderPage" : stepPage ? "stepPage" : stepWorker ? "stepWorkerPage" : kernels ? "kernelPage" : "reopenPage";
 const probe = kernels ? (await import("./kernelProbe.mjs")).kernelProbe : null;
 const render = rendering ? (await import("./renderProbe.mjs")).renderProbe : null;
 let phasePeak = 0, lastRss = 0;
@@ -35,6 +37,19 @@ const server = await createServer({
       // Emulate Next.js build ID substitution for both the page and the decompression worker.
       if (id.endsWith("/lib/buildStamp.ts")) return code.replace("process.env.NEXT_PUBLIC_BUILD_ID", JSON.stringify("benchmark"));
       if (render) return render(code, id, caches) ?? probe(code, id, false);
+      if (startupFault && id.endsWith("/lib/geometryWorker.ts")) {
+        code = code.replace("const response = event.data;", 'const response = event.data; if (response.message === "setup trap") globalThis.setupFailed = true;');
+      }
+      if (startupFault && id.endsWith("/lib/editorMeshCore.ts")) {
+        code = code.replace("runtime.setup();", 'if (globalThis.failSetup) throw new WebAssembly.RuntimeError("setup trap"); runtime.setup();');
+      }
+      if (workerFault && id.includes("/workers/geometry.worker.ts")) {
+        // After one successful STEP operation, fail before the next task starts.
+        const mark = "let result: unknown;";
+        if (!code.includes(mark)) throw Error("Missing fault injection site");
+        if (startupFault) code = code.replace("const request = event.data;", 'const request = event.data; globalThis.failSetup = request.task === "warm";');
+        else code = code.replace(mark, 'if (request.requestId === 2) throw new WebAssembly.RuntimeError("test trap"); ' + mark);
+      }
       if (probe) return probe(code, id, stepWorker);
       if (!id.endsWith("/lib/lylProject.ts")) return;
       for (const [stage, anchor] of [
@@ -61,6 +76,7 @@ const server = await createServer({
           return;
         }
         if (kernels && req.url?.startsWith("/occt/")) req.url = req.url.split("?")[0];
+        if (workerFault && req.url === "/init-fault") { res.end(JSON.stringify(startupFault)); return; }
         if (sessions && req.url === "/cache-mode") { res.end(JSON.stringify(paintSwitch ? "paint" : caches)); return; }
         if (sessions && req.url === "/session-size") { res.end(process.argv[4] ?? "20"); return; }
         if (rendering && req.url?.startsWith("/stage?")) { console.error(decodeURIComponent(req.url)); res.end(); return; }
