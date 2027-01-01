@@ -1706,6 +1706,9 @@ export default function Home() {
   // muss dann neu gefragt werden, sie haengt an keinem Ordner.
   const [sharedSearchNonce, setSharedSearchNonce] = useState(0);
   const [projectShapesById, setProjectShapesById] = useState<Record<string, ProjectShapeCacheEntry>>({});
+  // Long-lived editor callbacks share the page's closure. Capture only the
+  // scalar needed by the loading effects, never a render's full history map.
+  const activeCacheRevision = activeProjectId ? projectShapesById[activeProjectId]?.revision : undefined;
   const projectShapesByIdRef = useRef(projectShapesById);
   // Shapes a very old version kept beside the list of designs: they stay in that list until they are stored as a
   // design of their own, and a design among them is not opened before its entry is made.
@@ -2698,8 +2701,7 @@ export default function Home() {
     if (!mounted || !activeProjectId) return;
     const activeProject = projects.find((project) => project.id === activeProjectId);
     if (!activeProject) return;
-    const cached = projectShapesById[activeProjectId];
-    if (cached && cached.revision >= (activeProject.revision ?? 0)) return;
+    if (activeCacheRevision !== undefined && activeCacheRevision >= (activeProject.revision ?? 0)) return;
     // Its shapes are still being brought into form (a very old design): this runs again when they are there, and no
     // opening mark is set that nothing would take away.
     if (legacyShapesAwaitedRef.current && legacyShapesPendingRef.current[activeProjectId]) return;
@@ -2709,7 +2711,7 @@ export default function Home() {
     markDesignOpening(window.localStorage, activeProjectId);
     const serverParts = serverPartsOf(activeProjectId);
     const known = activeProject.sharedProject !== undefined && serverParts.recorded();
-    const mayBeOnlyHere = cached !== undefined && activeProject.sharedProject !== undefined && isOnlyHere(activeProjectId);
+    const mayBeOnlyHere = activeCacheRevision !== undefined && activeProject.sharedProject !== undefined && isOnlyHere(activeProjectId);
     void Promise.all([loadProjectShapes(activeProjectId), loadEditorHistory()])
       .then(async ([record]) => {
         const read = record ? projectShapeCacheEntry(Math.max(record.revision, 1), record.shapes ?? [], record.history, record.historyIndex, record.assets, record.attachments) : null;
@@ -2848,8 +2850,7 @@ export default function Home() {
     if (!editorLoading || view !== "editor") return;
     if (activeProjectId) {
       const activeProject = projects.find((project) => project.id === activeProjectId);
-      const activeEntry = projectShapesById[activeProjectId];
-      if (!activeProject || !activeEntry) return;
+      if (!activeProject || activeCacheRevision === undefined) return;
     }
 
     const elapsed = Date.now() - editorLoadingStartedAtRef.current;
@@ -5485,7 +5486,7 @@ export default function Home() {
     if (!source) return;
     setDashboardNotice(t("notice.duplicating", { name: source.name }));
     try {
-      const stored = projectShapesById[projectId] ?? await loadProjectShapes(projectId);
+      const stored = projectShapesByIdRef.current[projectId] ?? await loadProjectShapes(projectId);
       if (!stored) throw new Error(t("notice.projectShapesLoadFailed"));
       const now = Date.now();
       const { sharedProject: _bound, ...carried } = source;
@@ -5715,15 +5716,20 @@ export default function Home() {
   const activeProject = activeProjectId ? projects.find((project) => project.id === activeProjectId) ?? null : null;
   const activeProjectShapeEntry = activeProjectId ? projectShapesById[activeProjectId] : null;
   const canRenderEditor = !activeProjectId || (Boolean(activeProject) && Boolean(activeProjectShapeEntry));
-  const projectDebugSummary = projects.map((project) => ({
-    id: project.id,
-    revision: project.revision,
-    shapes: project.shapes,
-    designShapes: projectShapesById[project.id]?.shapes.length ?? null,
-    thumbnail: Boolean(project.thumbnailUrl),
-    workspace: Boolean(project.workspace),
-    snapGrid: project.snapGrid ?? null,
-  }));
+  // A map callback here would capture the entire cache in the same scope
+  // as long-lived editor callbacks, even after idle designs leave state.
+  const projectDebugSummary = [];
+  for (const project of projects) {
+    projectDebugSummary.push({
+      id: project.id,
+      revision: project.revision,
+      shapes: project.shapes,
+      designShapes: projectShapesById[project.id]?.shapes.length ?? null,
+      thumbnail: Boolean(project.thumbnailUrl),
+      workspace: Boolean(project.workspace),
+      snapGrid: project.snapGrid ?? null,
+    });
+  }
 
   return (
     <>

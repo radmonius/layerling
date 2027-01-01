@@ -3,15 +3,18 @@ import { createRequire, stripTypeScriptTypes } from "node:module";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { processMemory } from "./processMemory.mjs";
 import assert from "node:assert/strict";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [dir, count = "2", mode = "idle"] = process.argv.slice(2);
 const cycles = Number(count);
-assert(["idle", "diagnostic", "controls", "snapshot"].includes(mode));
+assert(
+  ["idle", "diagnostic", "controls", "snapshot", "retention", "extended", "saves", "history"].includes(mode),
+);
 assert(Number.isInteger(cycles) && cycles > 0);
 if (mode === "snapshot")
   assert(process.env.SESSION_SNAPSHOT_DIR, "Use a new private directory outside the checkout");
-const base = "http://127.0.0.1:3188";
+const base = "http://127.0.0.1:" + Number(process.env.SESSION_PORT || 3188);
 const archive = dir + "/fixture.lyl";
 const { expected, sha256 } = JSON.parse(readFileSync(dir + "/expected.json"));
 assert.equal(createHash("sha256").update(readFileSync(archive)).digest("hex"), sha256);
@@ -76,6 +79,84 @@ function observe() {
     }
   }
   window.probe = { events: [], versions, props, tracked, roots: () => roots.filter((r) => r.deref()).length };
+  // Record identifiers and revision numbers, never transaction values.
+  const writes = [];
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (value, ...args) {
+    if (value?.lylPackage && value.id) {
+      const item = { id: value.id, revision: value.revision, status: "pending", time: performance.now() };
+      writes.push(item);
+      for (const name of ["complete", "abort"])
+        this.transaction.addEventListener(
+          name,
+          () => {
+            item.status = name;
+            item.end = performance.now();
+          },
+          { once: true },
+        );
+      if (value.id === probe.previous && probe.testWrite) {
+        const tx = this.transaction;
+        if (probe.testWrite === "abort") {
+          tx.abort();
+          probe.intercepted = true;
+          return;
+        }
+        const notify = tx.oncomplete;
+        tx.oncomplete = function (event) {
+          probe.intercepted = true;
+          probe.acknowledge = () => {
+            delete probe.acknowledge;
+            delete probe.testWrite;
+            notify.call(tx, event);
+          };
+        };
+      }
+    }
+    return put.call(this, value, ...args);
+  };
+  const contexts = { created: 0, lost: 0 };
+  const seen = new WeakSet();
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+    const context = getContext.call(this, type, ...args);
+    if (type === "webgl2" && context && !seen.has(context)) {
+      seen.add(context);
+      contexts.created++;
+      this.addEventListener("webglcontextlost", () => contexts.lost++, { once: true });
+    }
+    return context;
+  };
+  function ownership() {
+    const id = probe.previous;
+    if (!id) return { contexts };
+    const card = JSON.parse(document.querySelector("[data-codex-projects]").textContent).find(
+      (x) => x.id === id,
+    );
+    const mapRevisions = [];
+    // Examine the page component's state and alternate without retaining either.
+    for (const ref of roots) {
+      const q = [ref.deref()?.current];
+      for (let j = 0; j < q.length; j++) {
+        const f = q[j];
+        if (!f) continue;
+        if (f.child) q.push(f.child);
+        if (f.sibling) q.push(f.sibling);
+        if (f.tag !== 0) continue;
+        for (const [kind, node] of [
+          ["current", f],
+          ["alternate", f.alternate],
+        ]) {
+          for (let h = node?.memoizedState; h; h = h.next) {
+            const entry = h.memoizedState?.[id];
+            if (Array.isArray(entry?.history))
+              mapRevisions.push([kind, entry.revision, entry.history.length]);
+          }
+        }
+      }
+    }
+    return { contexts, card, mapRevisions, writes: writes.filter((w) => w.id === id) };
+  }
   const workers = new Set(),
     tasks = {},
     gpu = {},
@@ -172,6 +253,7 @@ function observe() {
       state = v?.diagnosticView?.current?.deref();
     const w = [...workers].filter((x) => x.ref.deref());
     return {
+      ownership: ownership(),
       roots: probe.roots(),
       project: v?.projectId,
       editor: editor?.projectId,
@@ -210,7 +292,7 @@ try {
   await wait(() => window.probe.props("onUpdateShape")?.projectId);
   const version = await run(() => probe.versions);
   assert.equal(version[0][1], 0);
-  const build = readFileSync("apps/web/.next/BUILD_ID", "utf8").trim();
+  const build = readFileSync(process.env.SESSION_BUILD_ID_FILE || "apps/web/.next/BUILD_ID", "utf8").trim();
   assert((await page.content()).includes(build));
   emit({ build, version, sha256, cycles, mode, chromium: browser.version() });
   const active = () => run(() => probe.view()?.projectId);
@@ -302,6 +384,7 @@ try {
       dom,
       ...state,
       workerTargets: targets.targetInfos.filter((t) => t.type === "worker").length,
+      processes: processMemory(rootPid),
       rss: rss(),
     });
   };
@@ -380,7 +463,106 @@ try {
         if (d.querySelector("summary")?.textContent.includes("Memory diagnostics")) d.open = false;
     });
   };
-  if (mode === "controls") {
+  if (mode === "history") {
+    // Save with a nonempty redo stack, then discard the entire page.
+    await home();
+    await page
+      .locator("input.hidden-file-input[multiple]")
+      .first()
+      .setInputFiles(archive, { timeout: 480000 });
+    await ready();
+    await until(() => probe.history().index.current === 20);
+    const big = await active();
+    await check(20);
+    await change("onUndo", 19);
+    await check(19);
+    await run(() => {
+      probe.previous = probe.view().projectId;
+    });
+    await home();
+    await open(second);
+    await until(
+      () =>
+        probe.summary().ownership.card?.designShapes === null &&
+        probe.summary().ownership.writes.at(-1)?.status === "complete",
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await ready(second);
+    await home();
+    await open(big);
+    await check(19);
+    await change("onRedo", 20);
+    await check(20);
+    for (let j = 19; j >= 0; j--) {
+      await change("onUndo", j);
+      await check(j);
+    }
+    for (let j = 1; j <= 20; j++) {
+      await change("onRedo", j);
+      await check(j);
+    }
+    emit({ completed: "history", restoredIndex: 19, states: 21 });
+  } else if (mode === "saves") {
+    // Hold the completion callback, not the IDB transaction or its data.
+    // The application must keep the in-flight queue's copy until notified.
+    for (const [fault, x] of [
+      ["hold", 16],
+      ["abort", 18],
+    ]) {
+      await page.evaluate(
+        ({ fault, x }) => {
+          probe.previous = probe.view().projectId;
+          probe.testWrite = fault;
+          probe.intercepted = false;
+          const v = probe.view();
+          v.onUpdateShape(v.shapes[0].id, { x });
+        },
+        { fault, x },
+      );
+      await page.waitForFunction(() => probe.intercepted, null, { timeout: 30000 });
+      await home();
+      await open(second);
+      await pause(1200);
+      await metric(1, fault, Date.now());
+      assert.equal(await run(() => probe.summary().ownership.card.designShapes), 2);
+      if (fault === "hold") {
+        await run(() => probe.acknowledge());
+        await page.waitForFunction(() => probe.summary().ownership.card.designShapes === null, null, {
+          timeout: 30000,
+        });
+        await metric(1, "acknowledged", Date.now());
+      }
+      await home();
+      await open(first);
+      assert.equal((await card())[0][1], x);
+      assert.equal(await run(() => probe.history().entries.current.length), fault === "hold" ? 5 : 6);
+      await run(() => {
+        delete probe.testWrite;
+      });
+    }
+    await run(() => {
+      const v = probe.view();
+      v.onUpdateShape(v.shapes[0].id, { x: 19 });
+    });
+    await page.waitForFunction(() => probe.summary().ownership.writes.at(-1)?.status === "complete", null, {
+      timeout: 30000,
+    });
+    await pause(1200);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await ready(first);
+    assert.deepEqual(await card(), [["box", 19, "#ffffff"], original[1]]);
+    assert.equal(await run(() => probe.history().entries.current.length), 7);
+    for (const [index, x] of [
+      [5, 18],
+      [4, 16],
+      [5, 18],
+      [6, 19],
+    ]) {
+      await change(index < (await run(() => probe.history().index.current)) ? "onUndo" : "onRedo", index);
+      assert.equal((await card())[0][1], x);
+    }
+    emit({ completed: "saves" });
+  } else if (mode === "controls") {
     // Independent disposable profile. Faults do not enter the timed sessions.
     const alt = await context.newPage();
     await alt.goto(base + "/?editor=1&project=" + second + "&memoryDiagnostics=1", {
@@ -462,6 +644,48 @@ try {
     const persisted = await card();
     assert.deepEqual(persisted, [["box", 16, "#ffffff"], original[1]]);
     emit({ persisted, completed: "controls" });
+  } else if (mode === "retention") {
+    await home();
+    const started = Date.now();
+    await page
+      .locator("input.hidden-file-input[multiple]")
+      .first()
+      .setInputFiles(archive, { timeout: 480000 });
+    await ready();
+    await until(() => probe.history().index.current === 20);
+    const opened = Date.now() - started;
+    await check(20);
+    const undo = await change("onUndo", 19);
+    await check(19);
+    const redo = await change("onRedo", 20);
+    await check(20);
+    await run(() => {
+      probe.previous = probe.view().projectId;
+    });
+    await home();
+    await metric(0, "hidden", Date.now());
+    const t = Date.now();
+    await open(second);
+    const start = Date.now();
+    emit({ opened, undo, redo, switchMs: start - t });
+    for (const ms of [0, 1800, 10000, 30000, 60000]) {
+      await pause(Math.max(0, start + ms - Date.now()));
+      await metric(1, String(ms), start);
+    }
+    const collect = async (stage) => {
+      await cdp.send("HeapProfiler.collectGarbage");
+      await pause(500);
+      await metric(1, stage, start);
+    };
+    await collect("collected");
+    await home();
+    await pause(1000);
+    await collect("dashboard");
+    await open(first);
+    await pause(4000);
+    await collect("next");
+    assert.deepEqual(await card(), original);
+    emit({ completed: 1, peak });
   } else if (mode === "snapshot") {
     // Private, separate attribution run. This changes collection timing.
     const { openSync, closeSync, writeFileSync } = await import("node:fs");
@@ -553,6 +777,9 @@ try {
             probe.view().shapes[0]?.importedMesh?.triangleCount === 500000 &&
             probe.history().index.current === 20,
         );
+        await run(() => {
+          probe.previous = probe.view().projectId;
+        });
         const opened = Date.now() - start;
         await check(20);
         const steps = i % 20 === 0 ? 20 : 1,
@@ -588,12 +815,12 @@ try {
       await metric(i, "switched", end);
       assert.deepEqual(await card(), saved.get(next));
       emit({ i, switchMs: end - switchStart, large });
-      const times = cycles < 10 ? [1800] : [1800, 10000, 60000];
+      const times = cycles < 10 || (mode === "extended" && i % 5 !== 0) ? [1800] : [1800, 10000, 60000];
       for (const t of times) {
         await pause(Math.max(0, end + t - Date.now()));
         await metric(i, String(t), end);
       }
-      if (mode === "diagnostic" && i % 5 === 0) {
+      if ((mode === "diagnostic" || mode === "extended") && i % 5 === 0) {
         await cdp.send("HeapProfiler.collectGarbage");
         await pause(500);
         await metric(i, "collected", end);
