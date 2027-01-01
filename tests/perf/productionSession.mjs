@@ -1,6 +1,9 @@
 // Node 24, Playwright supplied by the test host. No application bundle edits.
 import { createRequire, stripTypeScriptTypes } from "node:module";
-import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { storageSample, checkStoredHistory } from "./storageSession.mjs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { processMemory } from "./processMemory.mjs";
@@ -9,7 +12,19 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const [dir, count = "2", mode = "idle"] = process.argv.slice(2);
 const cycles = Number(count);
 assert(
-  ["idle", "diagnostic", "controls", "snapshot", "retention", "extended", "saves", "history"].includes(mode),
+  [
+    "idle",
+    "diagnostic",
+    "controls",
+    "snapshot",
+    "retention",
+    "extended",
+    "saves",
+    "history",
+    "temporary",
+    "persistent",
+    "fixed",
+  ].includes(mode),
 );
 assert(Number.isInteger(cycles) && cycles > 0);
 if (mode === "snapshot")
@@ -23,23 +38,54 @@ assert.equal(expected.length, 21);
 const weak = stripTypeScriptTypes(
   readFileSync(new URL("./sessionRetention.ts", import.meta.url), "utf8"),
 ).replace("export function", "function");
-const server = await chromium.launchServer({
+const storageMode = ["temporary", "persistent", "fixed"].includes(mode);
+const persistent = storageMode && mode !== "temporary";
+const profile = persistent
+  ? mkdtempSync(join(process.env.SESSION_PROFILE_PARENT || tmpdir(), "layerling-"))
+  : null;
+if (storageMode) assert(cycles % 10 === 0);
+const launchOptions = {
   executablePath: process.env.CHROME_BIN || "/usr/bin/chromium",
   args: ["--enable-unsafe-swiftshader", "--enable-precise-memory-info", "--disable-background-networking"],
   chromiumSandbox: process.env.MEM_CONTAINER !== "1",
-});
-const browser = await chromium.connect(server.wsEndpoint());
-const context = await browser.newContext({
+};
+const contextOptions = {
   viewport: { width: 1100, height: 720 },
   locale: "en-US",
   serviceWorkers: "block",
-});
+};
 const emit = (data) => console.log(JSON.stringify(data));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const page = await context.newPage();
-const cdp = await context.newCDPSession(page);
-await cdp.send("Storage.clearDataForOrigin", { origin: base, storageTypes: "all" });
-const rootPid = server.process().pid;
+let browser, context, page, cdp, rootPid;
+async function launch() {
+  if (persistent) {
+    context = await chromium.launchPersistentContext(profile, { ...launchOptions, ...contextOptions });
+    browser = context.browser();
+  } else {
+    browser = await chromium.launch(launchOptions);
+    context = await browser.newContext(contextOptions);
+  }
+  const session = await browser.newBrowserCDPSession();
+  rootPid = (await session.send("SystemInfo.getProcessInfo")).processInfo.find(
+    (p) => p.type === "browser",
+  ).id;
+  await session.detach();
+  await context.addInitScript(weak + ";(" + observe.toString() + ")()");
+  // Use a fresh page so init scripts run once, even with session restore.
+  const blanks = context.pages();
+  page = await context.newPage();
+  for (const blank of blanks) {
+    assert.equal(blank.url(), "about:blank");
+    await blank.close();
+  }
+  cdp = await context.newCDPSession(page);
+  page.on("pageerror", (e) => console.error("page", e.message.slice(0, 180)));
+  page.on("crash", () => {
+    console.error("Browser crash");
+    browser.close();
+  });
+}
+await launch();
 function rss() {
   const list = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" })
     .trim()
@@ -268,12 +314,6 @@ function observe() {
     };
   };
 }
-await context.addInitScript(weak + ";(" + observe.toString() + ")()");
-page.on("pageerror", (e) => console.error("page", e.message.slice(0, 180)));
-page.on("crash", () => {
-  console.error("Browser crash");
-  server.close();
-});
 const run = (fn) => page.evaluate(fn);
 const wait = (fn) => page.waitForFunction(fn, undefined, { timeout: 480000 });
 // Linux cgroup v2. Reserve at least 1/8 of a smaller container.
@@ -284,7 +324,7 @@ const timer = setInterval(() => {
   peak = Math.max(peak, rss());
   if (Number(readFileSync("/sys/fs/cgroup/memory.current", "utf8")) > ceiling) {
     console.error("Insufficient headroom");
-    server.close();
+    browser.close();
   }
 }, 500);
 try {
@@ -385,6 +425,7 @@ try {
       ...state,
       workerTargets: targets.targetInfos.filter((t) => t.type === "worker").length,
       processes: processMemory(rootPid),
+      storage: storageMode ? await storageSample(page) : undefined,
       rss: rss(),
     });
   };
@@ -760,6 +801,28 @@ try {
       [first, original],
       [second, original],
     ]);
+    const largeIds = [];
+    if (mode === "fixed") {
+      await home();
+      await page
+        .locator("input.hidden-file-input[multiple]")
+        .first()
+        .setInputFiles(archive, { timeout: 480000 });
+      await ready();
+      await until(() => probe.history().index.current === 20);
+      await check(20);
+      largeIds.push(await active());
+      await run(() => {
+        probe.previous = probe.view().projectId;
+      });
+      await home();
+      await open(first);
+      await until(() => probe.summary().ownership.card?.designShapes === null);
+    }
+    if (storageMode) {
+      await pause(5000);
+      await metric(0, "start", Date.now());
+    }
     for (let i = 1; i <= cycles; i++) {
       const large = i % 10 === 0,
         before = await active(),
@@ -767,11 +830,15 @@ try {
       const start = Date.now();
       if (large) {
         await home();
-        await page
-          .locator("input.hidden-file-input[multiple]")
-          .first()
-          .setInputFiles(archive, { timeout: 480000 });
-        await ready();
+        if (mode === "fixed") await open(largeIds[0]);
+        else {
+          await page
+            .locator("input.hidden-file-input[multiple]")
+            .first()
+            .setInputFiles(archive, { timeout: 480000 });
+          await ready();
+          if (storageMode) largeIds.push(await active());
+        }
         await until(
           () =>
             probe.view().shapes[0]?.importedMesh?.triangleCount === 500000 &&
@@ -782,7 +849,7 @@ try {
         });
         const opened = Date.now() - start;
         await check(20);
-        const steps = i % 20 === 0 ? 20 : 1,
+        const steps = !storageMode && i % 20 === 0 ? 20 : 1,
           undo = [],
           redo = [];
         for (let j = 1; j <= steps; j++) {
@@ -815,16 +882,76 @@ try {
       await metric(i, "switched", end);
       assert.deepEqual(await card(), saved.get(next));
       emit({ i, switchMs: end - switchStart, large });
-      const times = cycles < 10 || (mode === "extended" && i % 5 !== 0) ? [1800] : [1800, 10000, 60000];
+      const times = storageMode
+        ? large
+          ? [1800, 10000, 60000]
+          : [1800]
+        : cycles < 10 || (mode === "extended" && i % 5 !== 0)
+          ? [1800]
+          : [1800, 10000, 60000];
       for (const t of times) {
         await pause(Math.max(0, end + t - Date.now()));
         await metric(i, String(t), end);
       }
-      if ((mode === "diagnostic" || mode === "extended") && i % 5 === 0) {
+      if ((storageMode || mode === "diagnostic" || mode === "extended") && i % 5 === 0) {
+        if (storageMode && large) await until(() => probe.summary().ownership.card?.designShapes === null);
         await cdp.send("HeapProfiler.collectGarbage");
         await pause(500);
         await metric(i, "collected", end);
       }
+    }
+    if (storageMode) {
+      const current = await active();
+      await metric(cycles, "beforeRestart", Date.now());
+      const stored = await storageSample(page);
+      const ids = [first, second, ...largeIds];
+      assert.deepEqual([...stored.keys].sort(), ids.slice().sort());
+      if (!persistent) {
+        // The next process cannot reopen an ephemeral profile.
+        await home();
+        for (const id of largeIds) {
+          await open(id);
+          await check(20);
+          await checkStoredHistory(page, expected);
+          await home();
+        }
+        await open(current);
+        await pause(5000);
+      }
+      const prior = rootPid;
+      // Chromium can restore the last tab on launch. Avoid an uninstrumented
+      // second editor racing the measured load and triggering tab protection.
+      await page.goto("about:blank");
+      await context.close();
+      await browser.close();
+      await launch();
+      assert.notEqual(rootPid, prior);
+      // A bare editor creates a new design. Reopen the same small project on disk.
+      const project = persistent ? "&project=" + encodeURIComponent(current) : "";
+      await page.goto(base + "/?editor=1&memoryDiagnostics=1" + project, { waitUntil: "domcontentloaded" });
+      await ready(persistent ? current : undefined);
+      await pause(5000);
+      await metric(cycles, "restarted", Date.now());
+      const fresh = await storageSample(page);
+      assert.equal(await run(() => probe.versions[0][1]), 0);
+      if (persistent) {
+        assert.deepEqual(fresh.keys, stored.keys);
+        await home();
+        for (const [id, value] of saved) {
+          await open(id);
+          assert.deepEqual(await card(), value);
+          await home();
+        }
+        for (const id of largeIds) {
+          await open(id);
+          await check(20);
+          await checkStoredHistory(page, expected);
+          await home();
+        }
+      } else {
+        assert(!ids.some((id) => fresh.keys.includes(id)));
+      }
+      emit({ verified: largeIds.length, persistent, states: 21 });
     }
     emit({ completed: cycles, peak });
   }
@@ -840,5 +967,5 @@ try {
   throw e;
 } finally {
   clearInterval(timer);
-  await server.close();
+  await browser.close();
 }
