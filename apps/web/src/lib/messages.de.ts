@@ -8256,6 +8256,7 @@ export const MESSAGES_DE: Record<MessageKey, string> = {
   "notice.openedServerProject": "Serverentwurf {name} geöffnet - Änderungen werden dort automatisch gesichert.",
   "notice.openedStudentCopy": "Kopie von {name} ({student}) geöffnet - der Entwurf des Schülers bleibt, wie er ist.",
   "error.newerDesign": "Dieser Entwurf wurde mit layerling {saved} gespeichert, du hast {current}. Er enthält etwas, das diese Version noch nicht kennt. Lade die Seite neu, dann kommt die neueste Version; in der installierten App oder auf einem eigenen Server steht vielleicht ein Update an.",
+  "error.lylTooDeep": "Die Daten in diesem Projekt sind zu tief verschachtelt. Das Projekt lässt sich deshalb nicht öffnen.",
   "notice.newerDesignOpened": "Er wurde mit layerling {saved} gespeichert, du hast {current}: Neueres wie eigene Schriften kann hier anders aussehen. Lade die Seite neu, dann kommt die neueste Version.",
   "notice.openedLocalProject": "{name} als neuen lokalen Entwurf geöffnet",
   "notice.savedToServer": "{name} auf dem Server gespeichert",

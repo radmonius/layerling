@@ -8236,6 +8236,7 @@ export const MESSAGES_HU: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "Szerveren lévő terv megnyitva: {name} – a változások automatikusan oda mentődnek.",
   "notice.openedStudentCopy": "Megnyitva {name} másolata ({student}) - a tanuló terve változatlan marad.",
   "error.newerDesign": "Ezt a tervet a layerling {saved} verziójával mentették, neked pedig a {current} van meg. Olyasmit tartalmaz, amit ez a verzió még nem ismer. Töltsd újra az oldalt a legújabb verzióért; lehet, hogy a telepített alkalmazást vagy a saját szerveredet is frissíteni kell.",
+  "error.lylTooDeep": "A projekt nem nyitható meg, mert az adatai túl mélyen vannak egymásba ágyazva.",
   "notice.newerDesignOpened": "A layerling {saved} verziójával mentették, neked pedig a {current} van meg: az újabb dolgok, például a saját betűtípusok, itt másképp nézhetnek ki. Töltsd újra az oldalt a legújabb verzióért.",
   "notice.openedLocalProject": "Megnyitva új helyi tervként: {name}",
   "notice.savedToServer": "Mentve a szerverre: {name}",

@@ -8813,6 +8813,7 @@ export const MESSAGES_UK: Partial<Record<MessageKey | PluralMessageKey, string>>
   "notice.openedServerProject": "Відкрито проєкт із сервера: {name} – зміни зберігаються там автоматично.",
   "notice.openedStudentCopy": "Відкрито копію проєкту: {name} ({student}) – проєкт учня лишається без змін.",
   "error.newerDesign": "Цей проєкт збережено в layerling {saved}, а у вас {current}. Він містить те, чого ця версія ще не знає. Перезавантажте сторінку, щоб отримати найновішу версію; встановлений застосунок або власний сервер, можливо, треба оновити.",
+  "error.lylTooDeep": "Не вдалося відкрити проєкт через надто багато рівнів вкладеності даних.",
   "notice.newerDesignOpened": "Його збережено в layerling {saved}, а у вас {current}: новіші речі, наприклад власні шрифти, можуть виглядати тут інакше. Перезавантажте сторінку, щоб отримати найновішу версію.",
   "notice.openedLocalProject": "Відкрито як новий локальний проєкт: {name}",
   "notice.savedToServer": "Збережено на сервер: {name}",

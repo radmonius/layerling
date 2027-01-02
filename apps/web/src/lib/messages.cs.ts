@@ -8431,6 +8431,7 @@ export const MESSAGES_CS: Record<MessageKey, string> & Partial<Record<PluralMess
   "notice.openedServerProject": "Otevřen serverový projekt {name}; změny se tam automaticky ukládají.",
   "notice.openedStudentCopy": "Otevřena kopie návrhu {name} ({student}) - návrh studenta zůstane, jak je.",
   "error.newerDesign": "Projekt byl uložen layerlingem {saved}, ale používáte {current}. Obsahuje funkce, které tato verze ještě nezná. Načtěte stránku znovu pro nejnovější verzi; nainstalovaná aplikace nebo vlastní server mohou vyžadovat aktualizaci.",
+  "error.lylTooDeep": "Projekt nelze otevřít, protože jeho data jsou příliš hluboko vnořená.",
   "notice.newerDesignOpened": "Projekt byl uložen layerlingem {saved}, ale používáte {current}. Novější prvky, například vlastní písma, mohou vypadat jinak. Načtěte stránku znovu pro nejnovější verzi.",
   "notice.openedLocalProject": "{name} otevřeno jako nový místní projekt",
   "notice.savedToServer": "{name} uloženo na server",

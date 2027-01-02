@@ -8230,6 +8230,7 @@ export const MESSAGES_PT_PT: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "Projeto {name} do servidor aberto. As alterações são guardadas automaticamente no servidor.",
   "notice.openedStudentCopy": "Cópia de {name} de {student} aberta - o projeto do aluno fica como está.",
   "error.newerDesign": "Este projeto foi guardado com o layerling {saved} e tens a versão {current}. Contém elementos que esta versão ainda não reconhece. Recarrega a página para obter a versão mais recente; a aplicação instalada ou o teu próprio servidor poderão precisar de uma atualização.",
+  "error.lylTooDeep": "Não é possível abrir este projeto porque os dados têm demasiados níveis de aninhamento.",
   "notice.newerDesignOpened": "Este projeto foi guardado com o layerling {saved} e tens a versão {current}: os elementos mais recentes, como tipos de letra personalizados, podem ter um aspeto diferente aqui. Recarrega a página para obter a versão mais recente.",
   "notice.openedLocalProject": "{name} aberto como um novo projeto local",
   "notice.savedToServer": "{name} guardado no servidor",

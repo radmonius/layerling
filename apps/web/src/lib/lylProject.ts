@@ -1,3 +1,4 @@
+import { archiveWatchdog } from "@/lib/archiveWatchdog";
 import { archivedHistoryMesh, HISTORY_RELIEF_KEEP_STEPS, HISTORY_RELIEF_MIN_NUMBERS } from "@/lib/historyMeshRelief";
 import { diagnostics } from "@/lib/memoryDiagnostics";
 import { normalizeTagCable } from "@/lib/tagCable";
@@ -103,6 +104,7 @@ export const LYL_OLDEST_READABLE_FORMAT_VERSION = 1;
 export const LYL_LIMITS = {
   archiveBytes: 512 * 1024 * 1024,
   expandedBytes: 1024 * 1024 * 1024,
+  projectJsonDepth: 500,
   projectJsonBytes: 64 * 1024 * 1024,
   assetBytes: 256 * 1024 * 1024,
   entries: 4096,
@@ -385,6 +387,8 @@ export type LylProjectDocumentV1 = {
 };
 
 export type LylProjectExportInput = {
+  /** Optional cancellation during archive processing. */
+  signal?: AbortSignal;
   projectId?: string | null;
   projectName: string;
   /** The design's description (Discussion #2278); when left out, the one the browser keeps for this design goes in. */
@@ -467,6 +471,8 @@ export type LylProjectPackageSummary = {
 export type LylSourceImporter = (asset: ProjectAsset, options?: { stl?: StlReadOptions; threemf?: ThreeMfReadOptions; svg?: SvgReadOptions }) => Promise<NonNullable<WorkplaneShape["importedMesh"]>>;
 
 export type ImportLylOptions = {
+  /** Optional cancellation during archive processing. */
+  signal?: AbortSignal;
   sourceImporter?: LylSourceImporter;
   /**
    * Only the current state, without the undo history (#1157). The earlier states are neither
@@ -1297,6 +1303,7 @@ async function serializeShapeNode(
       : shape.kind === "sketch"
         ? "sketch"
         : "native";
+  if (nodes.length >= LYL_LIMITS.objectsPerState) throw new Error("Too many objects in a project state");
   nodes.push({
     nodeId,
     objectId: shape.id,
@@ -1450,8 +1457,8 @@ function activeProjectIndexes(state: LylStateV1) {
   return { features, groups, sketches, exactCad };
 }
 
-function zipAsync(files: Record<string, Uint8Array | LazyZipFile>, level: NonNullable<LylProjectExportInput["compressionLevel"]> = 6, stored?: ReadonlySet<string>, unchanging?: ReadonlySet<string>) {
-  return boundedProjectZip(files, level, stored, unchanging);
+function zipAsync(files: Record<string, Uint8Array | LazyZipFile>, level: NonNullable<LylProjectExportInput["compressionLevel"]> = 6, stored?: ReadonlySet<string>, unchanging?: ReadonlySet<string>, signal?: AbortSignal) {
+  return boundedProjectZip(files, level, stored, unchanging, signal);
 }
 
 /** At most this many large entries are inflated in workers at the same time. */
@@ -1466,7 +1473,7 @@ const UNZIP_CHUNK_BYTES = 16 * 1024;
  * large design (Antigravity round 31). Here each such entry goes as a copy of its own packed bytes, handed over, and
  * no more than UNZIP_WORKERS at a time. Small or barely packed entries are inflated here, as fflate does.
  */
-function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
+function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean, signal?: AbortSignal) {
   return new Promise<ArchiveFiles>((resolve, reject) => {
     const files: ArchiveFiles = Object.create(null);
     const large: Array<{ name: string; packed: Uint8Array; expanded: number }> = [];
@@ -1475,9 +1482,17 @@ function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
     const fail = (error: unknown) => {
       if (failed) return;
       failed = true;
+      signal?.removeEventListener("abort", abort);
       running.forEach((terminate) => terminate());
       running.clear();
       reject(error instanceof Error ? error : new Error(String(error)));
+    };
+    const abort = () => fail(signal?.reason);
+    signal?.throwIfAborted();
+    signal?.addEventListener("abort", abort, { once: true });
+    const finish = () => {
+      signal?.removeEventListener("abort", abort);
+      resolve(files);
     };
     try {
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -1519,13 +1534,12 @@ function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
     const startNext = () => {
       if (failed) return;
       if (next >= large.length) {
-        if (running.size === 0) resolve(files);
+        if (running.size === 0) finish();
         return;
       }
       const entry = large[next++];
       if (entry.packed.byteLength === 0) {
-        files[entry.name] = new Uint8Array(0);
-        startNext();
+        fail(new Error(`'${entry.name}' is damaged`));
         return;
       }
       try {
@@ -1549,48 +1563,59 @@ function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
       let filled = 0;
       const chunks: Uint8Array[] = [];
       let inflater: AsyncInflate;
+      // Reject the archive on a silent worker. Never retry a large inflate
+      // synchronously on the UI thread or assume transferred input survived.
+      const watchdog = archiveWatchdog(() => fail(new Error("Project decompression timed out")), entry.expanded);
       const terminate = () => {
         if (done) return;
         done = true;
+        watchdog.clear();
         inflater.terminate();
       };
       try {
         inflater = new AsyncInflate((error, chunk, final) => {
           if (done || failed) return;
           if (error) {
-            done = true;
+            terminate();
             running.delete(terminate);
-            inflater.terminate();
             fail(error);
             return;
           }
           if (chunk && chunk.byteLength > 0) {
             if (filled + chunk.byteLength > entry.expanded) {
-              done = true;
+              terminate();
               running.delete(terminate);
-              inflater.terminate();
               fail(new Error(`'${entry.name}' holds more than its directory says`));
               return;
             }
+            watchdog.renew();
             chunks.push(chunk);
             filled += chunk.byteLength;
           }
           if (final) {
-            done = true;
+            terminate();
             running.delete(terminate);
-            inflater.terminate();
-            let out: Uint8Array;
-            if (chunks.length === 1 && chunks[0] instanceof Uint8Array) {
-              out = chunks[0];
-            } else {
-              out = new Uint8Array(filled);
-              let cursor = 0;
-              for (const part of chunks) {
-                out.set(part, cursor);
-                cursor += part.byteLength;
-              }
+            if (filled !== entry.expanded) {
+              fail(new Error(`'${entry.name}' is damaged`));
+              return;
             }
-            files[entry.name] = out;
+            try {
+              let out: Uint8Array;
+              if (chunks.length === 1 && chunks[0] instanceof Uint8Array) {
+                out = chunks[0];
+              } else {
+                out = new Uint8Array(filled);
+                let cursor = 0;
+                for (const part of chunks) {
+                  out.set(part, cursor);
+                  cursor += part.byteLength;
+                }
+              }
+              files[entry.name] = out;
+            } catch (error) {
+              fail(error);
+              return;
+            }
             startNext();
           }
         });
@@ -1603,14 +1628,14 @@ function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
         if (done || failed) return;
         const end = Math.min(entry.packed.byteLength, at + UNZIP_CHUNK_BYTES);
         // AsyncInflate transfers the chunk's ArrayBuffer to its worker, so each slice must own its buffer.
-        const piece = entry.packed.slice(at, end);
-        at = end;
         try {
+          const piece = entry.packed.slice(at, end);
+          at = end;
+          watchdog.renew();
           inflater.push(piece, at >= entry.packed.byteLength);
         } catch (error) {
-          done = true;
+          terminate();
           running.delete(terminate);
-          inflater.terminate();
           fail(error);
         }
       };
@@ -1621,12 +1646,12 @@ function unzipArchive(bytes: Uint8Array, wanted?: (name: string) => boolean) {
       pump();
     };
     for (let slot = 0; slot < Math.min(UNZIP_WORKERS, large.length); slot += 1) startNext();
-    if (large.length === 0) resolve(files);
+    if (large.length === 0) finish();
   });
 }
 
-function unzipAsync(bytes: Uint8Array) {
-  return unzipArchive(bytes);
+function unzipAsync(bytes: Uint8Array, signal?: AbortSignal) {
+  return unzipArchive(bytes, undefined, signal);
 }
 
 /** Only the project.json of a package, or nothing when it cannot be read; the rest stays packed. */
@@ -1642,8 +1667,33 @@ function unzipProjectJson(bytes: Uint8Array) {
   });
 }
 
-function parseJsonBytes(bytes: Uint8Array): unknown {
-  return JSON.parse(strFromU8(bytes).replace(/^\uFEFF/, ""));
+// Scan before JSON.parse allocates the object graph. Only structural marks
+// matter outside strings, so long numeric lists need no per-value visits.
+function checkProjectDepth(text: string) {
+  const marks = /["\\[\]{}]/g;
+  let depth = 0;
+  let quoted = false;
+  while (marks.test(text)) {
+    const mark = text[marks.lastIndex - 1];
+    if (mark === '"') quoted = !quoted;
+    else if (quoted) {
+      if (mark === "\\") marks.lastIndex++;
+    } else if (mark === "[" || mark === "{") {
+      if (++depth > LYL_LIMITS.projectJsonDepth) throw new Error("This project is nested too deeply");
+    } else if (mark === "]" || mark === "}") {
+      depth--;
+    }
+  }
+}
+
+function parseJsonBytes(bytes: Uint8Array, label = "project.json"): unknown {
+  const text = strFromU8(bytes).replace(/^\uFEFF/, "");
+  checkProjectDepth(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${label} is malformed`);
+  }
 }
 
 function packagedLylMetadata(projectJson: Uint8Array | null): { projectName?: unknown; description?: unknown } | null {
@@ -1696,6 +1746,7 @@ export function exportLylProject(input: LylProjectExportInput) {
 }
 
 async function exportLylProjectImpl(input: LylProjectExportInput) {
+  input.signal?.throwIfAborted();
   const placementElevation = Number.isFinite(input.placementElevation) ? input.placementElevation : 0;
   const placementWorkplane = normalizePlacementWorkplane(input.placementWorkplane, placementElevation);
   const hydrated = hydrateEditorHistoryState(input.shapes, input.history, input.historyIndex, "unlimited", normalizeNotes(input.notes), placementWorkplane);
@@ -1845,7 +1896,9 @@ async function exportLylProjectImpl(input: LylProjectExportInput) {
   };
   // The states are already text; put them in where the placeholder stands. The
   // result is the same text JSON.stringify would give for the whole document.
-  const projectJson = strToU8(JSON.stringify(document).replace(`"states":${JSON.stringify(STATES_PLACEHOLDER)}`, () => `"states":[${stateTexts.join(",")}]`));
+  const projectText = JSON.stringify(document).replace(`"states":${JSON.stringify(STATES_PLACEHOLDER)}`, () => `"states":[${stateTexts.join(",")}]`);
+  checkProjectDepth(projectText);
+  const projectJson = strToU8(projectText);
   if (projectJson.byteLength > LYL_LIMITS.projectJsonBytes) throw new Error(PROJECT_TOO_LARGE_TEXT);
   builder.files["project.json"] = { byteLength: projectJson.byteLength, read: () => projectJson };
   for (const [path, bytes] of Object.entries(input.extraFiles ?? {})) {
@@ -1859,7 +1912,7 @@ async function exportLylProjectImpl(input: LylProjectExportInput) {
   const stored = new Set(builder.assets.filter((asset) => asset.kind === "attachment" && attachmentTypeForMediaType(asset.mediaType)?.compressed).map((asset) => asset.path));
   // An asset's path is the hash of its bytes, so the same path is the same file in every save: deflated once (#1794).
   const unchanging = new Set(builder.assets.map((asset) => asset.path));
-  return zipAsync(Object.fromEntries(Object.entries(builder.files).sort(([a], [b]) => a.localeCompare(b))), input.compressionLevel, stored, unchanging);
+  return zipAsync(Object.fromEntries(Object.entries(builder.files).sort(([a], [b]) => a.localeCompare(b))), input.compressionLevel, stored, unchanging, input.signal);
 }
 
 /**
@@ -4264,39 +4317,36 @@ function sceneOnlyLylDocument(raw: unknown): { document: Record<string, unknown>
   };
 }
 
-function unzipOnly(bytes: Uint8Array, paths: Set<string>) {
-  return unzipArchive(bytes, (name) => paths.has(name));
+function unzipOnly(bytes: Uint8Array, paths: Set<string>, signal?: AbortSignal) {
+  return unzipArchive(bytes, (name) => paths.has(name), signal);
 }
 
-async function readPackagedLyl(bytes: Uint8Array, currentStateOnly = false, bounded = false) {
+async function readPackagedLyl(bytes: Uint8Array, currentStateOnly = false, bounded = false, signal?: AbortSignal) {
   // With the current state only, the earlier states are not unpacked, so the 1 GB limit counts what is (#2626).
   const inspected = inspectZipBeforeExpansion(bytes, { totalByCaller: currentStateOnly && !bounded });
   let files: ArchiveFiles;
-  let raw: unknown;
   try {
     if (bounded) {
       files = unzipBounded(bytes);
     } else if (currentStateOnly) {
       // project.json first: it says which files the current state needs, and only those are unpacked.
-      files = await unzipOnly(bytes, new Set(["project.json"]));
+      files = await unzipOnly(bytes, new Set(["project.json"]), signal);
     } else {
-      files = await unzipAsync(bytes);
+      files = await unzipAsync(bytes, signal);
     }
   } catch (error) {
+    signal?.throwIfAborted();
     throw new Error(`Could not expand .lyl package: ${error instanceof Error ? error.message : "corrupt ZIP data"}`);
   }
-  try {
-    raw = parseJsonBytes(files["project.json"]);
-  } catch {
-    throw new Error("project.json is malformed");
-  }
+  let raw = parseJsonBytes(files["project.json"]);
   if (currentStateOnly) {
     const cut = sceneOnlyLylDocument(raw);
     // The files that are unpacked: project.json and what the current state uses, or all of them when it cannot be cut.
     checkExpandedTotal(inspected, cut ? ["project.json", ...cut.paths] : null);
     try {
-      files = cut ? (cut.paths.size === 0 ? Object.create(null) : await unzipOnly(bytes, cut.paths)) : await unzipAsync(bytes);
+      files = cut ? (cut.paths.size === 0 ? Object.create(null) : await unzipOnly(bytes, cut.paths, signal)) : await unzipAsync(bytes, signal);
     } catch (error) {
+      signal?.throwIfAborted();
       throw new Error(`Could not expand .lyl package: ${error instanceof Error ? error.message : "corrupt ZIP data"}`);
     }
     if (cut) raw = cut.document;
@@ -4456,16 +4506,12 @@ export function importLylProject(input: ArrayBuffer | Uint8Array, options: Impor
 }
 
 async function importLylProjectImpl(input: ArrayBuffer | Uint8Array, options: ImportLylOptions = {}): Promise<LylRestoredProject> {
+  options.signal?.throwIfAborted();
   const bytes = projectInputBytes(input);
   const prefix = strFromU8(bytes.subarray(0, Math.min(bytes.length, 64))).trimStart();
   if (prefix.startsWith("{")) {
     if (bytes.byteLength > LYL_LIMITS.projectJsonBytes) throw new Error("Legacy JSON project exceeds the supported size limit");
-    let raw: unknown;
-    try {
-      raw = parseJsonBytes(bytes);
-    } catch {
-      throw new Error("Legacy JSON project is malformed");
-    }
+    const raw = parseJsonBytes(bytes, "Legacy JSON project");
     const document = objectRecord(raw, "Legacy .lyl project");
     if (!knownSchema(document.schema)) throw new Error("This file is not a layerling project");
     if (document.formatVersion === 0) return migrateV0(document);
@@ -4475,7 +4521,8 @@ async function importLylProjectImpl(input: ArrayBuffer | Uint8Array, options: Im
     throw new Error("This legacy project version is not supported");
   }
 
-  const { files, validated } = await readPackagedLyl(bytes, options.currentStateOnly === true);
+  const { files, validated } = await readPackagedLyl(bytes, options.currentStateOnly === true, false, options.signal);
+  options.signal?.throwIfAborted();
   // The letters a design brought along: its texts draw in their own font, even where the font
   // is not installed. A complete font kept in this browser wins over them.
   validateFonts(validated.document.fonts).forEach((font) => registerCustomFont(font, false));
@@ -4486,6 +4533,7 @@ async function importLylProjectImpl(input: ArrayBuffer | Uint8Array, options: Im
   } catch (error) {
     throw newerDesignError(savedWith, error);
   }
+  options.signal?.throwIfAborted();
   // Opened, but saved by a newer layerling: what it added may look different here.
   return isNewerLayerlingVersion(savedWith, LYL_CREATED_WITH_VERSION) ? { ...restored, savedWithNewerVersion: savedWith } : restored;
 }

@@ -39,7 +39,7 @@ const weak = stripTypeScriptTypes(
   readFileSync(new URL("./sessionRetention.ts", import.meta.url), "utf8"),
 ).replace("export function", "function");
 const storageMode = ["temporary", "persistent", "fixed"].includes(mode);
-const persistent = storageMode && mode !== "temporary";
+const persistent = storageMode ? mode !== "temporary" : process.env.SESSION_DISK === "1";
 const profile = persistent
   ? mkdtempSync(join(process.env.SESSION_PROFILE_PARENT || tmpdir(), "layerling-"))
   : null;
@@ -138,6 +138,7 @@ function observe() {
           () => {
             item.status = name;
             item.end = performance.now();
+            item.completedAt = Date.now();
           },
           { once: true },
         );
@@ -544,6 +545,25 @@ try {
     }
     emit({ completed: "history", restoredIndex: 19, states: 21 });
   } else if (mode === "saves") {
+    // Outside timed runs, compare the actual stored package on both sides of an abort.
+    const storedHash = async () => {
+      const data = await page.evaluate(async (id) => {
+        const bytes = await new Promise((resolve, reject) => {
+          const request = indexedDB.open("layerling.projectShapes");
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const read = db.transaction("projectShapes").objectStore("projectShapes").get(id);
+            read.onerror = () => reject(read.error);
+            read.onsuccess = () => resolve(read.result.lylPackage);
+            db.close();
+          };
+        });
+        return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+      }, first);
+      return Buffer.from(data).toString("hex");
+    };
+    let lastGood;
     // Hold the completion callback, not the IDB transaction or its data.
     // The application must keep the in-flight queue's copy until notified.
     for (const [fault, x] of [
@@ -572,6 +592,9 @@ try {
           timeout: 30000,
         });
         await metric(1, "acknowledged", Date.now());
+        lastGood = await storedHash();
+      } else {
+        assert.equal(await storedHash(), lastGood);
       }
       await home();
       await open(first);
