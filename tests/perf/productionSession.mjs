@@ -1,4 +1,5 @@
 // Node 24, Playwright supplied by the test host. No application bundle edits.
+import { commonProbe, compareSession, watchCapacity } from "./cumulativeSession.mjs";
 import { createRequire, stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +25,7 @@ assert(
     "temporary",
     "persistent",
     "fixed",
+    "cumulative",
   ].includes(mode),
 );
 assert(Number.isInteger(cycles) && cycles > 0);
@@ -38,8 +40,9 @@ assert.equal(expected.length, 21);
 const weak = stripTypeScriptTypes(
   readFileSync(new URL("./sessionRetention.ts", import.meta.url), "utf8"),
 ).replace("export function", "function");
+const comparative = mode === "cumulative";
 const storageMode = ["temporary", "persistent", "fixed"].includes(mode);
-const persistent = storageMode ? mode !== "temporary" : process.env.SESSION_DISK === "1";
+const persistent = comparative || (storageMode ? mode !== "temporary" : process.env.SESSION_DISK === "1");
 const profile = persistent
   ? mkdtempSync(join(process.env.SESSION_PROFILE_PARENT || tmpdir(), "layerling-"))
   : null;
@@ -70,10 +73,19 @@ async function launch() {
     (p) => p.type === "browser",
   ).id;
   await session.detach();
-  await context.addInitScript(weak + ";(" + observe.toString() + ")()");
+  await context.addInitScript(
+    weak +
+      ";(" +
+      observe.toString() +
+      ")(" +
+      comparative +
+      ");" +
+      (comparative ? "(" + commonProbe.toString() + ")()" : ""),
+  );
   // Use a fresh page so init scripts run once, even with session restore.
   const blanks = context.pages();
   page = await context.newPage();
+  if (comparative && cycles === 1) page.on("worker", (w) => w.evaluate(watchCapacity).catch(() => {}));
   for (const blank of blanks) {
     assert.equal(blank.url(), "about:blank");
     await blank.close();
@@ -94,7 +106,7 @@ function rss() {
   const tree = (pid) => list.filter((r) => r[1] === pid).reduce((n, [c, , kb]) => n + kb + tree(c), 0);
   return 1024 * (tree(rootPid) + (list.find((r) => r[0] === rootPid)?.[2] || 0));
 }
-function observe() {
+function observe(comparative) {
   const roots = [],
     versions = [],
     tracked = sessionRetention();
@@ -112,19 +124,21 @@ function observe() {
     onPostCommitFiberRoot() {},
     checkDCE() {},
   };
-  function props(key) {
+  function props(key, fiber = false) {
     for (const ref of roots) {
       const queue = [ref.deref()?.current];
       for (let n = 0; n < queue.length; n++) {
         const f = queue[n];
         if (!f) continue;
-        if (f.memoizedProps && Object.hasOwn(f.memoizedProps, key)) return f.memoizedProps;
+        if (typeof key === "function" ? key(f) : f.memoizedProps && Object.hasOwn(f.memoizedProps, key))
+          return fiber ? f : f.memoizedProps;
         if (f.child) queue.push(f.child);
         if (f.sibling) queue.push(f.sibling);
       }
     }
   }
   window.probe = { events: [], versions, props, tracked, roots: () => roots.filter((r) => r.deref()).length };
+  probe.fiber = (key) => props(key, true);
   // Record identifiers and revision numbers, never transaction values.
   const writes = [];
   const put = IDBObjectStore.prototype.put;
@@ -273,7 +287,7 @@ function observe() {
   // the live history index and renderer. Sample on selected small cycles and in controls.
   const replace = history.replaceState.bind(history);
   history.replaceState = (data, title, url) => {
-    if (url && String(url).includes("editor=1")) {
+    if (!comparative && url && String(url).includes("editor=1")) {
       const next = new URL(url, location.href);
       next.searchParams.set("memoryDiagnostics", "1");
       url = next.href;
@@ -286,7 +300,7 @@ function observe() {
       s = v.alignReferenceShapes[0],
       m = s.importedMesh;
     tracked.watch("history", probe.history().entries.current);
-    tracked.watch("view", v.diagnosticView);
+    if (v.diagnosticView) tracked.watch("view", v.diagnosticView);
     tracked.watch("shape", s);
     tracked.watch("mesh", m);
     tracked.watch("positions", m.positions);
@@ -308,7 +322,7 @@ function observe() {
       views: document.querySelectorAll("canvas").length,
       tracked: tracked.sample(),
       gpu,
-      resources: state?.renderer.info.memory,
+      resources: comparative ? probe.renderer()?.info.memory : state?.renderer.info.memory,
       tasks,
       generations,
       workers: w.map((x) => ({ pending: x.pending.size, metrics: x.metrics })),
@@ -329,7 +343,9 @@ const timer = setInterval(() => {
   }
 }, 500);
 try {
-  await page.goto(base + "/?editor=1&memoryDiagnostics=1", { waitUntil: "domcontentloaded" });
+  await page.goto(base + (comparative ? "/?editor=1" : "/?editor=1&memoryDiagnostics=1"), {
+    waitUntil: "domcontentloaded",
+  });
   await wait(() => window.probe.props("onUpdateShape")?.projectId);
   const version = await run(() => probe.versions);
   assert.equal(version[0][1], 0);
@@ -339,7 +355,7 @@ try {
   const active = () => run(() => probe.view()?.projectId);
   const first = await active();
   const until = async (fn, arg) => {
-    const h = await page.waitForFunction(fn, arg, { timeout: 480000, polling: 120 });
+    const h = await page.waitForFunction(fn, arg, { timeout: comparative ? 120000 : 480000, polling: 120 });
     await h.dispose();
   };
   const ready = async (id) =>
@@ -347,7 +363,7 @@ try {
       (id) =>
         !!probe.view()?.projectId &&
         (!id || probe.view().projectId === id) &&
-        !!probe.view().diagnosticView?.current?.deref() &&
+        (probe.renderer ? !!probe.renderer() : !!probe.view().diagnosticView?.current?.deref()) &&
         !!probe.history()?.index,
       id,
     );
@@ -363,18 +379,16 @@ try {
   const add = async (kind, x) => {
     await page.evaluate(
       ({ kind, x }) =>
-        probe
-          .view()
-          .onAddShape(
-            {
-              id: kind,
-              kind,
-              name: kind,
-              src: "assets/editor/shape-icons-gray/" + kind + ".png",
-              color: "#d41721",
-            },
-            { x, z: 8 },
-          ),
+        probe.view().onAddShape(
+          {
+            id: kind,
+            kind,
+            name: kind,
+            src: "assets/editor/shape-icons-gray/" + kind + ".png",
+            color: "#d41721",
+          },
+          { x, z: 8 },
+        ),
       { kind, x },
     );
     await until((kind) => probe.view().shapes.some((s) => s.kind === kind), kind);
@@ -443,20 +457,20 @@ try {
   // fresh download and is deliberately distinct from the stored original.
   await add("box", 10);
   await until(() => probe.bar().canPaint);
+  const paintStart = Date.now();
   await run(() => probe.bar().onPaint());
   await until(() => !!probe.view().paintPick);
   await run(() =>
-    probe
-      .view()
-      .onPaintPick({
-        shapeId: probe.view().shapes[0].id,
-        point: { x: 10, y: 20, z: 8 },
-        normal: { x: 0, y: 1, z: 0 },
-      }),
+    probe.view().onPaintPick({
+      shapeId: probe.view().shapes[0].id,
+      point: { x: 10, y: 20, z: 8 },
+      normal: { x: 0, y: 1, z: 0 },
+    }),
   );
   await until(() => probe.view().shapes[0].paint?.length === 1);
   await run(() => probe.bar().onPaint());
   await until(() => !probe.bar().paintActive);
+  if (comparative) emit({ paintMs: Date.now() - paintStart });
   await add("ruler", -25);
   await until(() => probe.history().index.current === 3);
   const original = await card();
@@ -505,7 +519,59 @@ try {
         if (d.querySelector("summary")?.textContent.includes("Memory diagnostics")) d.open = false;
     });
   };
-  if (mode === "history") {
+  const edit = async (i) => {
+    await until(() => probe.view().shapes.length === 2);
+    const x = (await card())[0][1] + 1;
+    const index = await run(() => probe.history().index.current);
+    await run(() => {
+      const v = probe.view(),
+        s = v.shapes[0];
+      v.onSelectShape(s.id);
+      v.onUpdateShape(s.id, { x: s.x + 1 });
+    });
+    await until((x) => probe.view().shapes[0].x === x, x);
+    await until((index) => probe.history().index.current > index, index);
+    const undo = await change("onUndo", index);
+    assert.equal((await card())[0][1], x - 1);
+    const redo = await change("onRedo", index + 1);
+    const now = await card();
+    assert.deepEqual(now, [
+      ["box", x, "#ffffff"],
+      ["ruler", -25, original[1][2]],
+    ]);
+    const canvas = page.locator(".editor-stage canvas").first();
+    const rect = await canvas.boundingBox();
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await page.mouse.wheel(0, i % 2 ? 80 : -80);
+    await pause(450);
+    return { undo, redo, x };
+  };
+  if (comparative) {
+    await compareSession({
+      page,
+      cdp,
+      run,
+      emit,
+      first,
+      second,
+      card,
+      original,
+      active,
+      edit,
+      home,
+      open,
+      ready,
+      until,
+      metric,
+      change,
+      check,
+      pause,
+      archive,
+      expected,
+      cycles,
+      peak: () => peak,
+    });
+  } else if (mode === "history") {
     // Save with a nonempty redo stack, then discard the entire page.
     await home();
     await page
@@ -793,33 +859,6 @@ try {
     await pause(500);
     await capture("after");
   } else {
-    const edit = async (i) => {
-      await until(() => probe.view().shapes.length === 2);
-      const x = (await card())[0][1] + 1;
-      const index = await run(() => probe.history().index.current);
-      await run(() => {
-        const v = probe.view(),
-          s = v.shapes[0];
-        v.onSelectShape(s.id);
-        v.onUpdateShape(s.id, { x: s.x + 1 });
-      });
-      await until((x) => probe.view().shapes[0].x === x, x);
-      await until((index) => probe.history().index.current > index, index);
-      const undo = await change("onUndo", index);
-      assert.equal((await card())[0][1], x - 1);
-      const redo = await change("onRedo", index + 1);
-      const now = await card();
-      assert.deepEqual(now, [
-        ["box", x, "#ffffff"],
-        ["ruler", -25, original[1][2]],
-      ]);
-      const canvas = page.locator(".editor-stage canvas").first();
-      const rect = await canvas.boundingBox();
-      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      await page.mouse.wheel(0, i % 2 ? 80 : -80);
-      await pause(450);
-      return { undo, redo, x };
-    };
     const saved = new Map([
       [first, original],
       [second, original],
