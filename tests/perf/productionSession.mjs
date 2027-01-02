@@ -41,6 +41,7 @@ const weak = stripTypeScriptTypes(
   readFileSync(new URL("./sessionRetention.ts", import.meta.url), "utf8"),
 ).replace("export function", "function");
 const comparative = mode === "cumulative";
+if (comparative) assert(process.env.SESSION_PROFILE_PARENT, "Set a disk-backed profile directory");
 const storageMode = ["temporary", "persistent", "fixed"].includes(mode);
 const persistent = comparative || (storageMode ? mode !== "temporary" : process.env.SESSION_DISK === "1");
 const profile = persistent

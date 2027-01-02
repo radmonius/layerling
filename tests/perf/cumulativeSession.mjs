@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join, dirname } from "node:path";
 import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { checkStoredHistory } from "./storageSession.mjs";
 
@@ -107,7 +108,7 @@ export async function compareSession(api) {
     const dl = await time("stepExport", () => download(true));
     const data = readFileSync(await dl.path());
     assert.match(data.toString(), /ISO-10303-21[\s\S]*END-ISO-10303-21/);
-    const file = process.env.STEP_FIXTURE || "/profiles/block.step";
+    const file = process.env.STEP_FIXTURE || join(process.env.SESSION_PROFILE_PARENT, "block.step");
     if (!existsSync(file)) {
       assert.equal(process.env.ARM, "F");
       writeFileSync(file, data, { flag: "wx" });
@@ -226,11 +227,12 @@ export async function compareSession(api) {
     await sample("idle");
     if (cycles === 2) {
       await home();
-      await dl.saveAs("/tmp/roundtrip.lyl");
+      const roundtrip = join(dirname(await dl.path()), "roundtrip.lyl");
+      await dl.saveAs(roundtrip);
       await page
         .locator("input.hidden-file-input[multiple]")
         .first()
-        .setInputFiles("/tmp/roundtrip.lyl", { timeout: 480000 });
+        .setInputFiles(roundtrip, { timeout: 480000 });
       await ready();
       await check(20);
       await checkStoredHistory(page, expected);
