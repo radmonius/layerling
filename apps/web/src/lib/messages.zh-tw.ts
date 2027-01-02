@@ -8238,6 +8238,7 @@ export const MESSAGES_ZH_TW: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "已開啟伺服器設計 {name}——變更會自動儲存到那裡。",
   "notice.openedStudentCopy": "已開啟 {student} 的 {name} 副本，學生的設計保持不變。",
   "error.newerDesign": "此設計由 layerling {saved} 儲存，而你使用的是 {current}。其中含有此版本尚未支援的內容。請重新載入頁面以取得最新版本；已安裝的應用程式或你自己的伺服器可能需要更新。",
+  "error.lylTooDeep": "此專案的資料巢狀層級過多，無法開啟。",
   "notice.newerDesignOpened": "此設計由 layerling {saved} 儲存，而你使用的是 {current}：較新的內容（例如自訂字型）在這裡可能顯示不同。請重新載入頁面以取得最新版本。",
   "notice.openedLocalProject": "已將 {name} 開啟為新的本機設計",
   "notice.savedToServer": "已將 {name} 儲存到伺服器",

@@ -8458,6 +8458,7 @@ export const MESSAGES_RO: Partial<Record<MessageKey | PluralMessageKey, string>>
   "notice.openedServerProject": "Proiectul de pe server {name} a fost deschis - modificările sunt salvate acolo automat.",
   "notice.openedStudentCopy": "S-a deschis o copie a lui {name} de la {student} - proiectul elevului rămâne cum este.",
   "error.newerDesign": "Acest proiect a fost salvat cu layerling {saved}, iar tu ai {current}. Conține ceva ce această versiune nu cunoaște încă. Reîncarcă pagina pentru a obține cea mai nouă versiune; aplicația instalată sau propriul tău server pot avea nevoie de o actualizare.",
+  "error.lylTooDeep": "Acest proiect nu poate fi deschis deoarece datele sale au prea multe niveluri de imbricare.",
   "notice.newerDesignOpened": "A fost salvat cu layerling {saved}, iar tu ai {current}: lucruri mai noi, precum fonturile tale proprii, pot arăta diferit aici. Reîncarcă pagina pentru a obține cea mai nouă versiune.",
   "notice.openedLocalProject": "{name} a fost deschis ca proiect local nou",
   "notice.savedToServer": "{name} a fost salvat pe server",

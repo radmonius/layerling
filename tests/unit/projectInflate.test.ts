@@ -88,6 +88,17 @@ describe("project worker ownership and cleanup", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("accepts a reply in the wake-up grace period and cancels the second timer", () => {
+    const { worker, complete, fail } = start();
+    vi.advanceTimersByTime(59_999);
+    worker.onmessage({ data: bytes });
+    vi.advanceTimersByTime(60_000);
+    expect(complete).toHaveBeenCalledOnce();
+    expect(fail).not.toHaveBeenCalled();
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it.each(["error", "messageerror", "length", "decode", "timeout"])("terminates and rejects once on %s", reason => {
     const { worker, complete, fail } = start();
     if (reason === "error") worker.onerror();

@@ -8441,6 +8441,7 @@ export const MESSAGES_HE: Partial<Record<MessageKey | PluralMessageKey, string>>
   "notice.openedServerProject": "עיצוב השרת {name} נפתח - שינויים נשמרים שם אוטומטית.",
   "notice.openedStudentCopy": "נפתח עותק של {name} מאת {student} - העיצוב של התלמיד נשאר כפי שהוא.",
   "error.newerDesign": "העיצוב הזה נשמר עם layerling {saved}, ויש לך {current}. הוא מכיל משהו שהגרסה הזו עוד לא מכירה. יש לטעון מחדש את הדף כדי לקבל את הגרסה החדשה ביותר; ייתכן שהאפליקציה המותקנת או השרת שלך צריכים עדכון.",
+  "error.lylTooDeep": "לא ניתן לפתוח את הפרויקט כי הנתונים שלו מקוננים ברמות רבות מדי.",
   "notice.newerDesignOpened": "הוא נשמר עם layerling {saved}, ויש לך {current}: דברים חדשים יותר כמו גופנים משלך עשויים להיראות כאן אחרת. יש לטעון מחדש את הדף כדי לקבל את הגרסה החדשה ביותר.",
   "notice.openedLocalProject": "{name} נפתח כעיצוב מקומי חדש",
   "notice.savedToServer": "{name} נשמר בשרת",

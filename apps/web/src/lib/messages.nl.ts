@@ -8257,6 +8257,7 @@ export const MESSAGES_NL: Record<MessageKey, string> = {
   "notice.openedServerProject": "Serverontwerp {name} geopend - wijzigingen worden daar automatisch opgeslagen.",
   "notice.openedStudentCopy": "Kopie van {name} van {student} geopend - het ontwerp van de leerling blijft zoals het is.",
   "error.newerDesign": "Dit ontwerp is opgeslagen met layerling {saved}, en jij hebt {current}. Het bevat iets wat deze versie nog niet kent. Herlaad de pagina om de nieuwste versie te krijgen; de geïnstalleerde app of je eigen server moet misschien worden bijgewerkt.",
+  "error.lylTooDeep": "Dit project kan niet worden geopend omdat de gegevens te diep genest zijn.",
   "notice.newerDesignOpened": "Het is opgeslagen met layerling {saved}, en jij hebt {current}: nieuwere dingen, zoals eigen lettertypen, kunnen er hier anders uitzien. Herlaad de pagina om de nieuwste versie te krijgen.",
   "notice.openedLocalProject": "{name} geopend als nieuw lokaal ontwerp",
   "notice.savedToServer": "{name} opgeslagen op de server",

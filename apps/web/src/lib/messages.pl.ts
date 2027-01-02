@@ -8659,6 +8659,7 @@ export const MESSAGES_PL: Partial<Record<MessageKey | PluralMessageKey, string>>
   "notice.openedServerProject": "Otwarto projekt z serwera {name}. Zmiany zapisują się tam automatycznie.",
   "notice.openedStudentCopy": "Otwarto kopię {name} ({student}) - projekt ucznia pozostaje bez zmian.",
   "error.newerDesign": "Ten projekt zapisano w layerling {saved}, a Ty masz {current}. Zawiera coś, czego ta wersja jeszcze nie zna. Wczytaj stronę ponownie, aby dostać najnowszą wersję. Zainstalowana aplikacja albo Twój własny serwer mogą wymagać aktualizacji.",
+  "error.lylTooDeep": "Nie można otworzyć tego projektu, ponieważ jego dane są zbyt głęboko zagnieżdżone.",
   "notice.newerDesignOpened": "Zapisano go w layerling {saved}, a Ty masz {current}: nowsze elementy, np. własne czcionki, mogą tu wyglądać inaczej. Wczytaj stronę ponownie, aby dostać najnowszą wersję.",
   "notice.openedLocalProject": "Otwarto {name} jako nowy projekt lokalny",
   "notice.savedToServer": "Zapisano {name} na serwerze",

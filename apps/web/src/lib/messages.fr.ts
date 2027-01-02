@@ -8233,6 +8233,7 @@ export const MESSAGES_FR: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "Conception du serveur ouverte {name} - les modifications y sont automatiquement enregistrées.",
   "notice.openedStudentCopy": "Copie de {name} de {student} ouverte - la création de l'élève reste telle quelle.",
   "error.newerDesign": "Cette conception a été enregistrée avec layerling {saved} et vous disposez de la version {current}. Elle contient des éléments non pris en charge par cette version. Actualisez la page pour obtenir la version la plus récente ; l'application installée ou votre propre serveur peut avoir besoin d'une mise à jour.",
+  "error.lylTooDeep": "Impossible d’ouvrir ce projet, car ses données comportent trop de niveaux d’imbrication.",
   "notice.newerDesignOpened": "Cette conception a été enregistrée avec layerling {saved}, et vous avez la version {current} : les éléments plus récents, tels que vos propres polices, peuvent être différents ici. Actualisez la page pour obtenir la version la plus récente.",
   "notice.openedLocalProject": "{name} ouvert en tant que nouvelle conception locale",
   "notice.savedToServer": "{name} enregistré sur le serveur",

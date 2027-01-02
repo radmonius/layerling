@@ -7904,6 +7904,7 @@ export const MESSAGES_DA: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "Åbnede serverdesign {name} – ændringer gemmes der automatisk.",
   "notice.openedStudentCopy": "Åbnede en kopi af {name} fra {student} - elevens design forbliver som det er.",
   "error.newerDesign": "Dette design blev gemt med layerling {saved}, og du har {current}. Det indeholder noget denne version ikke kender endnu. Genindlæs siden for at få den nyeste version; den installerede app eller din egen server skal måske opdateres.",
+  "error.lylTooDeep": "Projektet kan ikke åbnes, fordi dataene er indlejret i for mange niveauer.",
   "notice.newerDesignOpened": "Det blev gemt med layerling {saved}, og du har {current}: nyere ting såsom dine egne fonte kan se anderledes ud her. Genindlæs siden for at få den nyeste version.",
   "notice.openedLocalProject": "Åbnede {name} som et nyt lokalt design",
   "notice.savedToServer": "Gemte {name} på serveren",

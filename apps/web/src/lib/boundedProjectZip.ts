@@ -1,4 +1,20 @@
+import { archiveWatchdog } from "@/lib/archiveWatchdog";
 import { AsyncZipDeflate, Zip, ZipDeflate, ZipPassThrough, type DeflateOptions } from "fflate";
+
+const PIECE_BYTES = 1024 * 1024;
+
+function nextTurn() {
+  return new Promise<void>((resolve) => {
+    if (typeof MessageChannel === "undefined") return void setTimeout(resolve, 0);
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      channel.port2.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
 
 /** A file as it went into an archive: its deflated bytes and what the ZIP directory says about it. */
 type DeflatedEntry = { data: Uint8Array; size: number; crc: number; flag: number | undefined };
@@ -99,6 +115,7 @@ export function boundedProjectZip(
   level: DeflateOptions["level"] = 6,
   stored?: ReadonlySet<string>,
   unchanging?: ReadonlySet<string>,
+  signal?: AbortSignal,
 ) {
   return new Promise<Uint8Array>((resolve, reject) => {
     const entries = Object.entries(files);
@@ -113,9 +130,12 @@ export function boundedProjectZip(
     let held = 0;
     let resting = false;
     let breather: MessageChannel | undefined;
-    const workers = new Set<AsyncZipDeflate>();
+    const workers = new Map<AsyncZipDeflate, ReturnType<typeof archiveWatchdog>>();
+    const abort = () => fail(signal?.reason);
     const settle = () => {
       settled = true;
+      signal?.removeEventListener("abort", abort);
+      for (const timer of workers.values()) timer.clear();
       breather?.port1.close();
       breather?.port2.close();
       breather = undefined;
@@ -123,7 +143,7 @@ export function boundedProjectZip(
     const fail = (error: unknown) => {
       if (settled) return;
       settle();
-      for (const worker of workers) worker.terminate();
+      for (const worker of workers.keys()) worker.terminate();
       archive.terminate();
       reject(error);
     };
@@ -173,6 +193,21 @@ export function boundedProjectZip(
       breather.port1.onmessage = resume;
       breather.port2.postMessage(null);
     }
+    // AsyncZipDeflate computes CRC on the page and transfers the input.
+    // Bound each copy and yield between pieces so user input can run.
+    async function pushPieces(stream: AsyncZipDeflate, bytes: Uint8Array) {
+      try {
+        for (let at = 0; at < bytes.length; at += PIECE_BYTES) {
+          if (at && !windowIsHidden()) await nextTurn();
+          if (settled) return;
+          const end = Math.min(at + PIECE_BYTES, bytes.length);
+          workers.get(stream)?.renew();
+          stream.push(new Uint8Array(bytes.subarray(at, end)), end === bytes.length);
+        }
+      } catch (error) {
+        fail(error);
+      }
+    }
     function pump() {
       if (settled || ending || resting) return;
       try {
@@ -204,7 +239,12 @@ export function boundedProjectZip(
               : onThread ? new ZipDeflate(name, { level })
                 : new AsyncZipDeflate(name, { level });
           }
-          if (stream instanceof AsyncZipDeflate) workers.add(stream);
+          const asyncStream = stream instanceof AsyncZipDeflate ? stream : undefined;
+          if (asyncStream) {
+            const watchdog = archiveWatchdog(() => fail(new Error("Compressing the design timed out")), size);
+            workers.set(asyncStream, watchdog);
+            watchdog.renew();
+          }
           // DOS dates use local getters; UTC midnight can become 1979 west of UTC.
           stream.mtime = new Date(1980, 0, 1);
           archive.add(stream);
@@ -213,26 +253,29 @@ export function boundedProjectZip(
           const deflated: Uint8Array[] | undefined = key !== undefined && !kept ? [] : undefined;
           active++;
           stream.ondata = (error, data, final) => {
-            if (settled) return;
+            if (settled || (asyncStream && !workers.has(asyncStream))) return;
+            if (asyncStream && !final && data?.length) workers.get(asyncStream)?.renew();
             try {
               forward(error, data, final);
+              if (error) {
+                fail(error);
+                return;
+              }
+              if (deflated && data.length > 0) deflated.push(data);
+              if (final) {
+                if (asyncStream) {
+                  workers.get(asyncStream)?.clear();
+                  workers.delete(asyncStream);
+                }
+                if (deflated && key !== undefined) {
+                  keepDeflatedEntry(key, { data: joinedBytes(deflated), size: stream.size, crc: stream.crc, flag: (stream as { flag?: number }).flag });
+                }
+                active--;
+                completed++;
+                queueMicrotask(pump);
+              }
             } catch (failure) {
               fail(failure);
-              return;
-            }
-            if (error) {
-              fail(error);
-              return;
-            }
-            if (deflated && data.length > 0) deflated.push(data);
-            if (final) {
-              if (stream instanceof AsyncZipDeflate) workers.delete(stream);
-              if (deflated && key !== undefined) {
-                keepDeflatedEntry(key, { data: joinedBytes(deflated), size: stream.size, crc: stream.crc, flag: (stream as { flag?: number }).flag });
-              }
-              active--;
-              completed++;
-              queueMicrotask(pump);
             }
           };
           if (kept) {
@@ -243,6 +286,10 @@ export function boundedProjectZip(
             const started = now();
             stream.push(isLazyZipFile(file) ? sizedLazyBytes(name, file) : file, true);
             held += now() - started;
+          } else if (asyncStream && size > PIECE_BYTES && !(key !== undefined && isLazyZipFile(file))) {
+            // Keep the one-time transfer of hash-keyed lazy meshes below.
+            // Slicing them duplicates an already owned buffer during a cold save.
+            void pushPieces(asyncStream, isLazyZipFile(file) ? sizedLazyBytes(name, file) : file);
           } else if (isLazyZipFile(file)) {
             const bytes = sizedLazyBytes(name, file);
             // Made for this archive, so the worker may take the buffer: no copy as below.
@@ -250,13 +297,15 @@ export function boundedProjectZip(
           } else {
             // AsyncZipDeflate transfers its input buffer to the worker. Keep the
             // caller's assets intact, as the previous zip() API did by default.
-            stream.push(stream instanceof AsyncZipDeflate ? file.slice() : file, true);
+            stream.push(asyncStream ? new Uint8Array(file) : file, true);
           }
         }
       } catch (error) {
         fail(error);
       }
     }
+    signal?.throwIfAborted();
+    signal?.addEventListener("abort", abort, { once: true });
     pump();
   });
 }

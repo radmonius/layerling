@@ -8257,6 +8257,7 @@ export const MESSAGES_EN = {
   "notice.openedServerProject": "Opened server design {name} - changes are saved there automatically.",
   "notice.openedStudentCopy": "Opened a copy of {name} by {student} - the student's design stays as it is.",
   "error.newerDesign": "This design was saved with layerling {saved}, and you have {current}. It holds something this version does not know yet. Reload the page to get the newest version; the installed app or your own server may need an update.",
+  "error.lylTooDeep": "This project cannot be opened because its data is nested too deeply.",
   "notice.newerDesignOpened": "It was saved with layerling {saved}, and you have {current}: newer things such as fonts of your own may look different here. Reload the page to get the newest version.",
   "notice.openedLocalProject": "Opened {name} as a new local design",
   "notice.savedToServer": "Saved {name} to the server",

@@ -8230,6 +8230,7 @@ export const MESSAGES_TH: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "เปิดดีไซน์บนเซิร์ฟเวอร์ {name} แล้ว - การเปลี่ยนแปลงจะบันทึกที่นั่นโดยอัตโนมัติ",
   "notice.openedStudentCopy": "เปิดสำเนาของ {name} จาก {student} แล้ว งานของนักเรียนยังคงเดิม",
   "error.newerDesign": "ดีไซน์นี้บันทึกด้วย layerling {saved} และคุณใช้ {current} อยู่ ดีไซน์มีบางอย่างที่เวอร์ชันนี้ยังไม่รู้จัก โหลดหน้าใหม่เพื่อรับเวอร์ชันล่าสุด แอปที่ติดตั้งไว้หรือเซิร์ฟเวอร์ของคุณเองอาจต้องอัปเดต",
+  "error.lylTooDeep": "เปิดโปรเจกต์นี้ไม่ได้เนื่องจากข้อมูลซ้อนกันหลายระดับเกินไป",
   "notice.newerDesignOpened": "ดีไซน์นี้บันทึกด้วย layerling {saved} และคุณใช้ {current} อยู่: ของใหม่ เช่น ฟอนต์ที่คุณเพิ่มเอง อาจดูต่างไปที่นี่ โหลดหน้าใหม่เพื่อรับเวอร์ชันล่าสุด",
   "notice.openedLocalProject": "เปิด {name} เป็นดีไซน์ใหม่ในเครื่องแล้ว",
   "notice.savedToServer": "บันทึก {name} ลงเซิร์ฟเวอร์แล้ว",

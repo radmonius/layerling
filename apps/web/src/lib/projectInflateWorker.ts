@@ -1,3 +1,4 @@
+import { archiveWatchdog } from "@/lib/archiveWatchdog";
 import { BUILD_ID, buildsDiffer, isBuildMessage, reportWorkerBuild } from "@/lib/buildStamp";
 import { fitsProjectInflateSlot } from "@/lib/projectInflate";
 
@@ -34,7 +35,7 @@ export function projectInflateWorker(
   const terminate = () => {
     if (done) return;
     done = true;
-    clearTimeout(timeout);
+    watchdog.clear();
     worker.terminate();
   };
   const abort = (error: unknown) => {
@@ -43,7 +44,10 @@ export function projectInflateWorker(
     fail(error);
   };
   const failed = () => abort(new Error("Project decompression worker failed"));
-  const timeout = setTimeout(failed, 60_000);
+  // Preserve the existing one-minute budget while allowing queued replies
+  // through if the initial timer runs late after system sleep.
+  const watchdog = archiveWatchdog(failed, expanded, 45_000);
+  watchdog.renew();
   worker.onerror = worker.onmessageerror = failed;
   worker.onmessage = ({ data }: MessageEvent<unknown>) => {
     if (done) return;

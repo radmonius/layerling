@@ -8238,6 +8238,7 @@ export const MESSAGES_JA: Partial<Record<MessageKey, string>> = {
   "notice.openedServerProject": "サーバーのデザイン{name}を開きました。変更は自動的にサーバーに保存されます。",
   "notice.openedStudentCopy": "{student} の {name} のコピーを開きました。生徒のデザインはそのまま残ります。",
   "error.newerDesign": "このデザインはlayerling {saved}で保存されましたが、お使いのバージョンは{current}です。このバージョンがまだ知らないものが含まれています。ページを再読みこみして最新バージョンにしてください。インストール済みのアプリや自分のサーバーは、更新が必要なことがあります。",
+  "error.lylTooDeep": "データの入れ子が深すぎるため、このプロジェクトを開けません。",
   "notice.newerDesignOpened": "layerling {saved}で保存されましたが、お使いのバージョンは{current}です。独自のフォントなど新しいものは、ここでは違って見えることがあります。ページを再読みこみして最新バージョンにしてください。",
   "notice.openedLocalProject": "{name}を新しいローカルのデザインとして開きました",
   "notice.savedToServer": "{name}をサーバーに保存しました",
